@@ -64,6 +64,11 @@ def concept(br, src, mats, log):
 def guide(name): f = skills.BUILTIN / f"{name}.md"; return f.read_text("utf8") if f.exists() else ""
 
 
+def style_note(style):
+    """الجزء الخاص بهذا الأسلوب من دليل الأساليب."""
+    m = re.search(rf"(?ms)^## {re.escape(style or '-')}\b.*?(?=^## |\Z)", guide("styles")); return "\n\n# كيف يُخرج هذا الأسلوب\n" + m[0] if m else ""
+
+
 def script(br, con, src, mats, log):
     g, _ = skills.context("script", br["topic"], br.get("skills")); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
     def chk(j):
@@ -85,6 +90,7 @@ def script(br, con, src, mats, log):
 def storyboard(br, con, scr, mats, log, tick=None):
     docu = (br.get("style") or con.get("style")) == "documentary"; g, _ = skills.context("board", f"{br['topic']} {con.get('world', '')} {br.get('style') or con.get('style', '')}", br.get("skills"), 7000); L, out, cast = scr["lines"], [], []
     if docu: g += "\n\n" + guide("documentary")
+    g += style_note(br.get("style") or con.get("style"))
     batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}
     for n, part in enumerate(batch):
         log(f"أوزّع المشاهد: الجزء {n + 1} من {len(batch)}")
@@ -160,7 +166,7 @@ def simple_pack(b):
 
 # ---------- المخرج الداخلي: يفهم النص بالكلمات المفتاحية
 KW_SET = [("space", "فضاء كوكب مريخ قمر نجوم مجرة رائد"), ("sea", "بحر محيط سفينة موج"), ("underwater", "أعماق غواص سمك"), ("shore", "شاطئ ساحل"), ("desert", "صحراء رمال قافلة بدو"), ("forest", "غابة أشجار شجر"), ("mountains", "جبل جبال قمة وادي"), ("snow", "ثلج جليد شتاء"), ("cave", "كهف مغارة نفق"), ("palace", "قصر ملك سلطان أمير عرش"), ("library", "كتاب كتب مكتبة مخطوطة"), ("lab", "مختبر تجربة عالم علماء اختراع"), ("classroom", "مدرسة صف معلم درس طلاب"), ("office", "شركة مكتب عمل موظف"), ("spaceship", "مركبة"), ("room", "بيت غرفة باب نافذة سرير نام"), ("village", "قرية سوق بغداد مدينة_قديمة قديم الزمان"), ("city", "مدينة شارع سيارة ناس")]
-KW_ACT = [("run", "ركض هرب جرى أسرع"), ("walk", "مشى ذهب سار رحل وصل خرج دخل عاد"), ("think", "فكر سأل تساءل لماذا كيف ماذا حيرة"), ("scared", "خاف خوف رعب صرخ مرعب"), ("cheer", "فرح نجح انتصر فاز احتفل"), ("cry", "بكى حزن دموع مات"), ("read", "قرأ كتاب رسالة ورقة"), ("write", "كتب رسم"), ("sleep", "نام نوم حلم"), ("sit", "جلس قعد"), ("dig", "حفر دفن"), ("fight", "حارب قاتل معركة سيف"), ("point", "انظر هناك شاهد اكتشف وجد"), ("jump", "قفز"), ("raise", "ظلام مصباح ضوء فانوس")]
+KW_ACT = [("run", "ركض هرب جرى أسرع"), ("walk", "مشى ذهب سار رحل وصل خرج دخل عاد"), ("think", "فكر سأل تساءل لماذا كيف ماذا حيرة"), ("scared", "خاف خوف رعب صرخ مرعب"), ("cheer", "فرح نجح انتصر فاز احتفل"), ("cry", "بكى حزن دموع مات"), ("read", "قرأ كتاب رسالة ورقة"), ("write", "كتب رسم"), ("sleep", "نام نوم حلم"), ("sit", "جلس قعد"), ("dig", "حفر دفن"), ("fight", "حارب قاتل معركة سيف"), ("point", "انظر هناك شاهد اكتشف وجد"), ("jump", "قفز"), ("raise", "ظلام مصباح ضوء فانوس"), ("laugh", "ضحك ضحكت"), ("sneak", "تسلل"), ("spin", "استدار"), ("sigh", "تنهد"), ("hug", "عانق احتضن"), ("dance", "رقص"), ("punch", "لكم"), ("kick", "ركل")]
 KW_EMO = [("scared", "خوف خاف رعب مرعب صرخ"), ("sad", "حزن حزين بكى مات فقد"), ("happy", "فرح سعيد نجح ابتسم فاز"), ("angry", "غضب غاضب صرخ"), ("surprised", "فجأة مفاجأة دهشة صدمة"), ("curious", "لماذا كيف سأل فضول سر غريب"), ("determined", "قرر أصر عزم")]
 KW_FX = [("rain", "مطر أمطار"), ("lightning", "برق رعد عاصفة"), ("snow", "ثلج"), ("fog", "ضباب غموض"), ("magic", "سحر سحري"), ("fireflies", "حلم"), ("embers", "نار حريق"), ("confetti", "احتفل فاز")]
 KW_PROP = [("door", "باب"), ("chest", "كنز صندوق"), ("tree", "شجرة"), ("fire", "نار"), ("telescope", "تلسكوب نجوم"), ("clock", "ساعة وقت زمن"), ("rocket", "صاروخ"), ("boat", "سفينة قارب"), ("map", "خريطة"), ("key", "مفتاح"), ("lantern", "فانوس مصباح"), ("book", "كتاب"), ("bulb", "فكرة اختراع"), ("crown", "تاج"), ("coin", "مال ذهب نقود"), ("phone", "هاتف"), ("well", "بئر"), ("tent", "خيمة")]
@@ -203,7 +209,7 @@ def offline(br, cast=None):
         if n and i and not (n[2] is None and len(n[1]) < 2): sc.append({"type": "number", "value": n[1].replace(",", ""), "suffix": " " + n[2] if n[2] and n[2] != "%" else n[2] or "", "year": n[2] is None and len(n[1]) == 4, "text": " ".join([x for x in s.split() if x not in (n[1], n[2])][:7]).strip("،. "), "narration": s, "set": {"name": name, "time": "night"}}); continue
         acts = [{"do": a, "on": o} for a, o in _hit(w, KW_ACT, True)[:2]]; to = 100 - hx if i % 2 else hx
         for a in acts:
-            if a["do"] in ("walk", "run"): a["to"] = 72 if hx < 50 else 28
+            if a["do"] in ("walk", "run", "sneak"): a["to"] = 72 if hx < 50 else 28
         if not acts: acts = [[{"do": "walk", "to": 48 if hx < 50 else 52}, {"do": "look", "dir": "camera"}], [{"do": "talk"}], [{"do": "point"}], [{"do": "look", "dir": "up"}, {"do": "nod"}]][(seed + i) % 4]
         A = [{"id": "hero", "x": 8 if i == 0 else hx, "dir": "right" if hx < 50 else "left", "emotion": em, "actions": ([{"do": "walk", "to": 42, "for": 2}] if i == 0 else []) + acts}]; mv = next((a["to"] for a in acts if a.get("to")), 40 if i == 0 else hx); q["actors"] = A
         if two and i % 3 == 2: q["actors"].append({"id": "elder", "x": 78 if mv < 55 else 18, "dir": "left" if mv < 55 else "right", "actions": [{"do": "talk"}, {"do": "nod"}]})

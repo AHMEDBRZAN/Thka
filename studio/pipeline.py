@@ -206,7 +206,7 @@ class Job:
         spots = {}
         for i, s in enumerate(S):
             if s["type"] == "story" and i not in imgs: spots.setdefault((s["set"]["name"], s["set"]["time"]), []).append(i)
-        if spots and (mode == "ai" or (mode == "auto" and keyed)) and b["style"] not in ("silhouette", "chalk", "pixel"):
+        if spots and (mode == "ai" or (mode == "auto" and keyed)) and b["style"] not in board.PLAIN:
             got = {}
             for n, (sp, ix) in enumerate(spots.items()):
                 self.tick(f"أرسم خلفية المكان {n + 1}/{len(spots)}", .28); pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix); dup = None

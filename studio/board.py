@@ -5,16 +5,17 @@ from . import match
 from .voice import norm, words_of, silent
 from .audio import SFX, MOODS
 
-STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي"}
+STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي", "chibi": "تشيبي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "neon": "نيون", "hologram": "هولوغرام", "blueprint": "مخطط هندسي"}
+PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
 SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley".split()
 TIMES = "day dusk night dawn storm".split()
 PROPS = "book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears".split()
-FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh".split()
-ACTIONS = "enter exit walk run flee dodge turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar".split()
-EMOTIONS = "neutral happy sad cry angry scared surprised curious tired determined".split()
-OUTFITS = "shirt suit labcoat space armor thobe robe abaya dress".split()
+FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh impact debris energy lightleak".split()
+ACTIONS = "enter exit walk run flee dodge turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar spin punch kick dash power dance shrug facepalm crossarms hips salute stumble stretch wink laugh sigh hug sneak".split()
+EMOTIONS = "neutral happy sad cry angry scared surprised curious tired determined proud shy smug worried".split()
+OUTFITS = "shirt suit labcoat space armor thobe robe abaya dress hoodie coat".split()
 HATS = "none hijab ghutra turban tarboosh cap crown helmet warrior".split()
-HAIRS = "short spiky long curly bun bald".split()
+HAIRS = "short spiky long curly bun bald ponytail bob wavy braid".split()
 BEARDS = "none short long mustache".split()
 SKINS = "light medium tan brown dark".split()
 KINDS = "human cat dog wolf fox lion horse camel sheep cow elephant dino bird robot shadow".split()
@@ -25,12 +26,12 @@ TRANS = "fade cut iris wipe flash".split()
 ASPECT = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
 ALIAS = {"market": "village", "old_city": "village", "baghdad": "village", "beach": "shore", "ocean": "sea", "house": "room", "bedroom": "room", "home": "room", "kitchen": "room", "school": "classroom", "castle": "palace", "jungle": "forest",
          "street": "city", "lane": "alley", "railway": "station", "platform": "station", "locomotive": "train", "track": "rails", "tracks": "rails", "frozen_lake": "lake", "tower": "clocktower", "planet": "space", "moon": "space", "laboratory": "lab", "sunset": "dusk", "evening": "dusk", "morning": "dawn", "sunrise": "dawn", "noon": "day", "afternoon": "day", "speak": "talk", "say": "talk", "explain": "talk", "stand": "look", "celebrate": "cheer", "crouch": "kneel",
-         "fear": "scared", "shocked": "surprised", "excited": "happy", "worried": "scared", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "deer": "horse", "tiger": "lion", "rabbit": "cat", "bear": "lion"}
+         "fear": "scared", "shocked": "surprised", "excited": "happy", "confident": "proud", "embarrassed": "shy", "hit": "punch", "attack": "punch", "charge": "power", "rotate": "spin", "twirl": "spin", "sprint": "dash", "giggle": "laugh", "jacket": "coat", "sweater": "hoodie", "explosion": "impact", "electricity": "energy", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "deer": "horse", "tiger": "lion", "rabbit": "cat", "bear": "lion"}
 
 SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music":"{'|'.join(MOODS)}",
-"characters":[{{"id":"latin_id","name":"اسم","voice":"m|f","look":{{"kind":"{'|'.join(KINDS)}","skin":"{'|'.join(SKINS)}","hair":"#hex","hairStyle":"{'|'.join(HAIRS)}","outfit":"{'|'.join(OUTFITS)}","top":"#hex","pants":"#hex","hat":"{'|'.join(HATS)}","hatColor":"#hex","beard":"{'|'.join(BEARDS)}","glasses":false,"lashes":false,"scale":1.0,"color":"#hex للحيوان"}}}}],
+"characters":[{{"id":"latin_id","name":"اسم","voice":"m|f","look":{{"kind":"{'|'.join(KINDS)}","skin":"{'|'.join(SKINS)}","hair":"#hex","hairStyle":"{'|'.join(HAIRS)}","outfit":"{'|'.join(OUTFITS)}","top":"#hex","pants":"#hex","hat":"{'|'.join(HATS)}","hatColor":"#hex","beard":"{'|'.join(BEARDS)}","glasses":false,"lashes":false,"eyes":"#hex لون العينين","stripes":false,"aura":"#hex لون الطاقة، اختياري","scale":1.0,"color":"#hex للحيوان"}}}}],
 "scenes":[{{"type":"story","narration":"النص المنطوق","speaker":"narrator|id","set":{{"name":"{'|'.join(SETS)}","time":"{'|'.join(TIMES)}"}},
-"actors":[{{"id":"latin_id","x":30,"dir":"right|left","carry":"أداة يحملها طوال المشهد، اختياري","ghost":false,"emotion":"{'|'.join(EMOTIONS)}","actions":[{{"do":"{'|'.join(ACTIONS)}","on":"كلمة من النص تبدأ عندها الحركة","for":2.0,"to":60,"prop":"اسم أداة","dir":"up|down|left|right|camera","emotion":"..."}}]}}],
+"actors":[{{"id":"latin_id","x":30,"dir":"right|left","carry":"أداة يحملها طوال المشهد، اختياري","ghost":false,"emotion":"{'|'.join(EMOTIONS)}","actions":[{{"do":"{'|'.join(ACTIONS)}","on":"كلمة من النص تبدأ عندها الحركة","for":2.0,"to":60,"prop":"اسم أداة","dir":"up|down|left|right|camera|back","emotion":"..."}}]}}],
 "props":[{{"name":"{'|'.join(PROPS)}","x":70,"to":"رقم إن كان الشيء يتحرك مثل قطار أو قارب","y":0,"scale":1,"still":"true لساعة متجمدة","spin":"true لساعة تدور للخلف","off":"كلمة تنطفئ عندها الشمعة","drop":false,"on":"كلمة يظهر عندها، أو يسقط من الأعلى عندها إن كان drop:true"}}],"fx":["{'|'.join(FX)}"],
 "camera":[{{"shot":"{'|'.join(SHOTS)}","target":"latin_id","move":"{'|'.join(MOVES)}","on":"كلمة","cut":false}}],
 "sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة"}}],"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
@@ -75,7 +76,7 @@ def clean(b, *, style=None):
         out["characters"].append({"id": cid, "name": text(c.get("name"), 40) or cid, "voice": "f" if c.get("voice") == "f" else "m", "voiceName": text(c.get("voiceName"), 40), "look": {
             "kind": pick(l.get("kind"), KINDS, "human"), "skin": pick(l.get("skin"), SKINS, "medium"), "hair": color(l.get("hair"), "#4a2b45"), "hairStyle": pick(l.get("hairStyle"), HAIRS, "short"), "outfit": pick(l.get("outfit"), OUTFITS, "shirt"),
             "top": color(l.get("top"), ["#5fa3c4", "#c7604f", "#5f9a6d", "#8a6fb8"][i % 4]), "pants": color(l.get("pants"), "#3f5f8a"), "shoe": color(l.get("shoe"), "#7a3b3a"), "hat": pick(l.get("hat"), HATS, "none"), "hatColor": color(l.get("hatColor"), "#fff4dc"),
-            "beard": pick(l.get("beard"), BEARDS, "none"), "glasses": l.get("glasses") is True, "lashes": l.get("lashes") is True, "scale": num(l.get("scale"), .5, 1.4, 1), **({"color": l["color"]} if color(l.get("color"), None) else {}), **({"cape": l["cape"]} if color(l.get("cape"), None) else {})}})
+            "beard": pick(l.get("beard"), BEARDS, "none"), "glasses": l.get("glasses") is True, "lashes": l.get("lashes") is True, "scale": num(l.get("scale"), .5, 1.4, 1), **({"stripes": True} if l.get("stripes") is True else {}), **{z: l[z] for z in ("eyes", "aura", "tie", "belt") if color(l.get(z), None)}, **({"color": l["color"]} if color(l.get("color"), None) else {}), **({"cape": l["cape"]} if color(l.get("cape"), None) else {})}})
     known = {c["id"] for c in out["characters"]}; who = lambda v: ids.get(str(v), str(v))
     for i, s in enumerate(L(b.get("scenes"))[:120]):
         s = D(s); t = pick(s.get("type"), TYPES, "story"); q = {"type": t, "narration": text(s.get("narration"), 900)}
@@ -92,8 +93,8 @@ def clean(b, *, style=None):
                     z = {"do": z} if isinstance(z, str) else D(z); do = pick(z.get("do"), ACTIONS)
                     if not do: fixes.append(f"مشهد {i + 1}: حركة غير معروفة «{text(z.get('do'), 20)}»"); continue
                     y = {"do": do, "on": text(z.get("on"), 40), "at": num(z.get("at"), 0, 1, None), "for": num(z.get("for"), .3, 30, None)}
-                    if do in ("walk", "run", "flee", "enter") and z.get("to") is not None: y["to"] = num(z["to"], -20, 120, 50)
-                    if do in ("walk", "run", "flee") and "to" not in y: y["to"] = 80 if num(a.get("x"), -20, 120, 50) < 50 else 20
+                    if do in ("walk", "run", "flee", "dash", "sneak", "enter") and z.get("to") is not None: y["to"] = num(z["to"], -20, 120, 50)
+                    if do in ("walk", "run", "flee", "dash", "sneak") and "to" not in y: y["to"] = 80 if num(a.get("x"), -20, 120, 50) < 50 else 20
                     if do == "exit": y["side"] = "left" if z.get("dir") == "left" or z.get("side") == "left" else "right"
                     if do == "enter": y["from"] = "right" if z.get("from") == "right" or z.get("dir") == "left" else "left"
                     if z.get("dir") in ("up", "down", "left", "right", "camera", "back"): y["dir"] = z["dir"]
@@ -238,10 +239,10 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 acts = []; m = len(a["actions"])
                 for n, z in enumerate(a["actions"]):
                     A = 0. if z["do"] == "enter" and not z.get("on") else when(z, dur * (.04 + .8 * n / max(1, m))); o = {**z, "a": round(min(A, dur - .3), 3)}
-                    if z["do"] in ("walk", "run", "flee", "enter", "exit"): o["b"] = round(min(dur - .05, A + z["for"]), 3) if z.get("for") else None
+                    if z["do"] in ("walk", "run", "flee", "dash", "sneak", "enter", "exit"): o["b"] = round(min(dur - .05, A + z["for"]), 3) if z.get("for") else None
                     else: o["b"] = round(min(dur + .3, A + (z.get("for") or max(1.6, dur - A + .3))), 3)
                     acts.append({k2: v2 for k2, v2 in o.items() if k2 not in ("on", "at", "for") and v2 is not None})
-                hold = [z for z in acts if z["do"] not in ("walk", "run", "flee", "enter", "exit", "turn", "look", "nod", "talk")]  # وضعية واحدة في كل لحظة
+                hold = [z for z in acts if z["do"] not in ("walk", "run", "flee", "dash", "sneak", "enter", "exit", "turn", "look", "nod", "talk", "wink", "spin")]  # وضعية واحدة في كل لحظة
                 for x, y in zip(sorted(hold, key=lambda z: z["a"]), sorted(hold, key=lambda z: z["a"])[1:]): x["b"] = min(x["b"], y["a"] + .15)
                 busy, k = sorted((z["a"], min(dur, z.get("b") or z["a"] + 1.6)) for z in acts), i + len(q["actors"]); cur = .5
                 for A, B in busy + [(dur, dur)]:
@@ -266,7 +267,12 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
             for n, x in enumerate(I):
                 w = (x.get("year") + " " + x.get("text", "")) if isinstance(x, dict) else x; j = next((j for c in words_of(w) if len(norm(c)) > 2 and (j := find_word(c, ws, st)) is not None), None); c = lead + T[j][0] - .1 if j is not None and T else .3 + n * max(.5, (end_w - .3) / len(I)); st = j + 1 if j is not None else st; cu.append(round(max(c, cu[-1] + .45 if cu else .15), 3))
             q["cues"] = [min(c, dur - .5) for c in cu]
-        q["fx"] = [{"name": f} | ({"a": round(when({"on": (s["sfx"] or [{}])[0].get("on", "")}, dur * .3), 3)} if f in ("lightning", "shockwave") else {}) | ({"a": 0, "b": min(dur, 1.6)} if f == "speedlines" and dur > 4 else {}) for f in s["fx"]]
+        for a9 in q.get("actors", []):  # صوت الضربة على لحظة التلامس، ودورة الجسم معها هواء
+            for z in a9["actions"]:
+                if z["do"] in ("punch", "kick"): s["sfx"] = s["sfx"] + [{"name": "hit", "at": min(1, (z["a"] + n9 * (1.1 if z["do"] == "punch" else 1.3) + .4) / dur), "on": ""} for n9 in range(max(1, min(3, int((z["b"] - z["a"]) / 1.3))))]
+                if z["do"] in ("spin", "dash"): s["sfx"] = s["sfx"] + [{"name": "whoosh", "at": z["a"] / dur, "on": ""}]
+                if z["do"] == "power": s["sfx"] = s["sfx"] + [{"name": "riser", "at": z["a"] / dur, "on": ""}]
+        q["fx"] = [{"name": f} | ({"a": round(when({"on": (s["sfx"] or [{}])[0].get("on", "")}, dur * .3), 3)} if f in ("lightning", "shockwave", "impact", "debris") else {}) | ({"a": 0, "b": min(dur, 1.6)} if f == "speedlines" and dur > 4 else {}) for f in s["fx"]]
         q["sfx"] = [{"name": x["name"], "a": round(when(x, .1), 3)} for x in s["sfx"]]; q["shakes"] = [x["a"] for x in q["sfx"] if x["name"] in ("hit", "thunder", "roar")]
         for p in q.get("props", []):
             if p["name"] == "train" and "to" in p: q["sfx"] += [{"name": "whistle", "a": max(0, p["m"] - .1), "gain": .5}] + [{"name": "train", "a": round(p["m"] + k * 3.4, 2), "gain": .45} for k in range(max(1, int((p["mb"] - p["m"]) / 3.6)))]

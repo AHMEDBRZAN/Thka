@@ -159,6 +159,7 @@ def context(stage, brief, only=None, budget=9000):
     """نص المهارات لمرحلة معينة: المدمجة دائماً، والمثبتة المفعّلة حسب صلتها."""
     out, used = [], []; base = BUILTIN / f"{stage}.md"
     if base.exists(): out.append(base.read_text("utf8"))
+    out += [f.read_text("utf8") for f in sorted(BUILTIN.glob(f"{stage}_*.md"))]  # مهارات إضافية للمرحلة نفسها
     act = [m for m in installed() if m.get("enabled") and (not only or m["id"] in only)]
     act = [m for m in act if stage in next((c["stages"] for c in CATALOG if c["id"] == m["id"]), ["concept", "script", "board"])]
     if act:

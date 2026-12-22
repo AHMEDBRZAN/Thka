@@ -74,6 +74,7 @@ def static_(f):
     if f == "logo.png": return send_file(next(p for p in (config.DATA / "logo.png", config.ROOT / "assets/channel/logo.png") if p.exists()))
     if f in ("font-bold", "font-regular"):
         p = config.font_file("bold" in f); return send_file(p) if p else ("", 404)
+    if re.fullmatch(r"styles/[a-z]{3,20}\.jpg", f): return send_file(WEB / f, max_age=86400) if (WEB / f).exists() else ("", 404)
     if f not in ("app.css", "app.js", "login.css", "icon.png", "manifest.webmanifest"): return jsonify(error="غير موجود"), 404
     return send_file((config.ROOT / "assets/channel/avatar.png") if f == "icon.png" else WEB / ("app.css" if f == "login.css" else f))
 

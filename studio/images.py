@@ -1,7 +1,7 @@
 """الصور: مولّدات مجانية بالتتابع، ثم صور مرخّصة، والرسم بالكود يبقى الضمان الأخير."""
 from __future__ import annotations
 import base64, hashlib, io, pathlib, random, re, time, urllib.parse
-from PIL import Image, ImageOps
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from . import config, net
 from .net import ApiError, COOL
 
@@ -14,7 +14,14 @@ STYLE_PROMPT = {
     "storybook": "children's storybook illustration, gouache on textured paper, warm muted palette",
     "silhouette": "layered paper-cut silhouette landscape, glowing gradient backlight",
     "noir": "black and white film noir still, hard shadows, venetian light, high contrast",
-    "pixel": "detailed 16-bit pixel art background", "chalk": "white chalk drawing on dark green chalkboard"}
+    "pixel": "detailed 16-bit pixel art background", "chalk": "white chalk drawing on dark green chalkboard",
+    "chibi": "cute anime background art, soft pastel light, clean simple shapes, detailed sky, warm sunlight and tree shadows on the ground",
+    "comic": "comic book background, bold black ink shadows, warm dramatic light, crisp line art, limited palette",
+    "clay": "handmade claymation miniature set, soft studio light, clay and felt textures, shallow depth of field",
+    "paper": "layered cut paper diorama, visible paper edges, soft drop shadows, warm colors",
+    "rubber": "1930s black and white cartoon background, soft ink wash, vintage film",
+    "neon": "cyberpunk night scene, magenta and cyan neon tubes, wet reflective floor, dark background, volumetric haze",
+    "hologram": "dark empty room with cyan holographic grid", "blueprint": "white technical line drawing on blueprint blue paper"}
 NEGATIVE = "text, letters, watermark, logo, signature, deformed, extra limbs, blurry, low quality"
 
 
@@ -154,6 +161,25 @@ def judge(data):
     return im
 
 
+def polish(im, style, asp="16:9", real=False):
+    """معالجة كل صورة قبل دخولها الفيديو: قص للمقاس، تكبير، توازن ضوء، حدة، ثم لمسة تطابق الأسلوب."""
+    W, H = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}[asp]; r = max(W / im.width, H / im.height) * 1.12
+    if real and min(W / im.width, H / im.height) * im.width < W * .72: r = min(r, 1)  # صورة أرشيفية بشكل مختلف: لا تُقص
+    if r > 1: im = im.resize((round(im.width * min(r, 2.4)), round(im.height * min(r, 2.4))), Image.LANCZOS)
+    im.thumbnail((2400, 2400), Image.LANCZOS)
+    if real and style == "documentary": return im.filter(ImageFilter.UnsharpMask(1.6, 60, 3))
+    im = Image.blend(im, ImageOps.autocontrast(im, cutoff=(.4, .4), preserve_tone=True), .6)
+    E = ImageEnhance
+    if style in ("cartoon", "paper", "chibi"): im = E.Color(im.filter(ImageFilter.ModeFilter(5)) if style != "chibi" else im).enhance(1.08)
+    elif style == "comic": im = Image.blend(im, ImageOps.posterize(im.filter(ImageFilter.ModeFilter(5)), 4), .6); im = E.Contrast(im).enhance(1.12)
+    elif style == "clay": im = E.Color(im.filter(ImageFilter.GaussianBlur(1.6))).enhance(1.12)
+    elif style == "storybook": im = E.Color(im).enhance(.88)
+    elif style == "neon": im = E.Color(E.Brightness(im).enhance(.62)).enhance(1.35)
+    elif style == "noir": im = E.Contrast(ImageOps.grayscale(im).convert("RGB")).enhance(1.18)
+    elif style == "cinematic": im = E.Contrast(im).enhance(1.06)
+    return im if style == "clay" else im.filter(ImageFilter.UnsharpMask(2, 70, 3))
+
+
 def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=None, ref=None, log=print):
     """يعيد وصف المصدر أو None إن فشل الجميع (فيُرسم المشهد بالكود)."""
     seed = seed if seed is not None else random.randrange(1, 2 ** 31); out = pathlib.Path(out)
@@ -166,7 +192,7 @@ def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=
             try:
                 r = PROVIDERS[p]((query or prompt) if p in REAL else full, asp, seed + attempt * 7919, ref)
                 if r is None: break
-                im = judge(r[0]); im.thumbnail((2400, 2400)); out.parent.mkdir(parents=True, exist_ok=True); im.save(out, "JPEG", quality=93)
+                im = polish(judge(r[0]), style, asp, p in REAL); out.parent.mkdir(parents=True, exist_ok=True); im.save(out, "JPEG", quality=93)
                 COOL.ok("img:" + p); log(f"صورة من: {r[1][:70]}")
                 return {"source": r[1], "license": r[2], "provider": p, "ai": p not in REAL, "sha": hashlib.sha256(out.read_bytes()).hexdigest()[:12]}
             except ApiError as e:
