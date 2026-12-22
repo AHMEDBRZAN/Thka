@@ -172,3 +172,5 @@ def test_blender_arabic(tmp_path, monkeypatch):
     def run(c, **k): seen.update(json.loads(pathlib.Path(c[-1]).read_text("utf8"))); pathlib.Path(seen["out"]).write_bytes(b"x"); return types.SimpleNamespace(stdout="", stderr="", returncode=0)
     monkeypatch.setattr(shutil, "which", lambda n: "/usr/bin/" + n); monkeypatch.setattr(engines, "font_for", lambda s, f: "f.ttf"); monkeypatch.setattr(subprocess, "run", run)
     assert engines.scene("blender", {"text": "لا بيت"}, tmp_path, 4, {"bg": "#000000"}, (100, 100), still=True).exists() and seen["text3d"] == v and seen["font"] == "f.ttf"
+    engines.scene("blender", {"text": "ألف قصة وفكرة"}, tmp_path, 4, {"bg": "#000000"}, (1080, 1920), still=True); assert seen["text3d"] == engines.shaped("ألف قصة") + "\n" + engines.shaped("وفكرة")
+    engines.scene("blender", {"text": "ألف قصة وفكرة"}, tmp_path, 4, {"bg": "#000000"}, (1920, 1080), still=True); assert "\n" not in seen["text3d"]

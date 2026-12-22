@@ -64,7 +64,7 @@ def blender():
     """تجربة صورة واحدة بعنوان عربي، لتتأكد أن Blender يعمل مع الاستوديو."""
     from .adapters import engines
     t0 = time.time()
-    try: f = engines.scene("blender", {"template": "text3d", "text": "ألف قصة وفكرة"}, config.DATA / "blender-test", 4, {"bg": "#170d30", "text": "#fff4dc", "accent": "#ffcf57", "spare": "#3fc1b8"}, (1080, 1080), str(config.font_file(True) or ""), still=True)
+    try: f = engines.scene("blender", {"template": "text3d", "text": "ألف قصة وفكرة"}, config.DATA / "blender-test", 4, {"bg": "#170d30", "text": "#fff4dc", "accent": "#ffcf57", "spare": "#3fc1b8"}, (1080, 1920), str(config.font_file(True) or ""), still=True)
     except (ApiError, OSError) as e: print("✗", e); return 1
     print(f"✓ Blender يعمل مع الاستوديو. الصورة الواحدة أخذت {time.time() - t0:.0f} ثانية:", f); return 0
 

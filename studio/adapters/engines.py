@@ -94,12 +94,12 @@ if P["template"]=="planet":
 else:
     bpy.ops.object.text_add();o=bpy.context.object;o.data.body=P["text3d"];o.data.align_x="CENTER";o.data.align_y="CENTER";o.data.extrude=.18;o.data.bevel_depth=.02
     if P.get("font"):o.data.font=bpy.data.fonts.load(P["font"])
-    o.rotation_euler=(math.pi/2,0,0);o.data.materials.append(mat(P["accent"],.3));bpy.context.view_layer.update();k=5.4/max(.1,o.dimensions.x);o.scale=(k,k,k)
+    o.rotation_euler=(math.pi/2,0,0);o.data.materials.append(mat(P["accent"],.3));bpy.context.view_layer.update();k=min(5.2/max(.1,o.dimensions.x),5.2*min(1,P["h"]/P["w"])/max(.1,o.dimensions.z)*.8);o.scale=(k,k,k)
 a=o.rotation_euler[2];o.rotation_euler[2]=a-.35;o.keyframe_insert("rotation_euler",frame=1);o.rotation_euler[2]=a+.35;o.keyframe_insert("rotation_euler",frame=n)
 for loc,en in(((4,-4,5),700),((-5,-3,2),250),((0,5,4),400)):
     l=bpy.data.lights.new("l","AREA");l.energy=en;l.size=4;q=bpy.data.objects.new("l",l);q.location=loc;s.collection.objects.link(q);d=-q.location;q.rotation_euler=d.to_track_quat("-Z","Y").to_euler()
 w=bpy.data.worlds.new("w");s.world=w;w.use_nodes=True;w.node_tree.nodes["Background"].inputs[0].default_value=rgb(P["bg"])
-c=bpy.data.cameras.new("c");q=bpy.data.objects.new("c",c);q.location=(0,-9,.8);q.rotation_euler=(math.radians(85),0,0);s.collection.objects.link(q);s.camera=q
+c=bpy.data.cameras.new("c");c.sensor_fit="HORIZONTAL";q=bpy.data.objects.new("c",c);q.location=(0,-9,.8);q.rotation_euler=(math.radians(85),0,0);s.collection.objects.link(q);s.camera=q
 s.render.engine="CYCLES"
 try:s.cycles.denoiser="OPENIMAGEDENOISE";s.cycles.use_denoising=True;s.cycles.samples=8
 except TypeError:s.cycles.use_denoising=False;s.cycles.samples=32
@@ -120,7 +120,12 @@ def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
         if r.returncode or not f: raise ApiError(f"Manim فشل: {(r.stderr or r.stdout)[-200:]}")
         return f
     if not shutil.which("blender"): raise ApiError("Blender غير مثبت")
-    words = shaped(s.get("text", "")[:40]).strip()
+    # في العمودي يُقسم العنوان أسطراً قصيرة ليملأ العرض بدل سطر صغير
+    rows = [""]
+    for x in s.get("text", "")[:40].split():
+        if H >= W and rows[-1] and len(rows[-1]) + len(x) > 9: rows.append(x)
+        else: rows[-1] = (rows[-1] + " " + x).strip()
+    words = "\n".join(shaped(r) for r in rows)
     if s.get("template") != "planet":
         if not words: raise ApiError("العنوان المجسم بلا نص")
         font = font_for(words, font)
