@@ -19,7 +19,7 @@ omar: سيدي! أعطني حصانك! رأيت الموت، ورفع يده ل�
 master: وأين ستذهب؟ :: master@70< worried talk ; omar@36 scared ; ~medium.master.still ; =ستذهب
 omar: إلى البصرة. لن يجدني هناك أبداً! :: omar@36 scared talk point ; ~close.omar.push ; =البصرة
 ر: أعطاه التاجر أسرع حصان عنده، واختفى عمر في الظلام. :: omar@30 scared run>115 ; master@76< worried wave ; ~wide.omar.pan_right ; =أسرع
-@ desert night cold | empty desert road along a river at night, full moon
+@ desert night cold | sandy desert track along a river at night, full moon
 ر: ركض الحصان طوال الليل، بلا ماء ولا راحة. وكان عمر يضحك. :: omar@20 happy run>90 ; *dust ; *speedlines ; ~medium.omar.handheld ; =يضحك
 omar: نجوت! سبقت الموت نفسه! :: omar@40 happy talk cheer ; ~close.omar.push ; =نجوت
 @ village dusk danger | old Baghdad market street nearly empty at dusk, long shadows

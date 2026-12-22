@@ -267,7 +267,7 @@ class Job:
             def borrow(sp, x, k): f = w / f"{k}.jpg"; shutil.copy(x[2], f); config.write_json(f.with_suffix(".json"), x[3]); got[sp] = (f, x[3])
             for n, (sp, ix) in enumerate(spots.items()):
                 self.tick(f"أرسم خلفية المكان {n + 1}/{len(spots)}", .28); dup = None; k0, desc, rr = (z := self.spot(S, ix, sp, 0, br, b["style"]))[1], z[3], z[4]
-                if not rr and not (w / f"{k0}.json").exists() and (x := next((x for x in kin if desc and x[0] == sp and x[1] == desc), None)): borrow(sp, x, k0); ref = ref or got[sp][0]; self.log("خلفية المكان نفسها من جزء سابق"); continue
+                if not rr and not (w / f"{k0}.json").exists() and (x := next((x for x in sorted(kin, key=lambda x: x[0] != sp) if desc and x[0][0] == sp[0] and x[1] == desc), None)): borrow(sp, x, k0); ref = ref or got[sp][0]; self.log("خلفية المكان نفسها من جزء سابق"); continue
                 for t9 in range(4):
                     pr, k, pr9, _, _ = self.spot(S, ix, sp, t9, br, b["style"]); f = w / f"{k}.jpg"; c = config.read_json(w / f"{k}.json")
                     if not (c and f.exists()): c = images.get(pr, f, asp=br["aspect"], style=b["style"], ref=ref, seed=zlib.crc32(k[2:].encode()) % 2 ** 31, log=self.log)

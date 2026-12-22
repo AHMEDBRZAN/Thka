@@ -57,9 +57,9 @@ wali: خذ هذا وارجع إلى أهلك، ولا تصدّق الأحلام.
 saad: إنه بيتي أنا! :: saad@46 surprised talk cheer ; ~close.saad.crash ; !hit#بيتي ; =بيتي
 ر: ركض نحو بغداد. لكن، هل سبقه أحد إلى الشجرة؟ الجواب في الجزء الأخير. :: saad@20 determined run>112 ; *dust ; ~wide.saad.pan_right ; =الشجرة
 == تحت شجرة السدر
-@ desert day warm | vast desert dunes, long road to the horizon
+@ desert day warm | vast empty desert dunes under burning sun, long caravan road
 ر: كنزٌ مدفون تحت شجرة بيته، وهو في بلد آخر. :: saad@10 determined walk>60 ; *dust ; ~wide.saad.pan_right ; =كنزٌ
-@ desert storm danger | desert sandstorm, dark sky
+@ desert storm danger | vast empty desert dunes under burning sun, long caravan road
 ر: هبّت العاصفة، فمشى. وتعب جسده، فمشى. :: saad@14 determined walk>56 stumble#وتعب ; *dust ; *lightning ; ~medium.saad.handheld ; !thunder#العاصفة ; =فمشى
 @ village dusk warm | old Baghdad alley with mud brick houses and wooden shanasheel windows, golden dusk, empty street
 ر: وحين وصل، رأى رجلاً أمام بيته، وفي يده مجرفة. :: saad@10 surprised walk>24 ; trader@58 angry carry=shovel ; +tree@86 ; ~wide.trader.push ; =مجرفة
@@ -77,6 +77,6 @@ saad: نعم. لكنني لم أكن لأعرف، لو لم أرحل. :: saad@26
 @ room day warm | bright tidy old Baghdad room with sunlight and carpets
 ر: ردّ سعد مال الوالي مضاعفاً، ومعه رسالة قصيرة. :: saad@46 happy write=scroll ; +table@72 ; ~medium.saad.push ; =رسالة
 saad: حلمك كان صادقاً يا سيدي. كان ينقصه من يصدّقه. :: %letter ; =صادقاً
-@ village dawn warm | old Baghdad alley at sunrise, golden light, empty street
+@ village dawn warm | old Baghdad alley with mud brick houses and wooden shanasheel windows, golden dusk, empty street
 ر: الوالي رأى الحلم وبقي في مكانه. وسعد مشى خلفه، فوجد كنزه في بيته. :: saad@40 happy look.up hug#كنزه ; noor@66< happy ; +tree@92 ; *petals ; ~wide.saad.crane ; =مشى
 ر: أحياناً، الطريق البعيد هو الذي يدلّك على ما عندك. :: saad@42 happy look.camera ; noor@66< happy wave ; ~medium.saad.pull ; =عندك
