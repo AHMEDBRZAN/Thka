@@ -90,30 +90,33 @@ class Actor{
    if(a.do=='enter'){const L=a.from!='right';x=X(L?-22:122)/s;this.xk=[[0,x]];dir=L?1:-1;this.dk=[[0,dir]];to=a.to??(d.x??(L?35:65))}
    if(a.do=='exit')to=a.side=='left'?-30:130;
    if(['walk','run','enter','exit','flee'].includes(a.do)&&to!=null){const T=X(to)/s,a0=Math.max(a.a,this.xk.at(-1)[0]+.01),need=Math.abs(T-x)/(a.do=='run'||a.do=='flee'?820:400),b=Math.max(a.b??0,a0+Math.min(need,Math.max(.6,dur-a0)));face(a0,T>=x?1:-1);this.xk.push([a0,x],[b,T]);const sp=Math.abs(T-x)/(b-a0);if(sp>520||a.do=='run'||a.do=='flee')this.runs.push([a0,b]);x=T}
+   else if(a.do=='dodge'){const a0=Math.max(a.a,this.xk.at(-1)[0]+.01),T=x-dir*165;this.xk.push([a0,x],[a0+.5,T]);this.hop=[a0,a0+.5];x=T}
    else if(a.do=='turn')face(a.a,a.dir=='left'?-1:a.dir=='right'?1:-dir);
    this.acts.push({...a,b:a.b??dur})}
   this.x0=this.xk[0][1];this.bo=R((d.id||'').length*7+(d.x||0))*3}
  X(t){return K(t,this.xk)}
  wx(t){return this.X(t)*this.s}
- draw(t,env,film){const s=this.s;c.save();c.scale(s,s);if(this.d.y)c.translate(0,-this.d.y/s);
+ draw(t,env,film){const s=this.s;c.save();if(this.d.ghost)c.globalAlpha=.5+.08*S(t*3);c.scale(s,s);if(this.d.y)c.translate(0,-this.d.y/s);
   const x=this.X(t),v=(this.X(t+.02)-this.X(t-.02))/.04,run=this.runs.reduce((m,r)=>Math.max(m,winU(t,r[0],r[1],.25,.25)),0);
-  if(this.kind!='human'){beast(this,x,v,t,run,env);c.restore();return}
-  const turn=K(t,this.dk),dir=turn>=0?1:-1,g=gait(x,this.x0,v,dir,run);
+  if(this.kind!='human'&&this.kind!='shadow'){beast(this,x,v,t,run,env);c.restore();return}
+  const hp=this.hop&&t>this.hop[0]&&t<this.hop[1]?S(P(t,this.hop[0],this.hop[1])*PI):0,turn=K(t,this.dk),dir=turn>=0?1:-1,g=gait(x,this.x0,hp?0:v,dir,run);
   const lean=(.07*g.w+.2*run)*dir,hip=257-19*g.w+g.bob-10*run,sx=x+S(lean)*150,sy=-hip-150;
   const swing=lerp(74,58,run),lift=lerp(183,96,run);
   const p={x,hip,lean,feet:g.feet,dir,turn:turn*.92,fd:turn,hair:g.bob*.7,v,look:[turn*.6,0],hands:[[sx-60*dir+dir*(10*g.w+g.sw*swing),sy+lift-Math.abs(g.sw)*30],[sx+58*dir+dir*(6*g.w-g.sw*swing),sy+lift-Math.abs(g.sw)*22]],bend:[1,1],eye:{open:1,brow:0,ang:0,pupil:1},mouth:{w:16,c:.35,open:0},tilt:0};
   if(run>.4)p.fist=[1,1];
-  const em=EMO[this.emo(t)]||{};p.eye=mixo(p.eye,em.eye||{},1);p.mouth=mixo(p.mouth,em.mouth||{},1);p.tilt+=em.tilt||0;
+  const em=EMO[this.emo(t)]||{};p.eye=mixo(p.eye,em.eye||{},1);p.mouth=mixo(p.mouth,em.mouth||{},1);p.tilt+=em.tilt||0;if(p.mouth.open)p.mouth.open*=1-.92*e(t,this.emoAt+.7,this.emoAt+1.3);if(p.eye.open>1.2)p.eye.open=lerp(p.eye.open,1.14,e(t,this.emoAt+1,this.emoAt+1.8));
   let talk=0;for(const a of this.acts){const u=winU(t,a.a,a.b);if(u<=0)continue;const f=POSE[a.do];if(f)f(p,u,t,a,this,dir);if(a.do=='talk'||a.say)talk=Math.max(talk,u)}
   if(this.d.speaks)talk=1;
   if(talk>0&&env>.03){const o=env*talk;p.mouth.open=Math.max(p.mouth.open||0,o*.95);p.mouth.w=lerp(p.mouth.w,13+4*S(t*17),.6);p.tilt+=S(t*2.7)*.03;p.hip-=o*3;const k=.5+.5*S(t*1.9+this.bo);if(!p.busy&&g.w<.3){p.hands[1][0]+=dir*(34+20*S(t*2.3))*talk;p.hands[1][1]-=(70+40*k)*talk;if(k>.55)p.hands[0][1]-=(k-.55)*120*talk}}
+  if(hp){p.gy=-120*hp;p.feet=p.feet.map((f,i)=>[f[0]+dir*(i?70:40)*hp,f[1]-120*hp+i*26*hp,-.3*hp]);p.hands=[[x-dir*70,-p.hip-190-120*hp],[x+dir*150,-p.hip-200-120*hp]];p.lean=-.22*dir*hp;p.eye.open=1.3;p.mouth.open=.7;p.busy=1}
+  if(this.d.carry&&!p.held&&PROPS[this.d.carry]&&!p.sit){const h=p.busy?0:1,hx=p.x+dir*(h?92:-84),hy=-p.hip-(h?34:10)+(p.gy||0)+S(t*2.1)*4;p.hands[h]=[hx,hy];p.held=heldOf(this.d.carry,1,h,t);if(['lantern','lamp','bulb'].includes(this.d.carry))lit(hx*s,hy*s+50,760*s,'#ffb35c',.95*(1+.05*S(t*13)))}
   // نفَس وحركة دقيقة حتى لا يتجمد أحد
   p.hands[0][1]+=S(t*1.7+this.bo)*3;p.hands[1][1]+=S(t*1.7+1+this.bo)*3;p.hip+=S(t*1.5+this.bo)*2;p.tilt+=S(t*.9+this.bo)*.018;p.look=[p.look[0]+.12*S(t*.55+this.bo),p.look[1]];
   if(p.lie){c.translate(x,-60);c.rotate(-PI/2*dir*p.lie);c.translate(-x,p.lie*20)}
   if(TM.dim>.3)lit(x*s,-330*s,520*s,'#d5dcff',.34);
   for(const a of this.acts)if(['lantern','lamp','bulb','fire'].includes(a.prop)){const u=winU(t,a.a,a.b);if(u>0)lit((x+dir*(a.do=='raise'?150:100))*s,-(a.do=='raise'?490:330)*s,820*s,'#ffb35c',1.05*u*(1+.05*S(t*13)))}
-  human(p,t,this.L,{bo:this.bo});c.restore()}
- emo(t){let m=this.d.emotion||'neutral',best=-1;for(const a of this.acts)if(a.emotion&&t>=a.a&&a.a>best){m=a.emotion;best=a.a}return m}}
+  if(this.kind=='shadow'){const st=FILM.style,q=SIL[DEPTH];SIL[DEPTH]='#0c0916';FILM.style='silhouette';if(p.lie)c.globalAlpha*=.9;human(p,t,{...this.L,glasses:false},{bo:this.bo,noShadow:1});FILM.style=st;SIL[DEPTH]=q}else human(p,t,this.L,{bo:this.bo});c.restore()}
+ emo(t){let m=this.d.emotion||'neutral',best=-1;this.emoAt=0;for(const a of this.acts)if(a.emotion&&t>=a.a&&a.a>best){m=a.emotion;best=a.a;this.emoAt=a.a}return m}}
 const setH=(p,i,x,y,u)=>{p.hands[i]=[lerp(p.hands[i][0],x,u),lerp(p.hands[i][1],y,u)];if(u>.3)p.busy=1};
 const POSE={
  wave(p,u,t,a,A,d){setH(p,1,p.x+d*168+S(t*11)*22,-hipY(p)-262,u);p.mouth.c=lerp(p.mouth.c||0,1.3,u)},

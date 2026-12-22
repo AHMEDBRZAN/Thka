@@ -20,7 +20,7 @@ const fs=(f,l,w=5)=>{const st=RAW?'':FILM.style;
  if(st=='silhouette'){c.fillStyle=SIL[DEPTH];c.strokeStyle=SIL[DEPTH];if(f)c.fill();if(l){c.lineWidth=w;c.lineJoin=c.lineCap='round';c.stroke()}return}
  if(st=='chalk'){if(f){c.fillStyle='#20413a';c.fill()}const k=l||f;if(k){c.strokeStyle=l==INK?'#f4efdf':(typeof k=='string'&&k[0]=='#'?shade(k,.35):'#f4efdf');c.lineWidth=l?Math.max(2,w*.6):2.5;c.lineJoin=c.lineCap='round';c.stroke()}return}
  if(f){c.fillStyle=f;c.fill()}
- if(l){if(st=='cinematic'&&l==INK){l='rgba(18,10,26,.6)';w*=.5}else if(st=='storybook'&&l==INK){l='#5a3a35';w*=.7}else if(st=='anime'&&l==INK)w*=.72;
+ if(l){if(st=='cinematic'&&l==INK){l='rgba(18,10,26,.6)';w*=.5}else if(st=='storybook'&&l==INK){l='#5a3a35';w*=.7}else if((st=='anime'||st=='documentary')&&l==INK)w*=.72;
   c.strokeStyle=l;c.lineWidth=w;c.lineJoin='round';c.lineCap='round';c.stroke()}};
 const box=(x,y,w,h,f,r=0,l,lw=5)=>{c.beginPath();c.roundRect(x,y,w,h,r);fs(f,l,lw)};
 const el=(x,y,a,b,f,l,lw=5,r=0)=>{c.beginPath();c.ellipse(x,y,Math.max(.01,a),Math.max(.01,b),r,0,7);fs(f,l,lw)};

@@ -1,9 +1,10 @@
 """الرسم: يفتح محرّك الرسوم في متصفح مخفي، ويلتقط كل إطار ويضغطه بـ ffmpeg على أكثر من عملية."""
 from __future__ import annotations
-import base64, concurrent.futures as cf, json, mimetypes, multiprocessing as mp, os, pathlib, shutil, subprocess, urllib.parse
+import base64, concurrent.futures as cf, json, mimetypes, multiprocessing as mp, os, pathlib, shutil, subprocess, sys, threading, urllib.parse
 from . import config
 
 BASE = "http://alf.local"
+LOCK, GOOD = threading.Lock(), set()
 
 
 def find_browser():
@@ -20,6 +21,30 @@ def find_browser():
               "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"):
         if pathlib.Path(p).exists(): return p
     return None
+
+
+def works(exe):
+    """هل يفتح المتصفح فعلاً؟ قد يوجد الملف وتنقصه مكتبات النظام."""
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p: p.chromium.launch(executable_path=exe, args=["--no-sandbox"]).close()
+        return True
+    except Exception: return False
+
+
+def ensure_browser():
+    """يعيد متصفحاً يعمل، وينزّله إن مُسح (يحدث حين يُعاد بناء Codespace)."""
+    with LOCK:
+        exe = find_browser()
+        if exe and (exe in GOOD or works(exe)): GOOD.add(exe); return exe
+        print("متصفح الرسم ناقص. أنزّله الآن، قد يستغرق دقائق…", flush=True)
+        root = sys.platform == "linux" and shutil.which("apt-get") and (os.geteuid() == 0 or shutil.which("sudo") and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0)
+        for deps in ([["--with-deps"], []] if root else [[]]):
+            try: r = subprocess.run([sys.executable, "-m", "playwright", "install", *deps, "chromium"], stdin=subprocess.DEVNULL, timeout=900)
+            except subprocess.TimeoutExpired: continue
+            exe = find_browser()
+            if r.returncode == 0 and exe and works(exe): GOOD.add(exe); return exe
+        raise RuntimeError("تعذّر تجهيز متصفح الرسم. أوقف الاستوديو ثم نفّذ في الطرفية: bash run.sh")
 
 
 class Stage:
@@ -44,9 +69,10 @@ class Stage:
 
     def __enter__(self):
         from playwright.sync_api import sync_playwright
+        self.exe = self.exe or ensure_browser()
         self.pw = sync_playwright().start()
         try:
-            self.br = self.pw.chromium.launch(executable_path=self.exe or find_browser(), args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-sync", "--disable-component-update"])
+            self.br = self.pw.chromium.launch(executable_path=self.exe, args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-sync", "--disable-component-update"])
             self.pg = self.br.new_page(viewport={"width": 640, "height": 360})
             self.pg.set_default_timeout(120_000)
             self.pg.on("pageerror", lambda e: self.errors.append(str(e)))
@@ -94,8 +120,7 @@ def render(film, folder, out, *, progress=None, stop=None, workers=0, draft=Fals
     folder, out = pathlib.Path(folder), pathlib.Path(out)
     fps, n = film["fps"], round(film["dur"] * film["fps"])
     work = folder / "work" / "seg"; shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True)
-    exe = find_browser()
-    if not exe: raise RuntimeError("لا يوجد متصفح للرسم. نفّذ: python -m playwright install chromium")
+    exe = ensure_browser()
     w = workers or max(1, min(4, os.cpu_count() or 2)); w = min(w, max(1, n // 60))
     step = -(-n // w); stop = str(stop or work / "stop")
     jobs = [(film, str(folder), exe, i, min(n, i + step), fps, str(work / f"{j:03}.mp4"), 23 if draft else 18, "veryfast" if draft else "medium", stop)

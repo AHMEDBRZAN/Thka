@@ -1,7 +1,7 @@
 """المخرج: بحث ← فكرة ← سيناريو ← ناقد ← لوحة مشاهد ← حزمة نشر. وله بديل يعمل بلا ذكاء اصطناعي."""
 from __future__ import annotations
 import json, re, zlib
-from . import board, channel, config, llm, net, skills
+from . import board, channel, config, llm, match, net, skills
 from .net import ApiError
 from .voice import norm, words_of
 
@@ -17,18 +17,26 @@ def wiki(q, lang="ar"):
     except (ApiError, ValueError, KeyError): return []
 
 
+def pace(br):
+    """كلمة في الثانية بحسب الصوت المستعمل، وتُصحح من قياس فيديوهاتك السابقة."""
+    e = br.get("voice", "auto"); e = config.settings()["voice"]["engine"] if e == "auto" else e; e = "gemini" if e == "gemini" else "edge"
+    try: v = float((config.read_json(config.DATA / "pace.json") or {}).get(e) or 0)
+    except (TypeError, ValueError): v = 0
+    return min(2.4, max(1.0, v)) if v else {"gemini": 1.35, "edge": 1.85}[e]
+
+
 def _head(br, extra=""):
     ch = config.settings()["channel"]; n = br["seconds"]
     return f"""القناة: {ch['name']} — {ch['topic']}. الجمهور: {ch['audience']}.
 الموضوع المطلوب: {br['topic']}
-المدة: {n} ثانية تقريباً، أي نحو {int(n * 2.3)} كلمة منطوقة. المقاس: {br['aspect']}. اللغة: {DIALECT.get(br['dialect'], DIALECT['msa'])}.
+المدة: {n} ثانية تقريباً، أي نحو {int(n * pace(br))} كلمة منطوقة. المقاس: {br['aspect']}. اللغة: {DIALECT.get(br['dialect'], DIALECT['msa'])}.
 {'النمط البصري: ' + board.STYLES[br['style']] if br.get('style') in board.STYLES else 'اختر أنسب نمط بصري.'}
 {('ملاحظات صاحب القناة: ' + br['notes']) if br.get('notes') else ''}
 {extra}"""
 
 
 def research(br, log):
-    try: q = llm.ask(WHO, _head(br) + '\nهل يحتاج هذا الموضوع حقائق؟ أعد JSON: {"needs_facts":true,"queries":[{"q":"عبارة بحث","lang":"ar|en"}]} بأربع عبارات كحد أقصى. القصة الخيالية البحتة لا تحتاج.', js=True, temp=.3, log=log, check=lambda j: None if isinstance(j, dict) else (_ for _ in ()).throw(ValueError("أعد كائناً")))
+    try: q = llm.ask(WHO, _head(br) + '\nهل يحتاج هذا الموضوع حقائق؟ أعد JSON: {"needs_facts":true,"queries":[{"q":"عبارة بحث","lang":"ar|en"}]} بأربع عبارات كحد أقصى. القصة الخيالية البحتة لا تحتاج.', js=True, temp=.3, light=True, log=log, check=lambda j: None if isinstance(j, dict) else (_ for _ in ()).throw(ValueError("أعد كائناً")))
     except ApiError: raise
     if not q.get("needs_facts"): return []
     out, seen = [], set()
@@ -53,13 +61,18 @@ def concept(br, src, mats, log):
     return r
 
 
+def guide(name): f = skills.BUILTIN / f"{name}.md"; return f.read_text("utf8") if f.exists() else ""
+
+
 def script(br, con, src, mats, log):
-    g, _ = skills.context("script", br["topic"], br.get("skills")); lo = int(br["seconds"] * 2.3 * .7)
+    g, _ = skills.context("script", br["topic"], br.get("skills")); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
     def chk(j):
         S = [x for x in j.get("lines", []) if isinstance(x, dict) and board.text(x.get("say"))]
-        if len(S) < 3 or sum(len(words_of(x["say"])) for x in S) < lo * .7: raise ValueError(f"lines قصيرة جداً؛ المطلوب قرابة {lo}-{int(lo * 1.6)} كلمة موزعة على جمل")
-        j["lines"] = S; return j
-    j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة أو جملتان لا تزيد عن 24 كلمة. أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف"}],"lines":[{"speaker":"narrator|id","say":"","see":"ما نراه يتحرك"}],"facts":[{"claim":"","source":1}]}', js=True, log=log, check=chk)
+        n = sum(len(words_of(x["say"])) for x in S); j["lines"] = S
+        if len(S) < 3: raise ValueError("أريد lines فيها ثلاثة أسطر على الأقل")
+        if n < lo: raise llm.Weak(f"النص {n} كلمة فقط؛ المطلوب بين {lo} و{int(lo * 1.4)} كلمة موزعة على جمل", j)
+        return j
+    j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة واحدة من 6 إلى 16 كلمة، فيها شيء واحد يُرى. أول سطر أقل من 12 كلمة وفيه الشخصية أو الشيء الأهم. اكتب بأشياء وأفعال تُرسم، لا بأفكار مجردة مثل «الزمن سجن». أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف"}],"lines":[{"speaker":"narrator|id","say":"","see":"المكان بالضبط، ومن فيه، وماذا يفعل، والشيء المهم الذي يظهر"}],"facts":[{"claim":"","source":1}]}', js=True, log=log, check=chk)
     g, _ = skills.context("critic", br["topic"], br.get("skills"))
     try:
         k = llm.ask(WHO + "\nأنت الآن ناقد صارم.\n" + g, f"{_head(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nأصلح: افتتاحية ضعيفة، تكرار، حشو، حقيقة بلا مصدر، لغة مترجمة، نهاية بلا جواب. أعد السيناريو كاملاً محسّناً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk)
@@ -69,17 +82,28 @@ def script(br, con, src, mats, log):
     return j
 
 
-def storyboard(br, con, scr, mats, log):
-    g, _ = skills.context("board", f"{br['topic']} {con.get('world', '')} {br.get('style') or con.get('style', '')}", br.get("skills"), 7000); L, out, cast = scr["lines"], [], []
-    batch = [L[i:i + 9] for i in range(0, len(L), 9)]; meta = {}
+def storyboard(br, con, scr, mats, log, tick=None):
+    docu = (br.get("style") or con.get("style")) == "documentary"; g, _ = skills.context("board", f"{br['topic']} {con.get('world', '')} {br.get('style') or con.get('style', '')}", br.get("skills"), 7000); L, out, cast = scr["lines"], [], []
+    if docu: g += "\n\n" + guide("documentary")
+    batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}
     for n, part in enumerate(batch):
+        log(f"أوزّع المشاهد: الجزء {n + 1} من {len(batch)}")
+        if tick: tick(f"أوزّع المشاهد والحركة {n + 1}/{len(batch)}", .62 + .26 * n / len(batch))
         def chk(j, part=part, n=n):
             if n and cast: j["characters"] = cast
             b, fx = board.clean(j, style=br.get("style") or None); said = {norm(w) for s in b["scenes"] for w in words_of(s["narration"])}; want = [norm(w) for x in part for w in words_of(x["say"])]; miss = [w for w in want if w not in said]
             if len(miss) > len(want) * .25: raise ValueError(f"أسقطت جزءاً من النص المنطوق. انقل كل الجمل حرفياً إلى narration. كلمات ناقصة: {' '.join(miss[:15])}")
+            own = set(want); keep = [s for s in b["scenes"] if not words_of(s["narration"]) or sum(norm(w) in own for w in words_of(s["narration"])) >= .6 * len(words_of(s["narration"]))]
+            if keep: b["scenes"] = keep  # لا تتكرر جمل من جزء آخر
+            for s in b["scenes"]:  # وصف الكاتب لما يُرى يبقى مع مشهده
+                w9 = {norm(w) for w in words_of(s["narration"])}; ln = max(part, key=lambda x: len(w9 & {norm(w) for w in words_of(x["say"])}))
+                if w9 and board.text(ln.get("see")): s["see"] = board.text(ln["see"], 300)
+            lost = match.gaps(b); b2, done = match.fit(b); fx = fx + done; b.update(b2)
             nt = [x for x in board.review(b) if "حركة" in x or "بطاقات" in x or "المكان" in x]
-            if nt and not j.get("_r"): j["_r"] = 1; raise ValueError("؛ ".join(nt))
-            b["_fix"] = fx; return b
+            b["_fix"] = fx
+            nt += match.gaps(b) + (lost if len(lost) > max(2, len(b["scenes"]) * .5) else [])
+            if nt: raise llm.Weak("؛ ".join(nt[:8]), b)
+            return b
         b = None
         try:
             b = llm.ask(WHO + "\n\n" + g, f"""حوّل هذا الجزء ({n + 1} من {len(batch)}) إلى لوحة مشاهد. النمط: {br.get('style') or con.get('style')}. المقاس: {br['aspect']}. العالم البصري: {con.get('world')}.
@@ -91,21 +115,26 @@ def storyboard(br, con, scr, mats, log):
 ملفات مرفوعة يمكن عرضها بوضع "media":"المعرف" في مشهد image أو clip:
 {mats[:3000]}
 
-قواعد الإخراج: x من 0 (يسار) إلى 100 (يمين). اترك 22 على الأقل بين الشخصيات. كل شخصية تفعل شيئاً يخدم الجملة، والحركة تبدأ عند كلمتها عبر "on". لقطة واحدة إلى ثلاث في المشهد وكاميرا هادئة. ثلاثة أرباع المشاهد story. البطاقات (number, chart, timeline, compare, list) عندما تشرح الجملة رقماً أو مقارنة فقط. لا تكتب نصاً إنجليزياً على الشاشة.
+قواعد الإخراج: x من 0 (يسار) إلى 100 (يمين). اترك 22 على الأقل بين الشخصيات. كل شخصية تفعل شيئاً يخدم الجملة، والحركة تبدأ عند كلمتها عبر "on". لقطة واحدة إلى ثلاث في المشهد وكاميرا هادئة. {"نحو نصف المشاهد story، والباقي newspaper و closeup و image أرشيفية و title زمني." if docu else "ثلاثة أرباع المشاهد story."} البطاقات (number, chart, timeline, compare, list) عندما تشرح الجملة رقماً أو مقارنة فقط. لا تكتب نصاً إنجليزياً على الشاشة.
+المطابقة أهم قاعدة: قبل كل مشهد اسأل: ما المكان والشيء والفعل في هذه الجملة؟ ثم ضعها كلها. «وقف أمام مرآته» = set room + props mirror + الشخصية بجانبها. «ابتلع النفق القطار» = props tunnel و train مع to:150 و rails. ممنوع وضع أداة بديلة لا تعنيها الجملة، مثل lamp مكان ضوء قطار.
+إن كان الشيء الأساسي في الجملة غير موجود في props، فاجعل المشهد {{"type":"image"}} وصفه في image.prompt بالإنجليزية بدقة. الظل الذي يتحرك شخصية kind فيها shadow. الركض يقطع مسافة: to بعيد عن x بأربعين على الأقل.
+المكان: ما دامت القصة في المكان نفسه فأبقِ set.name نفسه، وغيّر اللقطة لا المكان. كل ما يذكره النص يجب أن يُرى: إن سقط شيء فضعه في props مع drop:true، وإن تراجع أحد فاستعمل dodge، وإن حمل شيئاً فاستعمل carry.
+المنعطف يُرى ولا يُقال فقط: للذكرى أو المستقبل أو الطيف أضف الشخصية نفسها بمعرّف ثانٍ (مثل layla_future) مع ghost:true مقابل الأصل.
+الكلام المباشر مثل «تراجعي!» اجعله مشهداً مستقلاً speaker فيه صاحب الصوت. image.prompt يصف مكاناً خالياً فقط: بلا أشخاص ولا وجوه ولا الأدوات الموجودة في props.
 أعد JSON بهذه المفردات فقط:
-{board.SCHEMA}{_pixels()}""", js=True, temp=.7, log=log, check=chk)
+{board.SCHEMA}{_pixels(br.get('style') or con.get('style'))}""", js=True, temp=.7, log=log, check=chk, total=300)
         except ApiError as e:
             if n == 0 and not out: raise
             log(f"الجزء {n + 1}: {e} — أكملته بالمخرج الداخلي"); b = offline({**br, "script": " ".join(x["say"] for x in part)}, cast)
         cast = cast or b["characters"]; meta = meta or b; out += b["scenes"]
         for f in b.pop("_fix", [])[:5]: log("أصلحت: " + f)
-    return {"title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
+    return {"matched": 2, "title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
 
 
-def _pixels():
+def _pixels(style=""):
     """أسماء مؤثرات pixelfx المثبتة، ليختار منها المخرج."""
     d = config.SKILLS / "pixelfx" / "src" / "fx"
-    if not skills.enabled("pixelfx") or not d.is_dir(): return ""
+    if style != "pixel" or not skills.enabled("pixelfx") or not d.is_dir(): return ""
     n = sorted(f"{p.parent.name}/{p.stem}" for p in d.glob("*/*.js"))[:260]
     return f'\nويمكن لمشهد واحد أو اثنين إضافة مؤثر بكسل "pixel":["اسم"] إذا ناسب النمط، من: {", ".join(n)}' if n else ""
 
@@ -116,7 +145,7 @@ def pack(b, br, src, log):
         t = [board.text(x, 95) for x in j.get("titles", []) if board.text(x)]
         if len(t) < 3: raise ValueError("أريد titles فيها 5 عناوين")
         th = j.get("thumbnail") or {}; return {"titles": t[:5], "description": str(j.get("description", ""))[:2500], "tags": [board.text(x, 30) for x in j.get("tags", [])][:15], "hashtags": [("#" + board.text(x, 28).lstrip("#").replace(" ", "_")) for x in j.get("hashtags", [])][:3], "comment": board.text(j.get("comment"), 300), "thumb_text": [board.text(x, 26) for x in (th.get("texts") or []) if board.text(x)][:2], "thumb_scene": int(board.num(th.get("scene"), 1, len(b["scenes"]), 1)) - 1}
-    try: return llm.ask(WHO, _head(br) + f'\nالنص الكامل:\n{say[:6000]}\n\nأعد حزمة نشر JSON: {{"titles":["5 عناوين صادقة أقل من 60 حرفاً"],"description":"أول سطرين يشدّان ثم ملخص","tags":[],"hashtags":["3"],"comment":"سؤال للتثبيت","thumbnail":{{"texts":["كلمتان إلى أربع"],"scene":1}}}}', js=True, log=log, check=chk)
+    try: return llm.ask(WHO, _head(br) + f'\nالنص الكامل:\n{say[:6000]}\n\nأعد حزمة نشر JSON: {{"titles":["5 عناوين صادقة أقل من 60 حرفاً"],"description":"أول سطرين يشدّان ثم ملخص","tags":[],"hashtags":["3"],"comment":"سؤال للتثبيت","thumbnail":{{"texts":["كلمتان إلى أربع"],"scene":1}}}}', js=True, light=True, log=log, check=chk)
     except ApiError as e: log(f"حزمة النشر بالطريقة البسيطة: {e}"); return simple_pack(b)
 
 
@@ -181,5 +210,12 @@ def offline(br, cast=None):
         hx = max(20, min(80, mv)); pr = _hit(w, KW_PROP, True)[:2]; q["props"] = [{"name": p, "x": (88 if hx < 55 else 12) + (k * -14 if hx < 55 else k * 14), "on": o} for k, (p, o) in enumerate(pr)]; q["fx"] = [f for f, _ in _hit(w, KW_FX, True)[:2]] or [["dust"], ["godrays"], []][(i + seed) % 3] if tm != "night" else [f for f, _ in _hit(w, KW_FX, True)[:2]] or ["dust"]
         q["sfx"] = [{"name": f, "on": o} for f, o in _hit(w, KW_SFX, True)[:2]]; q["camera"] = [[{"shot": "wide", "move": "push"}], [{"shot": "medium", "target": "hero", "move": "still"}], [{"shot": "wide"}, {"shot": "close", "target": "hero", "at": .5}], [{"shot": "medium", "target": "hero", "move": "push"}]][i % 4]
         q["key"] = [max(w, key=lambda x: len(norm(x)))]; sc.append(q)
+    if br.get("style") == "documentary" and len(sc) > 2:  # الجريدة تعلن الحدث، ثم لقطة قريبة على الدليل
+        near = {"key": "key", "clock": "watch", "phone": "telephone", "scroll": "letter", "book": "letter", "chest": "lock", "door": "lock", "map": "letter"}
+        for i, s in enumerate(sc[1:], 1):
+            if s["type"] != "story": continue
+            o = next((near[p["name"]] for p in s["props"] if p["name"] in near), None)
+            if i == 1: sc[i] = {"type": "newspaper", "text": br.get("title") or " ".join(words_of(m[0])[:6]).strip("؟?!.،"), "narration": s["narration"], "object": o or "camera", "key": s["key"], "transition": "flash"}
+            elif o and i % 2: sc[i] = {"type": "closeup", "object": o, "narration": s["narration"], "key": s["key"], "transition": "cut"}
     mood = "tense" if re.search(r"(خوف|رعب|مرعب|ظلام)", txt) else "happy" if re.search(r"(فرح|ضحك|نجح)", txt) else "oriental" if re.search(r"(بغداد|سلطان|قافلة|صحراء)", txt) else "wonder" if re.search(r"(فضاء|علم|اكتشف|نجوم)", txt) else "mystery"
-    b, _ = board.clean({"title": br.get("title") or " ".join(words_of(m[0])[:6]).strip("؟?!.،"), "music": mood, "characters": cast, "scenes": sc}, style=br.get("style") or "cartoon"); return b
+    b, _ = board.clean({"title": br.get("title") or " ".join(words_of(m[0])[:6]).strip("؟?!.،"), "music": mood, "characters": cast, "scenes": sc}, style=br.get("style") or "cartoon"); return match.fit(b)[0]

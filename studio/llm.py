@@ -5,12 +5,30 @@ from . import config, net
 from .net import ApiError, COOL
 
 
-def available():
+CALL, TOTAL = 90, 210  # أقصى انتظار لردّ واحد، ولكل الأسئلة في الخطوة الواحدة
+_DL = net.threading.local()
+def _left(): return max(10, min(CALL, int(getattr(_DL, "end", 1e18) - net.time.monotonic())))
+
+
+class Weak(ValueError):
+    """ردّ مقبول لكنه دون المطلوب: نطلب تحسينه مرة واحدة، ثم نأخذ أفضل ما لدينا."""
+    def __init__(self, msg, value): super().__init__(msg); self.value = value
+
+
+VISION = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-4-scout-17b-16e-instruct"]  # نماذج ترى الصور على Cloudflare، حين ينشغل Gemini
+CLAUDE = {"claude-haiku-5-5": (.1, .5), "claude-sonnet-5-6": (2, 10), "claude-opus-5-6": (4, 20)}  # دولار لكل مليون وحدة: دخل، خرج
+
+
+def available(role=""):
     s = config.settings()["llm"]; out = []
     for p in s["order"]:
         if p == "cloudflare" and config.key("cloudflare") and config.key("cloudflare_account"): out.append(p)
         elif p in ("gemini", "groq", "openrouter") and config.key(p): out.append(p)
         elif p == "ollama" and _ollama(s["ollama_url"]): out.append(p)
+    if config.key("anthropic"):  # أولاً في كل شيء، أو للمدققين فقط، أو احتياطي
+        w = s.get("claude", "first")
+        if w == "first" or (w == "review" and role == "review"): out.insert(0, "claude")
+        elif w == "backup": out.append("claude")
     return out
 
 
@@ -24,12 +42,31 @@ def _gemini(model, system, user, js, images, temp):
     parts = [{"text": user}] + [{"inlineData": {"mimeType": m, "data": base64.b64encode(b).decode()}} for m, b in images]
     body = {"contents": [{"role": "user", "parts": parts}], "systemInstruction": {"parts": [{"text": system}]},
             "generationConfig": {"temperature": temp, "maxOutputTokens": 32000, **({"responseMimeType": "application/json"} if js else {})}}
-    r = net.call("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", "Gemini", timeout=240,
+    r = net.call("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", "Gemini", timeout=_left(), tries=1,
                  headers={"x-goog-api-key": config.key("gemini")}, json=body).json()
     c = (r.get("candidates") or [{}])[0]
     t = "".join(p.get("text", "") for p in c.get("content", {}).get("parts", []) if not p.get("thought"))
     if not t: raise ApiError(f"Gemini: رد فارغ ({c.get('finishReason') or r.get('promptFeedback', {}).get('blockReason') or '؟'})")
     return t
+
+
+def _claude(model, system, user, js, images, temp):
+    parts = [{"type": "image", "source": {"type": "base64", "media_type": m, "data": base64.b64encode(b).decode()}} for m, b in images] + [{"type": "text", "text": user}]
+    body = {"model": model, "max_tokens": 20000, "system": system + ("\nأعد JSON صالحاً فقط، بلا أي كلام قبله أو بعده." if js else ""), "messages": [{"role": "user", "content": parts}], "output_config": {"effort": "low"}}
+    try: r = net.call("POST", "https://api.anthropic.com/v1/messages", "Claude", timeout=_left(), tries=1, headers={"x-api-key": config.key("anthropic"), "anthropic-version": "2023-06-01"}, json=body).json()
+    except ApiError as e:
+        if "credit balance" in str(e): raise ApiError("Claude: لا يوجد رصيد في حسابك. اشحنه من platform.claude.com أو أكمل بالعقول المجانية", 402, fatal=True)
+        raise
+    u = r.get("usage") or {}; a, b = CLAUDE.get(model, (0, 0)); n = u.get("input_tokens", 0); k = 5 if model == "claude-haiku-5-5" and n > 100_000 else 1
+    _DL.usd = getattr(_DL, "usd", 0) + (n * a + u.get("output_tokens", 0) * b) * k / 1e6
+    t = "".join(p.get("text", "") for p in r.get("content", []) if p.get("type") == "text")
+    if not t: raise ApiError(f"Claude: رد فارغ ({r.get('stop_reason') or '؟'})")
+    return t
+
+
+def spent():
+    """كلفة Claude التقريبية منذ آخر سؤال عنها."""
+    v = getattr(_DL, "usd", 0); _DL.usd = 0; return v
 
 
 def _newest():
@@ -45,45 +82,56 @@ def _openai(base, key, who, model, system, user, js, images, temp, extra=None):
         {"type": "image_url", "image_url": {"url": f"data:{m};base64," + base64.b64encode(b).decode()}} for m, b in images]
     body = {"model": model, "temperature": temp, "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}], **(extra or {})}
     if js: body["response_format"] = {"type": "json_object"}
-    r = net.call("POST", base + "/chat/completions", who, timeout=240, headers={"Authorization": "Bearer " + key} if key else {}, json=body).json()
+    r = net.call("POST", base + "/chat/completions", who, timeout=_left(), tries=1, headers={"Authorization": "Bearer " + key} if key else {}, json=body).json()
     r = r.get("result", r)
     t = ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
     if not t: raise ApiError(f"{who}: رد فارغ")
     return t
 
 
-def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, _again=False):
-    """check: دالة تفحص الرد؛ إن رفضته يُجرَّب مرة أخرى مع شرح الخطأ ثم النموذج التالي."""
-    s, errs = config.settings()["llm"], []
-    order = available()
+def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, role="", only=None, total=None, light=False, _again=False):
+    """check: دالة تفحص الرد. الرد الخاطئ يُعاد مرة مع شرح الخطأ، ثم ننتقل للنموذج التالي، ضمن مهلة إجمالية."""
+    s, errs, best, say = config.settings()["llm"], [], None, log or (lambda m: None)
+    order = [p for p in available(role) if not only or p in only]
+    if only and not order: raise ApiError("لا يوجد نموذج مناسب لهذا العمل")
     if not order: raise ApiError("لا يوجد عقل ذكاء اصطناعي مفعّل. أضف مفتاح Gemini المجاني من الإعدادات", fatal=True)
+    _DL.end = net.time.monotonic() + (total or TOTAL)
     for p in order:
-        names = [m.strip() for m in s["models"].get(p, "").split(",") if m.strip()]
+        names = [m.strip() for m in (s.get("claude_model", "") if p == "claude" else s["models"].get(p, "")).split(",") if m.strip()]
+        if light: names.sort(key=lambda m: not re.search(r"lite|20b|haiku", m))  # الأسئلة السهلة لا تستهلك حصة النموذج الأقوى
+        if p == "cloudflare" and images: names = VISION if all(m.startswith("image/") for m, _ in images) else []
         if p == "gemini" and all("404" in COOL.why.get(f"llm:{p}:{m}", "") for m in names): names = _newest()
         for model in names:
             k = f"llm:{p}:{model}"
             if not COOL.ready(k): errs.append(COOL.why.get(k, "")); continue
-            if images and p in ("groq", "ollama", "cloudflare"): continue
+            if images and p in ("groq", "ollama"): continue
             note = ""
             for attempt in range(2):
+                net.cancelled()
+                if net.time.monotonic() > _DL.end:
+                    if best is not None: say("انتهت المهلة؛ أخذت أفضل رد متاح"); return best
+                    raise ApiError("لم يصل رد صالح خلال المهلة. " + " | ".join(dict.fromkeys(x for x in errs if x))[:300])
                 try:
                     a = (model, system, user + note, js, images, temp)
                     if p == "gemini": t = _gemini(*a)
+                    elif p == "claude": t = _claude(*a)
                     elif p == "groq": t = _openai("https://api.groq.com/openai/v1", config.key(p), "Groq", *a)
                     elif p == "openrouter": t = _openai("https://openrouter.ai/api/v1", config.key(p), "OpenRouter", *a)
                     elif p == "cloudflare": t = _openai(f"https://api.cloudflare.com/client/v4/accounts/{config.key('cloudflare_account')}/ai/v1", config.key(p), "Cloudflare", *a, {"max_tokens": 16000})
                     else: t = _openai(s["ollama_url"] + "/v1", "", "Ollama", *a)
                 except ApiError as e:
-                    COOL.fail(k, e); errs.append(str(e)); break
+                    COOL.fail(k, e); errs.append(str(e)); say(f"{model}: {str(e)[:110]}"); break
                 try:
                     out = parse_json(t) if js else t.strip()
                     if check: out = check(out) or out
-                    COOL.ok(k)
-                    if log: log(f"العقل: {p} / {model}")
-                    return out
+                    COOL.ok(k); say(f"العقل: {p} / {model}"); return out
+                except Weak as e:
+                    if best is not None or attempt: COOL.ok(k); say(f"قبلت الرد مع ملاحظة: {str(e)[:90]}"); return e.value
+                    best = e.value; say(f"{model}: أطلب تحسيناً ({str(e)[:90]})"); note = f"\n\nردك جيد لكن حسّنه وأعده كاملاً:\n{str(e)[:900]}"
                 except ValueError as e:
-                    errs.append(f"{p}: {e}"); note = f"\n\nردك السابق رُفض للسبب التالي، أصلحه وأعد الرد كاملاً:\n{str(e)[:900]}"
-    if "gemini" in order and not _again and all("404" in COOL.why.get(f"llm:gemini:{m.strip()}", "") for m in s["models"]["gemini"].split(",")): return ask(system, user, js=js, images=images, temp=temp, log=log, check=check, _again=True)
+                    errs.append(f"{p}: {e}"); say(f"{model}: رد غير صالح، أعيد السؤال ({str(e)[:90]})"); note = f"\n\nردك السابق رُفض للسبب التالي، أصلحه وأعد الرد كاملاً:\n{str(e)[:900]}"
+    if best is not None: say("أخذت أفضل رد متاح"); return best
+    if "gemini" in order and not _again and all("404" in COOL.why.get(f"llm:gemini:{m.strip()}", "") for m in s["models"]["gemini"].split(",")): return ask(system, user, js=js, images=images, temp=temp, log=log, check=check, role=role, only=only, total=total, light=light, _again=True)
     raise ApiError("لم يردّ أي نموذج بشكل صالح. " + " | ".join(dict.fromkeys(x for x in errs if x)))
 
 

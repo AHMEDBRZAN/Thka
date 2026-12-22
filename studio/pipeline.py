@@ -1,8 +1,8 @@
 """خط الإنتاج: طابور عمل واحد، يحفظ كل مرحلة، ويكمل من حيث توقف."""
 from __future__ import annotations
-import hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
+import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, channel, config, director, images, inputs, llm, publish, qa, render, skills, voice
+from . import audio, board, channel, config, director, images, inputs, llm, match, net, publish, qa, render, review, skills, voice
 from .adapters import engines
 from .net import ApiError
 
@@ -49,6 +49,7 @@ def go(pid, step="make", **br):
     p = load(pid)
     if p["status"] in ("working", "queued"): raise ApiError("هذا المشروع يعمل الآن", fatal=True)
     if step == "make" and not p.get("board"): step = "plan"
+    if step == "review" and not (p.get("out") and (folder(pid) / "film.json").exists()): raise ApiError("هذا الفيديو صُنع قبل إضافة المدققين. اضغط «اصنع نسخة جديدة» ليدققوها", fatal=True)
     allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
 def stop(pid):
     p = load(pid); (folder(pid) / "stop").touch()
@@ -61,10 +62,15 @@ def delete(pid):
 
 class Job:
     def __init__(self, pid): self.id, self.dir = pid, folder(pid)
-    def tick(self, stage=None, pr=None):
+    def halt(self):
         if (self.dir / "stop").exists(): raise Stopped()
+    def tick(self, stage=None, pr=None):
+        self.halt()
         kw = {k: v for k, v in (("stage", stage), ("progress", pr)) if v is not None}
         if kw: patch(self.id, **kw)
+        now = time.time()
+        if stage != getattr(self, "_st", None) and stage or now - getattr(self, "_at", 0) > 45:  # تقدّم العمل في الطرفية
+            self._st = stage or getattr(self, "_st", ""); self._at = now; print(f"  {time.strftime('%H:%M:%S')} {self._st} {load(self.id)['progress']:.0%}", flush=True)
     def log(self, m):
         with LK: p = load(self.id); p["log"] = (p["log"] + [{"t": time.strftime("%H:%M:%S"), "m": config.redact(m)[:400]}])[-250:]; save(p)
 
@@ -84,26 +90,33 @@ class Job:
         if not brain:
             self.log("لا يوجد مفتاح ذكاء؛ أستعمل المخرج الداخلي على نصك"); self.tick("أحوّل النص إلى مشاهد", .5); b = director.offline(br); b["youtube"] = director.simple_pack(b); cons = None
         else:
-            self.log("العقول المتاحة: " + "، ".join(brain)); mats = self.mats(br)
+            llm.spent(); self.log("العقول المتاحة: " + "، ".join(brain)); mats = self.mats(br)
             if br["script"]:
                 sent = [s.strip() for s in re.split(r"(?<=[.!؟?…])\s+|\n+", br["script"]) if s.strip()]; scr = {"title": br.get("title") or "", "lines": [{"speaker": "narrator", "say": s} for s in sent]}; con = {"title": br.get("title") or " ".join(sent[0].split()[:6]), "world": "اختر عالماً واحداً مناسباً", "style": br["style"]}; cons = None
+            elif not p.get("board") and (p.get("cache") or {}).get("for") == br["topic"] + br["notes"]:
+                c0 = p["cache"]; src, cons, scr = c0["src"], c0["cons"], c0["scr"]; con = cons["concepts"][cons["best"]]; self.log("أكمل من السيناريو المحفوظ")
             else:
-                self.tick("أبحث عن المصادر", .08); src = director.research(br, self.log); self.tick("أفكر في ثلاث أفكار", .2); cons = director.concept(br, src, mats, self.log); con = cons["concepts"][cons["best"]]; self.log("اخترت: " + board.text(con["title"])); self.tick("أكتب السيناريو وأنقده", .38); scr = director.script(br, con, src, mats, self.log)
+                self.tick("أبحث عن المصادر", .08); src = director.research(br, self.log); self.tick("أفكر في ثلاث أفكار", .2); cons = director.concept(br, src, mats, self.log); con = cons["concepts"][cons["best"]]; self.log("اخترت: " + board.text(con["title"])); self.tick("أكتب السيناريو وأنقده", .38); scr = director.script(br, con, src, mats, self.log); patch(self.id, cache={"for": br["topic"] + br["notes"], "src": src, "cons": cons, "scr": scr})
             self.tick("أوزّع المشاهد والحركة", .62)
-            try: b = director.storyboard(br, con, scr, mats, self.log)
+            try: b = director.storyboard(br, con, scr, mats, self.log, self.tick)
             except ApiError as e: self.log(f"{e} — أكمل بالمخرج الداخلي"); b = director.offline({**br, "script": " ".join(x["say"] for x in scr["lines"]), "title": con["title"]})
             for f in b.get("facts") or []:
                 if isinstance(f, dict):
                     n = f.get("source"); f["url"] = src[n - 1]["url"] if isinstance(n, int) and 0 < n <= len(src) else ""
             for n in board.review(b, br["seconds"] if not br["script"] else None): self.log("ملاحظة: " + n)
             self.tick("أكتب العناوين والوصف", .9); b["youtube"] = director.pack(b, br, src, self.log)
-        s, t = channel.similarity(b, self.id)
+        board.number(b); s, t = channel.similarity(b, self.id)
+        if (d := llm.spent()): self.log(f"كلفة Claude لهذه الكتابة: نحو {d:.3f} دولار")
         if s > .35: self.log(f"تنبيه: يشبه حلقة «{t}» بنسبة {s:.0%}")
         patch(self.id, board=b, title=b["title"], concepts=cons, status="review", stage="راجع المشاهد ثم اضغط «اصنع الفيديو»", progress=1)
         if not br["approve"]: self.tick(); patch(self.id, status="working"); self.make()
 
     def make(self):
-        t0 = time.time(); p = load(self.id); br, b = p["brief"], p["board"]; S = b["scenes"]; w = self.dir / "work"; w.mkdir(exist_ok=True); conf = config.settings(); W, H = board.ASPECT[br["aspect"]]; pal = conf["channel"]["palette"]; cr = {}
+        t0 = time.time(); p = load(self.id); llm.spent(); board.number(p["board"])
+        if p["board"].get("matched") != 2:  # لوحة قديمة: طابقها مع كلامها قبل الرسم
+            p["board"], fx = match.fit(p["board"]); board.number(p["board"])
+            for x in fx[:12]: self.log("طابقت الصورة مع الكلام: " + x)
+        patch(self.id, board=p["board"]); br, b = p["brief"], p["board"]; S = b["scenes"]; w = self.dir / "work"; w.mkdir(exist_ok=True); conf = config.settings(); W, H = board.ASPECT[br["aspect"]]; pal = conf["channel"]["palette"]; cr = {}
         # 1) الصوت
         self.tick("أسجل الصوت", .02); V, eng = [], br["voice"] if br["voice"] != "auto" else conf["voice"]["engine"]
         if br["voice"] == "user" and br["recording"]: V = voice.split_recording(inputs.get(br["recording"])["path"], [s["narration"] for s in S], w, self.log); kind = "user"
@@ -112,38 +125,33 @@ class Job:
             for i, s in enumerate(S):
                 self.tick(f"أسجل الصوت {i + 1}/{len(S)}", .02 + .13 * i / len(S)); c = roles.get(s["speaker"]); nm, g, pt = br["voiceName"], "m", "+0Hz"
                 if c: g = c["voice"]; nm = c.get("voiceName") if c.get("voiceName") in voice.VOICES else (fem[-1] if g == "f" else fem[0]) if fem else nm; pt = "+18Hz" if c["look"]["scale"] < .85 else "-12Hz" if c["look"]["beard"] == "long" else "+0Hz"
-                key = hashlib.sha1(json.dumps([s["narration"], eng, nm, g, pt, conf["voice"]["rate"]]).encode()).hexdigest()[:14]; f = w / f"v_{key}.wav"; v = config.read_json(w / f"v_{key}.json")
+                key = hashlib.sha1(json.dumps([s["narration"], eng, nm, g, pt, conf["voice"]["rate"]] + ([s["take"]] if s.get("take") else [])).encode()).hexdigest()[:14]; f = w / f"v_{key}.wav"; v = config.read_json(w / f"v_{key}.json")
                 if not v or (v.get("file") and not f.exists()): v = voice.speak(s["narration"], f, engine=eng, name=nm, rate=conf["voice"]["rate"], gender=g, pitch=pt, log=self.log); v["engine"] == "caption" and eng != "none" or config.write_json(w / f"v_{key}.json", v)
                 V.append(v)
             ks = {v["engine"] for v in V if v["engine"] != "none"}; kind = "edge" if "edge" in ks else "gemini" if "gemini" in ks else "caption"
             if "caption" in ks and len(ks) > 1: self.log("تنبيه: بعض المشاهد بقيت بلا صوت")
             if kind == "caption" and eng != "none": self.log("لم يتوفر صوت آلي؛ الفيديو سيكون بنص على الشاشة وموسيقى")
-        # 2) الصور والمقاطع والمحركات
-        imgs = {}; keyed = bool((config.key("cloudflare") and config.key("cloudflare_account")) or config.key("pollinations") or config.key("huggingface") or conf["images"]["local_url"]); ref = None; mode = br["images"]
-        for i, s in enumerate(S):
-            self.tick(f"أجهّز الصور والمقاطع {i + 1}/{len(S)}", .15 + .15 * i / len(S)); m = inputs.get(s.get("media", "")) if s.get("media") else None
-            if m and m["kind"] == "image": shutil.copy(m["path"], w / f"img{i}.jpg"); imgs[i] = f"/p/work/img{i}.jpg"; s["type"] = "image" if s["type"] == "clip" else s["type"]
-            elif m and m["kind"] == "video": self.clip(s, i, m["path"], s.get("media_start", 0), V, W, H, m)
-            elif s["type"] in ("manim", "blender"):
-                try: f = engines.scene(s["type"], s, w / f"eng{i}", max(4, V[i]["dur"] + .8), pal, (W, H), str(config.font_file(True) or "")); self.clip(s, i, f, 0, V, W, H, None); self.log(f"مشهد {i + 1}: رُسم بـ {s['type']}")
-                except (ApiError, subprocess.SubprocessError, OSError, KeyError) as e: self.log(f"مشهد {i + 1}: {e}؛ استعملت بطاقة مرسومة"); s["type"] = "title"; s["text"] = s.get("text") or s.get("expression") or b["title"]; s.setdefault("sub", "")
-            elif s.get("image") and mode != "code" and (s["type"] == "image" or mode == "ai" or (keyed and s["type"] == "story" and i % 2 == 0)):
-                q = s["image"]; pr = q["prompt"] + (", eye-level wide view, empty flat ground in the lower quarter, no people" if s["type"] == "story" else ""); k = hashlib.sha1(json.dumps([pr, q, br["aspect"], b["style"]]).encode()).hexdigest()[:14]; f = w / f"i_{k}.jpg"; c = config.read_json(w / f"i_{k}.json")
-                if not (c and f.exists()): c = images.get(pr, f, asp=br["aspect"], style=b["style"], real=q["real"], query=q["query"] or q["prompt"], ref=ref if not q["real"] else None, seed=zlib.crc32(k.encode()) % 2 ** 31, log=self.log); c and config.write_json(w / f"i_{k}.json", c)
-                if c: imgs[i] = f"/p/work/{f.name}"; cr[i] = c; ref = ref or (f if c["ai"] else None)
-                else: self.log(f"مشهد {i + 1}: لا صورة؛ رسمته بالكود")
-            for n, eid in enumerate(s.get("pixel") or []):
-                try: f = w / f"fx{i}_{n}.png"; me = engines.pixel(eid, f); s.setdefault("sprites", []).append({"sheet": f"fx{i}_{n}", "url": f"/p/work/{f.name}", "meta": me, "x": 50, "y": 72, "scale": 5})
-                except (ApiError, OSError, KeyError, subprocess.SubprocessError) as e: self.log(str(e))
+        V = self.fit_time(V, br, w)
         # 3) الزمن والإيقاع
         track = inputs.get(br["track"])["path"] if br.get("track") and inputs.get(br["track"]) else None; mood = br.get("music") or b["music"]; seed = zlib.crc32(self.id.encode()); beat = None
         if track: beat, how = audio.beats(track); self.log(f"إيقاع موسيقاك: {len(beat)} نبضة ({how})")
         elif mood != "none": beat = 60 / audio.MOODS[mood][0]
-        film, vox = board.compile(b, V, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")}, palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b)
-        with render.Stage(film, self.dir) as st:
-            st.shot(min(1, film["dur"] / 2)); steps = st.steps()
-            if st.errors: raise RuntimeError("خطأ في الرسم: " + st.errors[0])
-            for x in st.warnings: self.log(x)
+        # 2) الصور، ثم نظرة على كل مشهد قبل رسم الفيديو كاملاً
+        orig = b; seen = False
+        while True:
+            b = copy.deepcopy(orig); S = b["scenes"]; V2 = list(V); imgs, cr = self.art(b, br, V2, w, conf, W, H, pal)
+            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")}, palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b)
+            with render.Stage(film, self.dir) as st:
+                st.shot(min(1, film["dur"] / 2)); steps = st.steps()
+                if st.errors: raise RuntimeError("خطأ في الرسم: " + st.errors[0])
+                shots = [] if seen or orig.get("previewed") else [st.shot(q["start"] + q["dur"] * .55) for q in film["scenes"][:-1]]
+                for x in st.warnings: self.log(x)
+            if not shots or not llm.available("review"): break
+            self.tick("المدقق ينظر إلى المشاهد قبل الرسم", .31); seen = True; b9 = review.preview(orig, film, shots, br, self.log)
+            if b9 is not False: orig["previewed"] = 1; patch(self.id, board=orig)
+            if not b9: break
+            orig = b9; orig["previewed"] = 1; patch(self.id, board=orig, undo=([{"board": p["board"], "review": p.get("review") or {"team": [], "items": [], "past": [], "pending": 0}}] + (p.get("undo") or []))[:5])
+        p["board"] = orig
         self.tick(f"أرسم {film['dur']:.0f} ثانية", .32); v0 = w / "video.mp4"; last = [0]
         def pr(x):
             self.tick(None, .32 + .52 * x if x - last[0] > .01 else None); last[0] = x if x - last[0] > .01 else last[0]
@@ -152,10 +160,82 @@ class Job:
         self.tick("أركّب الصوت والموسيقى", .86); audio.mix(film, vox, w / "audio.m4a", mood=mood, track=track, steps=steps, seed=seed, log=self.log); out = self.dir / "video.mp4"; tmp = self.dir / "video.tmp.mp4"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(v0), "-i", str(w / "audio.m4a"), "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", "-metadata", f"title={b['title']}", str(tmp)], check=True); tmp.replace(out)
         # 5) الفحص والنشر
-        self.tick("أفحص الفيديو", .92); rep = qa.check(out, film); rep += qa.eye(out, film, self.log) if config.key("gemini") and not br["draft"] else []; self.tick("أجهّز حزمة النشر", .96); pk = b.get("youtube") or director.simple_pack(b); th = publish.thumbs(film, b, self.dir, pk.get("thumb_text") or [b["title"]], pk.get("thumb_scene", 0)); pk = publish.write(b, film, self.dir, pk, cr.values(), channel.similarity(b, self.id), br, kind)
+        self.tick("أفحص الفيديو", .92); rep = qa.check(out, film); self.tick("أجهّز حزمة النشر", .96); pk = b.get("youtube") or director.simple_pack(b); th = publish.thumbs(film, b, self.dir, pk.get("thumb_text") or [b["title"]], pk.get("thumb_scene", 0)); pk = publish.write(b, film, self.dir, pk, cr.values(), channel.similarity(b, self.id), br, kind)
         if not br["draft"]: channel.remember(self.id, b, (p.get("concepts") or {}).get("concepts", [{}])[(p.get("concepts") or {}).get("best", 0)].get("world", ""))
         n = sum(r["s"] == "bad" for r in rep); self.log(f"انتهى خلال {(time.time() - t0) / 60:.1f} دقيقة"); v0.unlink(missing_ok=True)
-        patch(self.id, status="done", stage="جاهز" if not n else f"جاهز مع {n} مشاكل للمراجعة", progress=1, out={"dur": film["dur"], "size": out.stat().st_size, "thumbs": th, "qa": rep, "publish": pk, "draft": br["draft"], "at": time.time()})
+        config.write_json(self.dir / "film.json", {"dur": film["dur"], "captions": film["captions"], "draft": br["draft"], "engines": [v["engine"] for v in V2], "scenes": [{"sid": s["sid"], "start": q["start"], "dur": q["dur"], "talk": v["dur"] if v["words"] else 0} for s, q, v in zip(p["board"]["scenes"], film["scenes"], V2)]})
+        patch(self.id, out={"dur": film["dur"], "size": out.stat().st_size, "thumbs": th, "qa": rep, "publish": pk, "draft": br["draft"], "at": time.time()})
+        self.review(); n = sum(r["s"] == "bad" for r in rep)
+        patch(self.id, status="done", stage="جاهز" if not n else f"جاهز مع {n} مشاكل للمراجعة", progress=1)
+
+    def fit_time(self, V, br, w):
+        """يضبط سرعة التعليق إن طال عن المدة المطلوبة، ويتذكر سرعة هذا الصوت للمرات القادمة."""
+        n, d = sum(len(v["words"]) for v in V), sum(v["dur"] for v in V if v["words"]); ks = {v["engine"] for v in V if v["file"]}
+        if br["voice"] != "user" and len(ks) == 1 and n > 40 and (e := ks & {"edge", "gemini"}): f = config.DATA / "pace.json"; config.write_json(f, {**(config.read_json(f) or {}), next(iter(e)): round(n / (d + .5 * len(V)), 3)})
+        want = br["seconds"] - .8 * len(V); k = min(1.22, d / want) if want > 5 else 1
+        if br["voice"] == "user" or br["script"] or not n or k < 1.06: return V
+        out = []
+        for v in V:
+            if not (v["file"] and v["words"]): out.append(v if not v["words"] else {**v, "dur": v["dur"] / k, "words": [[a / k, z / k] for a, z in v["words"]]}); continue
+            f = pathlib.Path(v["file"]); g = f.with_name(f"{f.stem}_x{int(k * 100)}.wav")
+            if not g.exists(): subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-af", f"atempo={k:.3f}", str(g)], check=True)
+            out.append({**v, "file": str(g), "dur": v["dur"] / k, "words": [[a / k, z / k] for a, z in v["words"]]})
+        self.log(f"سرّعت التعليق {k - 1:.0%} ليقترب من {br['seconds']} ثانية"); return out
+
+    def art(self, b, br, V, w, conf, W, H, pal):
+        """صور ومقاطع وخلفيات المشاهد. كلها محفوظة، فإعادة النداء سريعة."""
+        S = b["scenes"]; cr = {}; imgs = {}; keyed = bool((config.key("cloudflare") and config.key("cloudflare_account")) or config.key("pollinations") or config.key("huggingface") or conf["images"]["local_url"]); ref = None; mode = br["images"]
+        for i, s in enumerate(S):
+            self.tick(f"أجهّز الصور والمقاطع {i + 1}/{len(S)}", .15 + .15 * i / len(S)); m = inputs.get(s.get("media", "")) if s.get("media") else None
+            if m and m["kind"] == "image": shutil.copy(m["path"], w / f"img{i}.jpg"); imgs[i] = f"/p/work/img{i}.jpg"; s["type"] = "image" if s["type"] == "clip" else s["type"]
+            elif m and m["kind"] == "video": self.clip(s, i, m["path"], s.get("media_start", 0), V, W, H, m)
+            elif s["type"] in ("manim", "blender"):
+                try: f = engines.scene(s["type"], s, w / f"eng{i}", max(4, V[i]["dur"] + .8), pal, (W, H), str(config.font_file(True) or "")); self.clip(s, i, f, 0, V, W, H, None); self.log(f"مشهد {i + 1}: رُسم بـ {s['type']}")
+                except (ApiError, subprocess.SubprocessError, OSError, KeyError) as e: self.log(f"مشهد {i + 1}: {e}؛ استعملت بطاقة مرسومة"); s["type"] = "title"; s["text"] = s.get("text") or s.get("expression") or b["title"]; s.setdefault("sub", "")
+            elif s["type"] in ("image", "newspaper") and s.get("image") and mode != "code":
+                q = s["image"]; k = hashlib.sha1(json.dumps([q, br["aspect"], b["style"]] + ([s["reroll"]] if s.get("reroll") else [])).encode()).hexdigest()[:14]; f = w / f"i_{k}.jpg"; c = config.read_json(w / f"i_{k}.json")
+                if not (c and f.exists()): c = images.get(q["prompt"], f, asp=br["aspect"], style=b["style"], real=q["real"], query=q["query"] or q["prompt"], seed=zlib.crc32(k.encode()) % 2 ** 31, log=self.log); c and config.write_json(w / f"i_{k}.json", c)
+                if c: imgs[i] = f"/p/work/{f.name}"; cr[i] = c
+                elif s["type"] == "image" and b["style"] != "documentary":  # لا صورة: ارسم ما تقوله الجملة بدل شاشة فارغة
+                    self.log(f"مشهد {i + 1}: لا صورة؛ رسمت كلام المشهد بالكود"); old = next((S[j]["set"] for j in range(i - 1, -1, -1) if S[j]["type"] == "story"), {"name": "village", "time": "night"})
+                    s.update(type="story", set=dict(old), actors=[], props=[], camera=[]); S[i] = s = match.fit({**b, "scenes": [s]})[0]["scenes"][0]
+            for n, eid in enumerate((s.get("pixel") or []) if b["style"] == "pixel" else []):
+                try: f = w / f"fx{i}_{n}.png"; me = engines.pixel(eid, f); s.setdefault("sprites", []).append({"sheet": f"fx{i}_{n}", "url": f"/p/work/{f.name}", "meta": me, "x": 50, "y": 72, "scale": 5})
+                except (ApiError, OSError, KeyError, subprocess.SubprocessError) as e: self.log(str(e))
+        # خلفية واحدة لكل مكان. المرفوضة تُعاد وحدها بوصف أبسط، والمقبولة تبقى
+        spots = {}
+        for i, s in enumerate(S):
+            if s["type"] == "story" and i not in imgs: spots.setdefault((s["set"]["name"], s["set"]["time"]), []).append(i)
+        if spots and (mode == "ai" or (mode == "auto" and keyed)) and b["style"] not in ("silhouette", "chalk", "pixel"):
+            got = {}
+            for n, (sp, ix) in enumerate(spots.items()):
+                self.tick(f"أرسم خلفية المكان {n + 1}/{len(spots)}", .28); pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix); dup = None
+                for t9 in range(4):
+                    pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9); k = hashlib.sha1(json.dumps([pr, br["aspect"], b["style"], t9] + ([rr] if rr else [])).encode()).hexdigest()[:14]; f = w / f"b_{k}.jpg"; c = config.read_json(w / f"b_{k}.json")
+                    if not (c and f.exists()): c = images.get(pr, f, asp=br["aspect"], style=b["style"], ref=ref, seed=zlib.crc32(k.encode()) % 2 ** 31, log=self.log)
+                    if not c: break
+                    ok = True if c.get("ok") else images.look(f, pr9)
+                    if ok is True: c["ok"] = True; config.write_json(w / f"b_{k}.json", c); got[sp] = (f, c); break
+                    if ok == "dup": dup = dup or (f, c)
+                    self.log("خلفية فيها " + ("أداة مكررة" if ok == "dup" else "شخص") + "؛ أعيد توليدها وحدها" if t9 < 3 else "تعذّرت خلفية هذا المكان")
+                if sp not in got and dup: got[sp] = dup; self.log("قبلت الخلفية الأقرب؛ لا شخص فيها")
+                if sp in got: ref = ref or got[sp][0]
+            done = sum(len(spots[k]) for k in got); total = sum(map(len, spots.values()))
+            if done * 2 >= total:
+                for sp in got:
+                    for i in spots[sp]: imgs[i] = f"/p/work/{got[sp][0].name}"; cr[i] = got[sp][1]
+                if done < total: self.log(f"{total - done} مشاهد خلفيتها مرسومة بالكود")
+            elif got or spots: self.log("أغلب الخلفيات لم تتوفر؛ رسمتها كلها بالكود ليبقى الأسلوب واحداً")
+        return imgs, cr
+
+    def review(self):
+        """المدققون الثلاثة يفحصون الملف النهائي. تعثّرهم لا يضيّع الفيديو."""
+        p = load(self.id); alone = p["progress"] < .9
+        if not p.get("out"): raise ApiError("اصنع الفيديو أولاً", fatal=True)
+        try: r = review.run(self, p); patch(self.id, review=r)
+        except (Stopped, InterruptedError): raise
+        except Exception as e: self.log(f"تعثّر التدقيق: {e}"); print(config.redact(traceback.format_exc()))
+        if alone: patch(self.id, status="done", stage="جاهز", progress=1)
 
     def clip(self, s, i, path, start, V, W, H, m):
         d = self.dir / "work" / f"clip{i}"; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True); dur = (m or inputs.probe(path))["dur"]; start = min(start, max(0, dur - 1)); n = min(dur - start, max(V[i]["dur"] + 1, s.get("hold") or 0, 0 if V[i]["words"] else 8), 60)
@@ -180,7 +260,7 @@ def worker():
         pid, step = Q.get()
         try:
             if load(pid)["status"] != "queued": continue
-            NOW["id"] = pid; patch(pid, status="working", error=""); getattr(Job(pid), step)()
+            NOW["id"] = pid; patch(pid, status="working", error=""); job = Job(pid); net.LOCAL.cancel = job.halt; getattr(job, step)()
         except (Stopped, InterruptedError): patch(pid, status="stopped", stage="أوقفته أنت؛ يمكنك المتابعة")
         except Exception as e:
             print(config.redact(traceback.format_exc()))
@@ -188,7 +268,7 @@ def worker():
                 if (folder(pid) / "stop").exists(): patch(pid, status="stopped", stage="أوقفته أنت؛ يمكنك المتابعة")
                 else: patch(pid, status="error", stage="توقف", error=config.redact(str(e) or type(e).__name__)[:500])
             except Exception: pass
-        finally: NOW["id"] = None; Q.task_done()
+        finally: net.LOCAL.cancel = None; NOW["id"] = None; Q.task_done()
 
 
 def start():

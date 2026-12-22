@@ -15,7 +15,7 @@ const cover=(k,u)=>{if(u<=0)return;c.save();c.setTransform(1,0,0,1,0,0);RAW=true
 function draw(T){c=K0;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.filter='none';RAW=false;DEPTH=0;const i=Math.max(0,F.scenes.findIndex((s,j)=>T<s.start+s.dur||j==F.scenes.length-1)),s=F.scenes[i],t=T-s.start,env=envAt(T);
  if(s.type=='end'){endCard(t,s.dur);cover('fade',Math.max(1-P(t,0,.3),e(t,s.dur-.35,s.dur)));return}
  if(s.type=='story'){s._o.draw(t,T,env)}else(DRAWN[s.type]||DRAWN.title)(s,t,T);
- c.setTransform(1,0,0,1,0,0);sprites(s,t);for(const q of s.fx||[])drawFx(q,t,T,s.dur);post(T);
+ c.setTransform(1,0,0,1,0,0);sprites(s,t);for(const q of s.fx||[])if(s.type!='story'||!BACKFX.has(q.name))drawFx(q,t,T,s.dur);post(T);
  if(s.type=='story'&&s.text){RAW=true;const u=winU(t,.2,Math.min(s.dur,3.4),.35,.4);c.globalAlpha=u;txt(s.text,cx(),H*(PT()?.17:.13),88*u1(),FILM.pal.text,{st:FILM.pal.ink,max:W*.84});c.globalAlpha=1;RAW=false}
  if(FILM.style=='cinematic'&&!PT()){c.fillStyle='#000';const h=H*.085;c.fillRect(0,0,W,h);c.fillRect(0,H-h,W,h)}
  const tr=s.transition||'fade',n=F.scenes[i+1],nt=n?.transition||'fade',dI=tr=='cut'?0:tr=='iris'||tr=='wipe'?.4:tr=='flash'?.35:.28;if(dI&&i>0)cover(tr,1-ES(P(t,0,dI)));if(i==0)cover('fade',1-P(t,0,.18));if(n&&nt!='cut'&&nt!='flash')cover(nt,ES(P(t,s.dur-(nt=='fade'?.22:.34),s.dur)));

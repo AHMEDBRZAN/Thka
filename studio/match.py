@@ -1,0 +1,206 @@
+"""المطابقة: ما يقوله الراوي يجب أن يُرى. يستخرج من كل جملة المكان والأشياء والأفعال، ويكمل ما نسيه الذكاء، ويقسم اللقطات."""
+from __future__ import annotations
+import copy, re
+from .voice import norm, words_of
+
+# الاسم في الرسم: الكلمات العربية التي تعنيه
+THINGS = {"train": "قطار قاطرة", "tunnel": "نفق", "rails": "قضبان سكة تحويلة", "mirror": "مرآة مرايا", "candle": "شمعة شموع", "clock": "ساعة ساعات", "bridge": "جسر", "lake": "بحيرة", "clocktower": "برج", "gears": "تروس ترس", "boat": "سفينة قارب زورق", "car": "سيارة", "rocket": "صاروخ",
+          "door": "باب", "chest": "كنز صندوق", "well": "بئر", "tent": "خيمة", "house": "كوخ", "fire": "نار", "telescope": "تلسكوب", "bed": "سرير", "map": "خريطة", "key": "مفتاح", "book": "كتاب", "scroll": "رسالة مخطوطة", "sword": "سيف", "crown": "تاج", "crystal": "بلورة", "phone": "هاتف", "rock": "صخرة صخور انهيار"}
+PLACES = {"room": "غرفة سرير مرآة نافذة منزل", "station": "محطة رصيف", "alley": "أزقة زقاق حارة"}
+SAME = {"room": "room library office palace classroom", "station": "station", "alley": "alley village"}
+DOES = {"run": "ركض جرى اندفع هرب", "jump": "قفز", "fall": "سقط وقع تعثر", "sleep": "نام غفا", "sit": "جلس", "cry": "بكى", "walk": "مشى سار"}
+VERB = {"run": "ركض يركض تركض جرى يجري اندفع يندفع اندفعت هرب يهرب هربت", "jump": "قفز يقفز قفزت تقفز", "fall": "تعثر تعثرت", "sleep": "نام ينام نامت تنام غفا", "sit": "جلس يجلس جلست تجلس", "cry": "بكى يبكي بكت تبكي", "walk": "مشى يمشي مشت تمشي سار يسير سارت تسير"}
+NEG = {norm(w) for w in "لا لم لن ليس ليست بلا دون بدون".split()}
+HOUR = re.compile(r"(بعد|قبل|كل|منذ|خلال|نصف|لمدة|مدة|ربع|في)\s+(ال)?ساع(ة|ات)")
+FROZE, BACK, LEAVE, GO = re.compile(r"(تجم[ّ]?د|توقف|متوقف|تتوقف|بلا عقارب)"), re.compile(r"(إلى الخلف|للخلف|للوراء|إلى الوراء|بالعكس|بجنون)"), re.compile(r"(غادر|انطلق|مرّ|عبر|انحرف|اتجه|يتجه|وصل|سار|اختفى|ابتلع|دخل|يدخل|خرج)"), re.compile(r"(ابتلع|دخل|يدخل|عبر|اختفى|يختفي)")
+WIDE = {"rails", "lake", "tunnel", "train", "bridge", "mirror", "window", "clocktower", "house", "tent"}  # تقف خلف الشخصيات فلا تُزاح عنها
+INSIDE = set("room office library classroom lab palace cave spaceship".split())
+
+
+def stem(w):
+    """جذع تقريبي: يحذف أدوات أول الكلمة والضمائر من آخرها."""
+    w = norm(w); w = re.sub(r"^(و|ف)(?=\w{3})", "", w); w = re.sub(r"^(بال|كال|لل|ال)(?=\w{2})", "", w)
+    return w
+
+
+def forms(w):
+    """كل قراءة محتملة للكلمة، بلا مطابقة جزئية: «منارة» ليست «نار»."""
+    a = stem(w); out = {a}
+    for x in list(out):
+        if len(x) > 3 and x[0] in "بلك": out.add(x[1:])
+    for x in list(out):
+        for s in ("هما", "كما", "هم", "هن", "كم", "نا", "ها", "ه", "ك", "ي"):
+            if x.endswith(s) and len(x) - len(s) >= 2: out.add(x[:-len(s)]); 
+    for x in list(out):
+        if x.endswith("ت") and len(x) > 3: out.add(x[:-1] + "ه")
+    return out
+
+
+def root(w):
+    """يقرّب «يغلق» من «أغلق» و«ينظر» من «نظر» لمزامنة الحركة مع كلمتها."""
+    w = re.sub(r"^(و|ف|س)(?=\w{3})", "", norm(w)); w = re.sub(r"^(ال)(?=\w{2})", "", w); w = re.sub(r"^[يتنا](?=\w{3})", "", w); return re.sub(r"(وا|ون|ان|ها|ه|ت)$", "", w) if len(w) > 4 else w
+
+
+def _has(ws, table, skip=()):
+    """[(الاسم، الكلمة، ترتيبها)] لكل ما ذُكر، دون المنفي."""
+    out = []; K = {n: {stem(k) for k in v.split()} for n, v in table.items()}
+    for i, w in enumerate(ws):
+        f = forms(w)
+        for n, k in K.items():
+            if f & k and n not in skip and n not in {o[0] for o in out}: out.append((n, w, i))
+    return out
+
+
+def things(s):
+    """الأشياء المرئية التي ذكرتها الجملة."""
+    t = s["narration"]; ws = words_of(t); out = _has(ws, THINGS)
+    hour = HOUR.search(t)
+    out = [o for o in out if not (o[0] == "clock" and hour and not re.search(r"عقرب|عقارب|دقات|معلق", t)) and not (o[2] and norm(ws[o[2] - 1]) in {norm("بلا"), norm("دون"), norm("بدون")})]
+    if "انهيار" in t and not any(o[0] == "rock" for o in out): out.append(("rock", next(w for w in ws if "انهيار" in w), 0))
+    return out
+
+
+def shown(s):
+    """ما يظهر فعلاً في المشهد: أدوات، وما في الأيدي، وما يرسمه المكان نفسه."""
+    n = s["set"]["name"]; have = {p["name"] for p in s.get("props", [])} | {a.get("carry") for a in s.get("actors", [])} | {z.get("prop") for a in s.get("actors", []) for z in a["actions"]} | {s.get("object"), s.get("prop")}
+    eq = {"book": {"openbook", "book"}, "scroll": {"scroll", "letter"}, "phone": {"phone", "telephone"}, "clock": {"clock", "clocktower", "watch"}, "door": {"door", "opendoor"}, "clocktower": {"clocktower"}}
+    got = set(have)
+    for k, v in eq.items():
+        if v & have: got.add(k)
+    if n == "cave": got |= {"tunnel", "rock"}
+    if n in ("sea", "shore"): got.add("lake")
+    if n == "library": got.add("book")
+    return got - {None}
+
+
+def cast_in(s, chars):
+    """الشخصيات التي سمّاها النص في هذه الجملة."""
+    f = set().union(*[forms(w) for w in words_of(s["narration"])] or [set()]); return [c["id"] for c in chars if c["id"] != "narrator" and any(stem(w) in f for w in words_of(c["name"]) if len(stem(w)) > 1)]
+
+
+def gaps(b):
+    """ما قاله الراوي ولا يراه المشاهد. تُعرض على المخرج قبل الرسم."""
+    out = []
+    for i, s in enumerate(b["scenes"], 1):
+        if s["type"] not in ("story", "closeup"): continue
+        miss = [w for n, w, _ in things(s) if n not in shown(s)]
+        if miss: out.append(f"المشهد {i}: النص يذكر «{'» و«'.join(miss[:4])}» ولا يظهر في الصورة")
+        if s["type"] == "story":
+            no = [c for c in cast_in(s, b["characters"]) if c not in {a["id"] for a in s["actors"]}]
+            if no: out.append(f"المشهد {i}: الشخصية {'، '.join(no)} مذكورة وغير موجودة")
+            if not s["actors"] and not s["props"]: out.append(f"المشهد {i}: فارغ بلا شخصية ولا شيء")
+    return out
+
+
+def _free(s, want, need=20):
+    X = [a["x"] for a in s["actors"]] + [z["to"] for a in s["actors"] for z in a["actions"] if "to" in z] + [p["x"] for p in s["props"] if p["name"] not in WIDE]
+    return next((x for x in sorted(range(10, 93, 3), key=lambda x: abs(x - want)) if all(abs(x - y) >= need for y in X)), want)
+
+
+def fit(b):
+    """يكمل اللوحة حتى تطابق كلامها. يعيد (اللوحة، ما غيّره)."""
+    b = copy.deepcopy(b); F = []; C = b["characters"]; human = [c for c in C if c["id"] != "narrator"]
+    for c in C:  # الظل ظل، لا رجل بثوب
+        n = {stem(w) for w in words_of(c["name"])}
+        if c["look"]["kind"] == "human" and n & {"ظل", "ظلال"}:
+            c["look"]["kind"] = "shadow"; o = next((x for x in human if x is not c and x["look"]["kind"] == "human"), None); F.append(f"«{c['name']}» صار ظلاً حقيقياً")
+            if o: c["look"].update({k: o["look"][k] for k in ("hairStyle", "outfit", "hat", "scale", "beard")})
+    all_say = {n for s in b["scenes"] for n, _, _ in things(s)}
+    for i, s in enumerate(b["scenes"], 1):
+        t = s["narration"]; ws = words_of(t); hint = f"{t} {s.get('see', '')}"
+        if s["type"] != "story": continue
+        # المكان
+        pl = _has(ws, PLACES) or _has(words_of(s.get("see", "")), PLACES)
+        if pl:
+            n = pl[0][0]
+            if s["set"]["name"] not in SAME[n].split(): F.append(f"مشهد {i}: المكان {n} كما في النص"); s["set"]["name"] = n
+        inside = s["set"]["name"] in INSIDE
+        # الشخصيات المذكورة
+        on = {a["id"] for a in s["actors"]}
+        for c in cast_in(s, C):
+            if c not in on and len(s["actors"]) < 4: s["actors"].append({"id": c, "x": _free(s, 34 if not on else 68, 24), "y": 0, "dir": "left" if on else "right", "emotion": "neutral", "actions": []}); on.add(c); F.append(f"مشهد {i}: أضفت {c} لأن النص يذكره")
+        # الأشياء المذكورة
+        have = shown(s); th = things(s); names = [n for n, _, _ in th]
+        for n, w, _ in th:
+            if n in have or (n == "clocktower" and "clock" not in names and "ساعة" not in b["title"]): continue
+            if n in ("map", "key", "book", "sword", "phone") and s["actors"] and not s["actors"][0].get("carry"): s["actors"][0]["carry"] = n; F.append(f"مشهد {i}: {n} في يد الشخصية"); continue
+            p = {"name": n, "x": {"tunnel": 74, "train": 30, "rails": 50, "lake": 50, "bridge": 50}.get(n, _free(s, 74)), "y": 0, "scale": 1, "on": ""}
+            if n == "rails" and inside: continue
+            s["props"].append(p); F.append(f"مشهد {i}: أضفت {n} لأن النص يقول «{w}»")
+        if "train" in all_say and "train" not in names and re.search(r"ضوء.{0,12}(المصباح|القطار)|مصباح القطار", t) and not s["actors"]:  # ضوء القطار، لا مصباح بيت
+            s["props"] = [p for p in s["props"] if p["name"] not in ("lamp", "lantern")] + [{"name": n, "x": x, "y": 0, "scale": 1, "on": ""} for n, x in (("tunnel", 78), ("train", 22)) if n not in shown(s)]; F.append(f"مشهد {i}: الضوء ضوء القطار")
+        if any(p["name"] == "tunnel" for p in s["props"]) and "rock" not in names: s["props"] = [p for p in s["props"] if p["name"] != "rock"]
+        if re.search(r"(انهيار|مسدود|سُدّ)", t) and (R := next((p for p in s["props"] if p["name"] == "rock" and not p.get("drop")), None)):
+            R.update(x=80, y=0, scale=2.2); s["props"] = [p for p in s["props"] if p["name"] != "rock" or p is R] + [{**R, "x": 95, "scale": 2.4}, {**R, "x": 88, "y": 150, "scale": 1.9}]
+        if (M := next((p for p in s["props"] if p["name"] == "mirror"), None)) and s["actors"]:  # المرآة أمام صاحبها
+            a = next((a for a in s["actors"] if next((c["look"]["kind"] for c in C if c["id"] == a["id"]), "") != "shadow"), s["actors"][0]); d = 1 if a["x"] < 50 else -1; M["x"] = a["x"] + 25 * d; a["dir"] = "right" if d > 0 else "left"
+            for o in s["actors"]:
+                if o is not a and abs(o["x"] - M["x"]) < 24: o["x"] = max(6, min(94, M["x"] + 26 * d))
+        P = {p["name"]: p for p in s["props"]}
+        if "train" in P:
+            T = P["train"]; T["y"] = 0
+            if "rails" not in P: s["props"].append({"name": "rails", "x": 50, "y": 0, "scale": 1, "on": ""})
+            neg = re.search(r"(لم|لا|لن)\s+(يدخل|يخرج|يصل|يغادر)", t)
+            if "to" not in T and not neg:
+                if "tunnel" in P and GO.search(t): P["tunnel"]["x"] = 74; T.update(x=2, to=150, **{"on": ""})
+                elif "tunnel" not in P and inside and (m := re.search(r"(يختفي|اختفى)", t)): T["fade"] = m[1]
+                elif LEAVE.search(t): T.update(x=-45, to=150, on="")
+        for p in s["props"]:
+            if p["name"] == "lamp" and not inside: p["name"] = "lantern"; F.append(f"مشهد {i}: مصباح الطاولة لا يوضع في الخارج")
+            if p["name"] == "clock":
+                if FROZE.search(t): p["still"] = True
+                elif BACK.search(t) and re.search(r"(تدور|دارت|يدور|عقارب)", t): p["spin"] = True
+                if p["y"] < 60: p["y"] = 330 if s["set"]["name"] == "station" else 430; p["wall"] = s["set"]["name"] == "alley" or inside
+                p["on"] = ""
+            if p["name"] == "candle" and (m := re.search(r"(تنطفئ|انطفأت|انطفأ|أطفأ)", t)): p["off"] = m[1]
+            if p["name"] == "mirror" and re.search(r"(لم يعد يقلد|لا يقلد|يسبق|يتأخر)", t): p["lag"] = .9
+        ck = [p for p in s["props"] if p["name"] == "clock"]
+        if len(ck) == 1 and re.search(r"ساعات", t) and not HOUR.search(t):
+            for x, y in ((18, 470), (84, 430)): s["props"].append({**ck[0], "x": x, "y": y, "scale": .8})
+        s["props"] = s["props"][:8]
+        # لا يبدأ الفيديو بمكان خالٍ
+        if not s["actors"] and not set(names) & {"train", "boat", "rocket", "car"} and human and (i == 1 or not s["props"]):
+            s["actors"].append({"id": human[0]["id"], "x": 34, "y": 0, "dir": "right", "emotion": "curious", "actions": [{"do": "look", "dir": "up"}]}); F.append(f"مشهد {i}: أضفت {human[0]['id']} حتى لا يكون المشهد خالياً")
+            if len(human) > 1 and human[1]["look"]["kind"] == "shadow" and "ظل" in t: s["actors"].append({"id": human[1]["id"], "x": 66, "y": 0, "dir": "left", "emotion": "curious", "actions": [{"do": "walk", "to": 84}]})
+        lone = human and s["actors"] and all(next((c["look"]["kind"] for c in C if c["id"] == a["id"]), "") == "shadow" for a in s["actors"])
+        if lone and (own := next((c for c in human if c["look"]["kind"] != "shadow"), None)):  # لا ظل بلا صاحبه
+            s["actors"][0].update(x=68, dir="left"); s["actors"].append({"id": own["id"], "x": 34, "y": 0, "dir": "right", "emotion": "surprised", "actions": []}); F.append(f"مشهد {i}: أضفت {own['id']} مع ظله")
+            if re.search(r"(انفصل|يتجول|يبتعد|هرب)", t): s["actors"][0]["actions"] = [{"do": "walk", "to": 88}]
+        # الأفعال المذكورة
+        A = [a for a in s["actors"] if a["id"] in cast_in(s, C)] or s["actors"]
+        if A:
+            for d, v in VERB.items():
+                K = {norm(x) for x in v.split()}; j = next((j for j, w in enumerate(ws) if (re.sub(r"^(و|ف)(?=\w{3})", "", norm(w)) in K or norm(w) in K) and not (j and norm(ws[j - 1]) in NEG)), None)
+                if j is not None and not any(z["do"] in ({"run", "flee"} if d == "run" else {d, "walk", "enter"} if d == "walk" else {d}) for z in A[0]["actions"]): A[0]["actions"].append({"do": d, "on": ws[j], **({"to": 82 if A[0]["x"] < 50 else 18} if d in ("run", "walk") else {})}); F.append(f"مشهد {i}: {A[0]['id']} ينفذ «{ws[j]}»")
+        for a in s["actors"]:
+            x = a["x"]; first = next((w for w in ws if (re.sub(r"^(و|ف)(?=\w{3})", "", norm(w)) in {norm(v) for v in VERB["run"].split()})), None)
+            for z in a["actions"]:
+                if z["do"] == "run" and first and not z.get("for"): z["on"] = first; z["for"] = 3.2; a["x"] = x = 8 if x < 50 else 92; z["to"] = 90 if x < 50 else 10
+                if z["do"] in ("walk", "run", "flee") and "to" in z:
+                    if abs(z["to"] - x) < (30 if z["do"] != "walk" else 12): z["to"] = 88 if x < 50 else 12  # من يركض يقطع مسافة
+                    x = z["to"]
+                if z.get("on") and not any(root(z["on"].split()[0]) == root(w) or norm(z["on"].split()[0]) in norm(w) for w in ws): z.pop("on")  # كلمة ليست في النص
+    b["matched"] = 2; return b, F
+
+
+def cuts(s, dur, stops, wide=False):
+    """لقطة جديدة كل 3 إلى 5 ثوانٍ، تبدأ عند وقفة في الكلام، وتنظر إلى من يفعل أو إلى الشيء المذكور."""
+    cam = s["camera"]; times = [c["a"] for c in cam]
+    if s["type"] != "story": return cam
+    edge = sorted(times) + [dur]; new = []; look = [n for n, _, _ in things(s) if n in {p["name"] for p in s["props"]} and n not in ("rails", "lake", "bridge")]; ids = [a["id"] for a in s["actors"]]; seq = []
+    for n in look[:2]: seq.append({"shot": "close", "prop": n, "move": "push"})
+    for i, a in enumerate(ids[:2]): seq[i * 2:i * 2] = [{"shot": "close" if i else "medium", "target": a, "move": "push"}]
+    if ids: seq.append({"shot": "close", "target": ids[0], "move": "still"})
+    seq.append({"shot": "wide", "move": "pan_right"})
+    if len(seq) == 1: seq.append({"shot": "wide", "move": "push"})
+    far = [(z["a"], z.get("b") or z["a"] + 2) for a in s["actors"] for z in a["actions"] if z["do"] in ("run", "flee", "walk", "enter", "exit")] + [(p.get("m", 0), p.get("mb", dur)) for p in s["props"] if "to" in p]
+    k = 0
+    for j, (a, z) in enumerate(zip(edge, edge[1:])):
+        cur = a
+        while z - cur > 5.4:
+            c = min([t for t in stops if cur + 2.6 <= t <= min(cur + 5, z - 1.8)] or [cur + min(4.2, (z - cur) / 2)], key=lambda t: abs(t - cur - 3.8)); last = (new or [cam[j]])[-1] if new and new[-1]["a"] > a else cam[j]; q = None
+            for _ in seq:
+                q = seq[k % len(seq)]; k += 1
+                if (q.get("target"), q.get("prop"), q["shot"]) != (last.get("target"), last.get("prop"), last["shot"]) and not (q["shot"] == "close" and any(x <= c + .4 < y for x, y in far)): break
+            new.append({**q, "a": round(c, 3), "cut": True}); cur = c
+    return sorted(cam + new, key=lambda c: c["a"])

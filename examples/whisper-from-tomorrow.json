@@ -1,0 +1,303 @@
+{
+ "title": "همس من الغد",
+ "style": "cartoon",
+ "music": "mystery",
+ "characters": [
+  {
+   "id": "layla",
+   "name": "ليلى",
+   "voice": "f",
+   "look": {
+    "hairStyle": "long",
+    "outfit": "dress",
+    "top": "#d9584a",
+    "scale": 0.82,
+    "lashes": true,
+    "skin": "light"
+   }
+  },
+  {
+   "id": "future",
+   "name": "ليلى الغد",
+   "voice": "f",
+   "look": {
+    "hairStyle": "long",
+    "outfit": "dress",
+    "top": "#8fd0ff",
+    "scale": 0.82,
+    "lashes": true,
+    "skin": "light"
+   }
+  },
+  {
+   "id": "sheikh",
+   "name": "الشيخ",
+   "look": {
+    "outfit": "robe",
+    "top": "#3b4663",
+    "hat": "turban",
+    "beard": "long",
+    "hair": "#e8e4dc"
+   }
+  }
+ ],
+ "scenes": [
+  {
+   "type": "story",
+   "narration": "قبل أن يردم أهل القرية البئر المرعبة، تسللت ليلى بفانوسها.",
+   "set": {
+    "name": "village",
+    "time": "night"
+   },
+   "actors": [
+    {
+     "id": "sheikh",
+     "x": 8,
+     "emotion": "angry",
+     "actions": [
+      {
+       "do": "point",
+       "on": "البئر",
+       "for": 2
+      }
+     ]
+    },
+    {
+     "id": "layla",
+     "x": 44,
+     "emotion": "curious",
+     "actions": [
+      {
+       "do": "walk",
+       "to": 56,
+       "on": "تسللت"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "name": "well",
+     "x": 64
+    },
+    {
+     "name": "lantern",
+     "x": 40
+    }
+   ],
+   "fx": [
+    "fog",
+    "fireflies"
+   ],
+   "key": [
+    "قبل"
+   ],
+   "image": {
+    "prompt": "old village at night, a stone well, a scared girl"
+   }
+  },
+  {
+   "type": "story",
+   "narration": "أطلت في الفوهة، فصرخ القاع: تراجعي!",
+   "set": {
+    "name": "mountains",
+    "time": "night"
+   },
+   "actors": [
+    {
+     "id": "layla",
+     "x": 45,
+     "emotion": "curious",
+     "actions": [
+      {
+       "do": "look",
+       "dir": "down"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "name": "well",
+     "x": 58
+    }
+   ],
+   "fx": [
+    "shockwave"
+   ],
+   "sfx": [
+    {
+     "name": "hit",
+     "on": "فصرخ"
+    }
+   ],
+   "key": [
+    "تراجعي"
+   ],
+   "transition": "cut"
+  },
+  {
+   "type": "story",
+   "narration": "قفزت للخلف، فهوت صخرة ضخمة حيث كانت تقف.",
+   "set": {
+    "name": "mountains",
+    "time": "night"
+   },
+   "actors": [
+    {
+     "id": "layla",
+     "x": 45,
+     "emotion": "scared",
+     "actions": [
+      {
+       "do": "jump",
+       "on": "قفزت"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "name": "well",
+     "x": 80
+    },
+    {
+     "name": "rock",
+     "x": 52
+    },
+    {
+     "name": "lantern",
+     "x": 20
+    }
+   ],
+   "key": [
+    "صخرة"
+   ],
+   "transition": "cut"
+  },
+  {
+   "type": "story",
+   "narration": "لكن كيف عرف الصوت بالخطر قبل وقوعه؟",
+   "set": {
+    "name": "village",
+    "time": "night"
+   },
+   "actors": [
+    {
+     "id": "layla",
+     "x": 50,
+     "emotion": "curious",
+     "actions": [
+      {
+       "do": "think",
+       "on": "كيف"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "name": "lantern",
+     "x": 35
+    }
+   ],
+   "fx": [
+    "bokeh"
+   ],
+   "key": [
+    "كيف"
+   ],
+   "camera": [
+    {
+     "shot": "medium",
+     "target": "layla"
+    }
+   ],
+   "image": {
+    "prompt": "close-up of a girl's face, half in shadow"
+   },
+   "transition": "cut"
+  },
+  {
+   "type": "story",
+   "narration": "لم يكن صوت البئر، بل كان صوتها هي، يناديها من الغد!",
+   "set": {
+    "name": "cave",
+    "time": "night"
+   },
+   "actors": [
+    {
+     "id": "layla",
+     "x": 24,
+     "emotion": "surprised",
+     "actions": [
+      {
+       "do": "raise",
+       "prop": "lantern",
+       "on": "البئر"
+      }
+     ]
+    },
+    {
+     "id": "future",
+     "x": 78,
+     "dir": "left",
+     "ghost": true,
+     "emotion": "happy",
+     "actions": [
+      {
+       "do": "wave",
+       "on": "يناديها"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "name": "lantern",
+     "x": 30
+    }
+   ],
+   "fx": [
+    "godrays"
+   ],
+   "pixel": [
+    "arcane/rune"
+   ],
+   "key": [
+    "الغد"
+   ]
+  },
+  {
+   "type": "story",
+   "narration": "لو سمعت صوتك من الغد، ماذا تتمنى أن يخبرك؟",
+   "set": {
+    "name": "village",
+    "time": "dawn"
+   },
+   "actors": [
+    {
+     "id": "layla",
+     "x": 40,
+     "emotion": "happy",
+     "actions": [
+      {
+       "do": "look",
+       "dir": "camera",
+       "on": "ماذا"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "name": "well",
+     "x": 55
+    }
+   ],
+   "key": [
+    "يخبرك"
+   ]
+  }
+ ]
+}

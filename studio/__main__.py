@@ -16,10 +16,15 @@ def fonts():
         except ApiError as e: print(f"✗ خط {k}: {e} — ارفع خطك من الإعدادات")
 
 
+def browser():
+    from . import render
+    try: render.ensure_browser(); return 0
+    except Exception as e: print("✗", e); return 1
+
+
 def setup(with_skills=True):
-    import subprocess
-    from . import render, skills
-    if not render.find_browser(): print("أنزّل متصفح الرسم…"); subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"])
+    from . import skills
+    browser()
     fonts()
     if with_skills:
         have = {m["id"] for m in skills.installed()}
@@ -58,10 +63,11 @@ def make(a):
 def main():
     ap = argparse.ArgumentParser(prog="studio", description="استوديو ألف لصناعة الفيديو"); sp = ap.add_subparsers(dest="c")
     s = sp.add_parser("serve"); s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=7860); s.add_argument("--no-browser", action="store_true")
-    s = sp.add_parser("setup"); s.add_argument("--no-skills", action="store_true"); sp.add_parser("doctor")
+    s = sp.add_parser("setup"); s.add_argument("--no-skills", action="store_true"); sp.add_parser("doctor"); sp.add_parser("browser")
     s = sp.add_parser("make"); s.add_argument("topic", nargs="?"); s.add_argument("--script"); s.add_argument("--board"); s.add_argument("--style", default=""); s.add_argument("--aspect", default="9:16", choices=["9:16", "16:9", "1:1"]); s.add_argument("--seconds", type=int, default=60); s.add_argument("--voice", default="auto"); s.add_argument("--draft", action="store_true")
     s = sp.add_parser("skill"); s.add_argument("url"); a = ap.parse_args()
     if a.c == "setup": return setup(not a.no_skills)
+    if a.c == "browser": return browser()
     if a.c == "doctor": return doctor()
     if a.c == "make": return make(a)
     if a.c == "skill": from . import skills; print(skills.install(a.url)); return 0

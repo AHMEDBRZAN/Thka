@@ -10,6 +10,7 @@ for _p in (PROJECTS, SKILLS, UPLOADS, FONTS):
 _LOCK = threading.RLock()
 
 KEYS = {  # الاسم: (متغير البيئة، الوصف، رابط الحصول عليه)
+    "anthropic": ("ANTHROPIC_API_KEY", "عقل Claude، مدفوع بالرصيد", "https://platform.claude.com/settings/keys"),
     "gemini": ("GEMINI_API_KEY", "العقل المفكر + صوت احتياطي", "https://aistudio.google.com/apikey"),
     "groq": ("GROQ_API_KEY", "عقل احتياطي + تفريغ صوتك لمزامنة الكلام", "https://console.groq.com/keys"),
     "openrouter": ("OPENROUTER_API_KEY", "عقل احتياطي ثالث", "https://openrouter.ai/keys"),
@@ -28,7 +29,7 @@ DEFAULTS = {
     "render": {"quality": "1080", "fps": 30, "workers": 0},
     "images": {"order": ["cloudflare", "pollinations", "huggingface", "horde", "commons", "openverse"],
                "watermarked": False, "local_url": ""},
-    "llm": {"order": ["gemini", "cloudflare", "groq", "openrouter", "ollama"], "ollama_url": "http://127.0.0.1:11434",
+    "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "cloudflare", "groq", "openrouter", "ollama"], "ollama_url": "http://127.0.0.1:11434",
             "models": {"gemini": "gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
                        "groq": "openai/gpt-oss-120b,openai/gpt-oss-20b",
                        "cloudflare": "@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast",
@@ -134,7 +135,7 @@ def doctor():
     f = font_file(True)
     add("خط عربي للعناوين", f and "DejaVu" not in f.name, "python -m studio setup  (ينزّل خط Cairo المجاني) أو ارفع خطك من الإعدادات", False)
     add("الصوت المجاني edge-tts", iu.find_spec("edge_tts"), "python -m pip install edge-tts", False)
-    add("عقل ذكاء اصطناعي", any(key(k) for k in ("gemini", "groq", "openrouter")) or (key("cloudflare") and key("cloudflare_account")),
+    add("عقل ذكاء اصطناعي", any(key(k) for k in ("anthropic", "gemini", "groq", "openrouter")) or (key("cloudflare") and key("cloudflare_account")),
         "أضف مفتاح Gemini المجاني من الإعدادات. بدونه يعمل المخرج البسيط من نص تكتبه أنت", False)
     add("مولّد صور بمفتاح", (key("cloudflare") and key("cloudflare_account")) or key("pollinations") or key("huggingface"),
         "أضف مفتاح Cloudflare المجاني. بدونه: AI Horde البطيء وصور مرخّصة، والرسم بالكود يعمل دائماً", False)

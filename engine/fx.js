@@ -20,6 +20,7 @@ const FX={
  magic(t,p){for(let i=0;i<60*p;i++){const u=(t*.5+R(i))%1,a=R(i+4)*7+t*1.4,r=Math.min(W,H)*(.08+u*.4);c.globalAlpha=S(u*PI);star4(W/2+C(a)*r,H*.5+S(a)*r*.7-u*90,5+R(i)*11,['#c4b8ff','#ffcf57','#7ff0e4'][i%3])}},
  bokeh(t,p){for(let i=0;i<18*p;i++){c.globalAlpha=.10+.10*Math.abs(S(t*.5+i));el(R(i)*W+S(t*.2+i)*40,R(i+30)*H,20+R(i+4)*60,20+R(i+4)*60,['#ffcf57','#ff9a76','#8fd3ff'][i%3])}}};
 function star4(x,y,r,f){c.beginPath();c.moveTo(x,y-r);c.quadraticCurveTo(x,y,x+r,y);c.quadraticCurveTo(x,y,x,y+r);c.quadraticCurveTo(x,y,x-r,y);c.quadraticCurveTo(x,y,x,y-r);c.fillStyle=f;c.fill()}
+const BACKFX=new Set(['fog','godrays','smoke','bokeh','lightning']);
 const drawFx=(q,t,T,dur)=>{const f=FX[q.name];if(!f)return;const u=winU(t,(q.a??-1),(q.b??dur+1),.4,.4);if(u<=0&&!['shockwave','lightning'].includes(q.name))return;c.save();c.setTransform(1,0,0,1,0,0);RAW=true;f(['lightning','shockwave'].includes(q.name)?t:T,(q.power??1)*(['lightning','shockwave'].includes(q.name)?1:u),q);RAW=false;c.restore()};
 /* المعالجة النهائية لكل نمط */
 let NOISE=null,PAPER=null,TINY=null,GRADE=[];
@@ -32,6 +33,7 @@ function post(t){c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;const s=FI
  else if(s=='anime'){bloom(.42);fill('soft-light','#ff9ac0',.16);c.globalAlpha=.5;c.drawImage(VIG,0,0);c.globalAlpha=1}
  else if(s=='storybook'){fill('multiply','#fff0d2',.7);c.drawImage(PAPER,0,0);noise(.5)}
  else if(s=='noir'){fill('saturation','#808080');fill('overlay','#777',.55);c.drawImage(VIG,0,0);c.drawImage(VIG,0,0);noise(1.4>1?1:1)}
+ else if(s=='documentary'){const n=Math.floor(t*12),dx=(R(n)-.5)*3*W/1080,dy=(R(n+31)-.5)*3*W/1080;c.drawImage(c.canvas,dx-W*.003,dy-H*.003,W*1.006,H*1.006);fill('overlay','#868686',.7);c.drawImage(VIG,0,0);c.globalAlpha=.4;c.drawImage(VIG,0,0);c.globalAlpha=1;fill('saturation','#808080');fill('soft-light','#8a5f2a',.25);noise(.95);fill('source-over','#000',.05*R(n+7));if(R(n+3)>.86){c.fillStyle='rgba(255,250,235,.22)';c.fillRect(W*R(n+11),0,1.5*W/1080,H)}}
  else if(s=='pixel'){const q=TINY.getContext('2d');q.imageSmoothingEnabled=true;q.drawImage(c.canvas,0,0,TINY.width,TINY.height);c.imageSmoothingEnabled=false;c.drawImage(TINY,0,0,W,H);c.imageSmoothingEnabled=true}
  else if(s=='silhouette'){c.drawImage(PAPER,0,0);c.globalAlpha=.6;c.drawImage(VIG,0,0);c.globalAlpha=1}
  else if(s=='chalk'){noise(.9);c.drawImage(VIG,0,0)}

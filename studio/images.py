@@ -7,14 +7,36 @@ from .net import ApiError, COOL
 
 Image.MAX_IMAGE_PIXELS = 60_000_000
 STYLE_PROMPT = {
-    "cartoon": "2D cartoon background painting, bold clean shapes, dark purple ink outlines, warm vivid colors, soft cel shading",
+    "cartoon": "flat 2D vector cartoon background, simple big shapes, flat solid colors, thick clean dark purple outlines, minimal texture, TV cartoon layout, not realistic, not painterly",
     "anime": "anime film background art, luminous sky, detailed hand-painted scenery, crisp light and shadow",
     "cinematic": "cinematic film still, dramatic volumetric light, shallow depth of field, anamorphic, rich color grading",
+    "documentary": "archival documentary film still, black and white photograph look, period setting, dramatic window light",
     "storybook": "children's storybook illustration, gouache on textured paper, warm muted palette",
     "silhouette": "layered paper-cut silhouette landscape, glowing gradient backlight",
     "noir": "black and white film noir still, hard shadows, venetian light, high contrast",
     "pixel": "detailed 16-bit pixel art background", "chalk": "white chalk drawing on dark green chalkboard"}
 NEGATIVE = "text, letters, watermark, logo, signature, deformed, extra limbs, blurry, low quality"
+
+
+PLACE = {"city": "city street with buildings", "village": "old Middle Eastern mud-brick village lane with domes and palm trees", "desert": "sand dunes", "forest": "forest clearing with tall trees", "mountains": "green mountain valley", "snow": "snowy pine field", "shore": "sandy beach and sea", "sea": "open sea", "space": "alien planet surface under stars", "underwater": "sea floor with plants", "room": "cozy bedroom interior with a window", "office": "office interior", "library": "old library interior with tall bookshelves", "classroom": "classroom interior", "lab": "science laboratory interior", "palace": "arabesque palace hall with arches", "cave": "rocky cave interior", "spaceship": "spaceship corridor", "stage": "theatre stage with curtains", "station": "old railway station platform under a roof", "alley": "narrow old stone alley between tall houses", "void": "simple abstract gradient backdrop"}
+WHEN = {"day": "bright daylight", "dusk": "sunset", "night": "deep blue moonlit night", "dawn": "soft dawn light", "storm": "dark stormy sky"}
+PEOPLE = r"(?i)\b(girls?|boys?|m[ae]n|wom[ae]n|child(ren)?|kids?|person|people|crowd|faces?|portraits?|eyes?|hands?|close-?up|characters?|figures?|silhouettes? of|elders?|sheikh|old man|villagers?|she|he|her|his|reflection|cats?|dogs?)\b"
+
+
+def backdrop_prompt(prompt, place, when, props=()):
+    """وصف خلفية خالية: يحذف كل جملة فيها شخص أو أداة سترسمها الشخصيات فوقها."""
+    ban = [re.escape(p) for p in props] + (["trains?", "locomotives?", "tunnels?", "rail(road|way)?s?", "tracks?"] if {"train", "tunnel", "rails"} & set(props) else []) + (["clocks?", "clock faces?"] if "clock" in props else []); ok = [c.strip() for c in re.split(r"[,.;]| with | and ", prompt or "") if c.strip() and not re.search(PEOPLE, c) and not (ban and re.search(r"(?i)\b(" + "|".join(ban) + r")s?\b", c))]
+    return f"empty background scenery: {', '.join(ok[:4]) or PLACE.get(place, place)}, {'' if ok and place == 'city' else PLACE.get(place, place)}, {WHEN.get(when, '')}, eye-level wide view, large empty flat ground across the lower third, deserted, nobody"
+
+
+def look(path, props=()):
+    """نظرة سريعة على الخلفية. تعيد True إن كانت سليمة، و"dup" إن تكررت فيها أداة فقط، وFalse إن كان فيها شخص."""
+    from . import llm
+    if not config.key("gemini"): return True
+    try: j = llm.ask("أجب بدقة وبصيغة JSON فقط.", f'هل في هذه الخلفية إنسان أو وجه أو حيوان كبير؟ وهل يظهر فيها بوضوح أي من: {", ".join(props) or "لا شيء"}؟ أعد {{"person":true أو false,"dup":true أو false}}', js=True, light=True, images=[("image/jpeg", pathlib.Path(path).read_bytes())], temp=0)
+    except ApiError: return True
+    if not isinstance(j, dict): return True
+    return False if j.get("person") is True or j.get("bad") is True else "dup" if j.get("dup") is True else True
 
 
 def _size(asp, area):
@@ -72,7 +94,7 @@ def horde(prompt, asp, seed, ref):
     if not i: raise ApiError("AI Horde: لم يُقبل الطلب")
     end = time.time() + 300
     while time.time() < end:
-        time.sleep(6); c = net.call("GET", base + "generate/check/" + i, "AI Horde", headers=dict(h)).json()
+        net.nap(6); c = net.call("GET", base + "generate/check/" + i, "AI Horde", headers=dict(h)).json()
         if c.get("faulted") or c.get("is_possible") is False: raise ApiError("AI Horde: لا يوجد متطوع متاح")
         if c.get("done"):
             g = net.call("GET", base + "generate/status/" + i, "AI Horde", headers=dict(h)).json().get("generations") or []

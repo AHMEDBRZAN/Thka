@@ -12,6 +12,36 @@ class ApiError(RuntimeError):
         super().__init__(config.redact(msg)); self.status, self.retry_after, self.fatal = status, retry_after, fatal
 
 
+LOCAL = threading.local()  # دالة الإيقاف الخاصة بالعمل الجاري
+
+
+def cancelled():
+    f = getattr(LOCAL, "cancel", None)
+    if f: f()
+
+
+def nap(sec):
+    """انتظار يقطعه زر الإيقاف."""
+    end = time.monotonic() + sec
+    while (left := end - time.monotonic()) > 0: cancelled(); time.sleep(min(.5, left)) if left > 0 else None
+    cancelled()
+
+
+def _send(method, url, kw, timeout):
+    """يرسل الطلب في خيط جانبي، فيعمل زر الإيقاف فوراً، وللطلب كله مهلة قصوى حقيقية."""
+    if not getattr(LOCAL, "cancel", None): return requests.request(method, url, timeout=(15, timeout), **kw)
+    box = {}
+    def go():
+        try: box["r"] = requests.request(method, url, timeout=(15, timeout), **kw)
+        except BaseException as e: box["e"] = e
+    t = threading.Thread(target=go, daemon=True); t.start(); end = time.monotonic() + timeout + 5
+    while t.is_alive():
+        t.join(.4); cancelled()
+        if time.monotonic() > end: raise requests.Timeout()
+    if "e" in box: raise box["e"]
+    return box["r"]
+
+
 def explain(status, who, body=""):
     m = {400: "رفض الطلب (قد يكون الوصف مرفوضاً أو اسم النموذج تغيّر)", 401: "المفتاح غير صحيح", 402: "انتهى الرصيد المجاني", 403: "المفتاح لا يملك الصلاحية أو الخدمة لا تعمل في بلدك",
          404: "النموذج أو العنوان غير موجود", 413: "الملف أكبر من المسموح", 429: "بلغت الحد المجاني الآن"}.get(status)
@@ -23,15 +53,15 @@ def call(method, url, who, *, tries=3, timeout=90, ok=(200, 201, 202), max_wait=
     last = None
     for i in range(tries):
         try:
-            r = requests.request(method, url, timeout=(15, timeout), **kw)
+            cancelled(); r = _send(method, url, kw, timeout)
         except requests.RequestException as e:
-            last = ApiError(f"{who}: تعذّر الاتصال ({type(e).__name__})"); time.sleep(1.5 * 2 ** i if i < tries - 1 else 0); continue
+            last = ApiError(f"{who}: لم يردّ خلال {timeout} ثانية" if isinstance(e, requests.Timeout) else f"{who}: تعذّر الاتصال ({type(e).__name__})"); nap(1.5 * 2 ** i if i < tries - 1 else 0); continue
         if r.status_code in ok: return r
         try: ra = float(r.headers.get("retry-after") or 0)
         except ValueError: ra = 0
         last = ApiError(explain(r.status_code, who, r.text), r.status_code, ra, fatal=r.status_code in (400, 401, 402, 403, 404, 413))
         if last.fatal or i == tries - 1 or ra > max_wait: raise last
-        time.sleep(ra or 2 * 2 ** i)
+        nap(ra or 2 * 2 ** i)
     raise last
 
 

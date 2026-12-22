@@ -13,8 +13,9 @@ fi
 H=$(cksum requirements.txt | cut -d' ' -f1)
 if [ ! -f ".venv/.ok-$H" ]; then
   .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt
-  if [ -n "$CODESPACES" ]; then .venv/bin/python -m playwright install --with-deps chromium; fi
   .venv/bin/python -m studio setup
   touch ".venv/.ok-$H"
 fi
+# المتصفح خارج هذا المجلد، وقد يُمسح وحده؛ نفحصه في كل تشغيل
+.venv/bin/python -m studio browser || true
 exec .venv/bin/python -m studio serve "$@"
