@@ -88,6 +88,21 @@ def frames(path, dur, n=8, w=640):
     return out
 
 
+def measure(m, log=print):
+    """يقيس الفيديو المرجعي بدل التخمين: عدد القطعات، طول اللقطة، والحركة."""
+    import re, statistics, subprocess
+    try: r = subprocess.run(["ffmpeg", "-hide_banner", "-t", "300", "-i", str(m["path"]), "-an", "-vf", "fps=12,scale=160:-2,select='gt(scene,0.27)',showinfo", "-f", "null", "-"], capture_output=True, text=True, timeout=240)
+    except (OSError, subprocess.TimeoutExpired): return ""
+    if r.returncode: return ""
+    d = min(300, float(m.get("dur") or 0)); T = [0.]
+    for x in re.findall(r"pts_time:([\d.]+)", r.stderr):
+        if float(x) - T[-1] > .25: T.append(float(x))
+    L = [b - a for a, b in zip(T, T[1:] + [d]) if b > a]
+    if not L or d < 2: return ""
+    k = statistics.median(L); log(f"قست «{m['name'][:24]}»: {len(L)} لقطة، وسيط اللقطة {k:.1f} ثانية")
+    return f"قياس الفيديو المرجعي: {len(L)} لقطة في {d:.0f} ثانية، وسيط طول اللقطة {k:.1f} ثانية، وأقصرها {min(L):.1f}. {'إيقاع سريع: لقطات أقل من ثانيتين' if k < 2 else 'إيقاع متوسط' if k < 4.5 else 'إيقاع هادئ بلقطات طويلة'}. خذ الإيقاع والتقنية، لا الشخصيات ولا الشعار.\n"
+
+
 def understand(m, log=print):
     """ملخص يفهمه المخرج، ويُحفظ حتى لا يُعاد كل مرة."""
     if m.get("summary"): return m["summary"]
@@ -97,6 +112,7 @@ def understand(m, log=print):
         im = [("image/jpeg", pathlib.Path(m["path"]).read_bytes())] if m["kind"] == "image" else frames(m["path"], m["dur"])
         try: s = llm.ask("أنت مساعد مخرج. صف ما تراه بدقة وباختصار، بلا تخمين لأسماء الأشخاص.", "صف المحتوى والأسلوب البصري والألوان والحركة، ثم كيف يفيد فيديو يوتيوب. سبعة أسطر كحد أقصى.", images=im, temp=.3)
         except ApiError as e: log(f"لم أستطع تحليل «{m['name']}» بصرياً: {e}"); s = f"{'صورة' if m['kind'] == 'image' else 'فيديو'} بعنوان {m['name']}"
+        if m["kind"] == "video": s = measure(m, log) + s
         if m["kind"] == "video" and m.get("audio"):
             try: s += "\nالكلام في الفيديو: " + voice.transcribe(m["path"])[0][:4000]
             except ApiError as e: log(str(e))

@@ -49,7 +49,7 @@ def test_skill_install_and_retrieval(monkeypatch):
 @pytest.mark.parametrize("u", ["http://evil.com/a/b", "https://github.com/a", "https://github.com/a/../b/c", "file:///etc/passwd", ""])
 def test_bad_skill_urls(u):
     with pytest.raises(ApiError): skills.parse(u)
-def test_seven_skills(): assert len(skills.CATALOG) == 7 and all(skills.parse("https://github.com/" + c["repo"]) for c in skills.CATALOG)
+def test_seven_skills(): assert len(skills.CATALOG) == 13 and all(skills.parse("https://github.com/" + c["repo"]) for c in skills.CATALOG)
 
 
 def test_images_fall_through(monkeypatch, tmp_path):
@@ -365,7 +365,7 @@ def test_fit_time_and_pace(tmp_path):
     p = pl.create({"topic": "x", "board": _doc(), "voice": "gemini", "seconds": 20}); j = pl.Job(p["id"]); w = [[i * .8, i * .8 + .7] for i in range(20)]
     V = [{"file": None, "dur": 16., "words": w, "engine": "gemini"}] * 2; O = j.fit_time(V, p["brief"], tmp_path); assert 12 < O[0]["dur"] < 14 and O[0]["words"][-1][1] < 14
     assert j.fit_time(V, {**p["brief"], "script": "نصي"}, tmp_path) is V
-    config.write_json(config.DATA / "pace.json", {"gemini": 1.2}); assert director.pace({"voice": "gemini"}) == 1.2 and director.pace({"voice": "edge"}) == 1.85; (config.DATA / "pace.json").unlink()
+    config.write_json(config.DATA / "pace.json", {"gemini": 1.2}); config.save_keys({"gemini": "gem-key-12345678"}); assert director.pace({"voice": "gemini"}) == 1.2 and director.pace({"voice": "edge"}) == 1.85; (config.DATA / "pace.json").unlink()
 
 
 def test_only_bad_backdrop_is_redone(monkeypatch):

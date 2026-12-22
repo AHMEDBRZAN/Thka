@@ -1,15 +1,11 @@
 """التعليق الصوتي ومزامنة الكلمات: صوتك أنت، أو صوت آلي مجاني، أو نص على الشاشة فقط."""
 from __future__ import annotations
-import asyncio, base64, difflib, io, json, pathlib, re, subprocess, tempfile, wave
+import asyncio, base64, difflib, hashlib, io, json, pathlib, re, subprocess, tempfile, wave
 import numpy as np
-from . import config, net
+from . import config, net, voices
 from .net import ApiError, COOL
 
 SR = 48000
-VOICES = {"ar-IQ-BasselNeural": "عراقي — باسل", "ar-IQ-RanaNeural": "عراقية — رنا", "ar-SA-HamedNeural": "سعودي — حامد", "ar-SA-ZariyahNeural": "سعودية — زارية",
-          "ar-EG-ShakirNeural": "مصري — شاكر", "ar-EG-SalmaNeural": "مصرية — سلمى", "ar-SY-LaithNeural": "سوري — ليث", "ar-SY-AmanyNeural": "سورية — أماني",
-          "ar-JO-TaimNeural": "أردني — تيم", "ar-JO-SanaNeural": "أردنية — سناء", "ar-AE-HamdanNeural": "إماراتي — حمدان", "ar-KW-FahedNeural": "كويتي — فهد"}
-GEMINI = {"m": "Charon", "f": "Kore"}
 DIAC = re.compile(r"[\u0610-\u061a\u064b-\u065f\u0670\u0640]")
 
 
@@ -99,22 +95,72 @@ def edge(text, voice, rate="+0%", pitch="+0Hz"):
     return x, ws
 
 
-def gemini(text, gender="m", style="راوٍ عربي دافئ وواضح"):
+def _wav(raw, rate=24000):
+    """صوت وصل كـ WAV أو كعينات خام."""
+    if raw[:4] != b"RIFF" and raw[:3] != b"ID3" and raw[:2] not in (b"\xff\xfb", b"\xff\xf3"):
+        b = io.BytesIO(); w = wave.open(b, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(raw); w.close(); raw = b.getvalue()
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f: f.write(raw)
+    try: return decode(f.name)
+    finally: pathlib.Path(f.name).unlink(missing_ok=True)
+
+
+def gemini(text, name="Charon", style="راوٍ عربي دافئ وواضح"):
+    """طريقتان رسميتان للطلب نفسه: إن رُفضت الأولى جُرّبت الثانية."""
     if not config.key("gemini"): raise ApiError("لا يوجد مفتاح Gemini", fatal=True)
-    err = None
+    base, h, err = "https://generativelanguage.googleapis.com/v1beta/", {"x-goog-api-key": config.key("gemini")}, None
     for m in ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"):
-        try:
-            r = net.call("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", "صوت Gemini", headers={"x-goog-api-key": config.key("gemini")}, timeout=150, max_wait=40,
-                         json={"contents": [{"role": "user", "parts": [{"text": text, "speech_metadata": {"style": style}}]}],
-                               "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"voice": GEMINI.get(gender, "Charon")}}}}).json()
-            d = r["candidates"][0]["content"]["parts"][0]["inlineData"]; raw = base64.b64decode(d["data"])
-            if raw[:4] != b"RIFF":
-                b = io.BytesIO(); w = wave.open(b, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(raw); w.close(); raw = b.getvalue()
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f: f.write(raw)
-            try: return decode(f.name), []
-            finally: pathlib.Path(f.name).unlink(missing_ok=True)
-        except (ApiError, KeyError, IndexError, TypeError) as e: err = e
-    raise ApiError(f"صوت Gemini: {err}")
+        for way in (0, 1):
+            try:
+                if way == 0:
+                    r = net.call("POST", f"{base}models/{m}:generateContent", "صوت Gemini", headers=h, timeout=150, max_wait=40, json={"contents": [{"role": "user", "parts": [{"text": text, "speech_metadata": {"style": style}}]}], "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"voice": name}}}}).json(); d = r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
+                else:
+                    r = net.call("POST", f"{base}interactions", "صوت Gemini", headers=h, timeout=150, max_wait=40, json={"model": m, "input": [{"type": "user_input", "content": [{"type": "text", "text": text, "annotations": [{"type": "speech_metadata", "style": style}]}]}], "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": name}]}}).json(); d = _audio(r)
+                return _wav(base64.b64decode(d)), []
+            except (ApiError, KeyError, IndexError, TypeError, ValueError) as e:
+                err = e
+                if isinstance(e, ApiError) and getattr(e, "status", 0) == 429: break  # الحد لا يتغير بتغيير الطريقة
+    raise err if isinstance(err, ApiError) else ApiError(f"صوت Gemini: رد غير مفهوم ({type(err).__name__})")
+
+
+def _audio(r):
+    if isinstance(r.get("output_audio"), dict): return r["output_audio"]["data"]
+    for o in r.get("outputs") or r.get("steps") or []:
+        for c in [o] + (o.get("content") if isinstance(o.get("content"), list) else []):
+            if isinstance(c, dict) and c.get("type") == "audio" and c.get("data"): return c["data"]
+    raise KeyError("audio")
+
+
+def pieces(text, n=190):
+    """جمل لا تتجاوز الحد، تُقطع عند الوقف ثم عند الكلمة."""
+    out, cur = [], ""
+    for w in text.split():
+        if cur and len(cur) + 1 + len(w) > n:
+            k = max((m.end() for m in re.finditer(r"[.!؟?،؛:…]\s", cur + " ")), default=0); k = k if k > n * .4 else len(cur); out.append(cur[:k].strip()); cur = (cur[k:].strip() + " " + w).strip()
+        else: cur = (cur + " " + w).strip()
+    return [x for x in out + [cur] if x]
+
+
+def orpheus(text, name="sultan", style=""):
+    if not config.key("groq"): raise ApiError("لا يوجد مفتاح Groq", fatal=True)
+    X = []
+    for t in pieces(text):
+        try: r = net.call("POST", "https://api.groq.com/openai/v1/audio/speech", "صوت Orpheus", headers={"Authorization": "Bearer " + config.key("groq")}, timeout=120, max_wait=40, json={"model": "canopylabs/orpheus-arabic-saudi", "input": t, "voice": name, "response_format": "wav"})
+        except ApiError as e:
+            if "terms" in str(e).lower(): raise ApiError("صوت Orpheus يحتاج موافقتك مرة واحدة: افتح console.groq.com/playground?model=canopylabs/orpheus-arabic-saudi ووافق على الشروط", fatal=True)
+            raise
+        y = trim(_wav(r.content))[0]; X += [y, np.zeros(int(SR * .16), np.float32)]
+    return np.concatenate(X[:-1]), []
+
+
+def hamsa(text, name="Lyali", style="", dialect="iraqi"):
+    if not config.key("hamsa"): raise ApiError("لا يوجد مفتاح همسة", fatal=True)
+    d = {"iraqi": "irq", "gulf": "ksa", "egyptian": "egy", "levantine": "syr", "msa": "msa"}.get(dialect, "irq")
+    r = net.call("POST", "https://api.tryhamsa.com/v1/realtime/tts", "همسة", headers={"Authorization": "Token " + config.key("hamsa")}, timeout=120, json={"text": text[:2000], "speaker": name, "dialect": d, "languageId": "ar", "mulaw": False}); return _wav(r.content), []
+
+
+def eleven(text, name, style=""):
+    if not config.key("eleven"): raise ApiError("لا يوجد مفتاح ElevenLabs", fatal=True)
+    r = net.call("POST", f"https://api.elevenlabs.io/v1/text-to-speech/{name}", "ElevenLabs", headers={"xi-api-key": config.key("eleven")}, timeout=150, params={"output_format": "mp3_44100_128"}, json={"text": text, "model_id": "eleven_multilingual_v2"}); return _wav(r.content), []
 
 
 def transcribe(path, lang="ar"):
@@ -137,22 +183,68 @@ def silent(text):
     return out, t
 
 
-def speak(text, out, *, engine="auto", name="ar-IQ-BasselNeural", rate="+0%", gender="m", pitch="+0Hz", log=print):
+def one(text, out, name, *, rate="+0%", pitch="+0Hz", style="", dialect="msa", log=print):
+    """سطر واحد بصوت محدد. يرفع خطأ إن فشل، ليقرر من يناديه."""
+    ws = words_of(text); e = voices.engine_of(name); n = voices.raw(name)
+    if e == "edge": x, heard = edge(text, name, rate, pitch)
+    elif e == "gemini": x, heard = gemini(text, n, style or "راوٍ عربي دافئ وواضح")
+    elif e == "hamsa": x, heard = hamsa(text, n, style, dialect)
+    elif e in ("orpheus", "eleven"): x, heard = {"orpheus": orpheus, "eleven": eleven}[e](text, n, style)
+    else: raise ApiError(f"صوت غير معروف: {name}", fatal=True)
+    y, off = trim(x)
+    if e != "edge" and re.fullmatch(r"[+-]\d{1,2}%", rate) and int(rate[:-1]): y = tempo(y, 1 + int(rate[:-1]) / 100)
+    for h in heard: h["a"] -= off; h["b"] -= off
+    d = len(y) / SR
+    if d < .15 * len(ws) ** .5 or np.abs(y).max() < .01: raise ApiError(f"{e}: صوت فارغ")
+    save(out, y); T = align(ws, heard, d)[0] if heard else None
+    if T is None and config.key("groq") and COOL.ready("sync"):  # توقيت حقيقي لكل كلمة بدل التقدير
+        try:
+            t9, hit = align(ws, transcribe(out)[1], d)
+            if hit >= .5: T = t9
+        except ApiError as er: COOL.fail("sync", er)
+    return {"file": str(out), "dur": d, "words": T or spread(ws, y), "engine": e, "voice": name}
+
+
+def tempo(x, k):
+    with tempfile.TemporaryDirectory() as d:
+        a, b = pathlib.Path(d) / "a.wav", pathlib.Path(d) / "b.wav"; save(a, x); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(a), "-af", f"atempo={k:.3f}", str(b)]); return decode(b) if r.returncode == 0 else x
+
+
+def caption(text): T, d = silent(text); return {"file": None, "dur": d if T else 0, "words": T, "engine": "caption" if T else "none"}
+
+
+def speak(text, out, *, engine="auto", name="auto", rate="+0%", gender=None, pitch="+0Hz", style="", dialect="msa", log=print):
     """يعيد {file, dur, words:[[a,b]...], engine}. لا يوقف العمل أبداً: آخر حل نص بلا صوت."""
-    ws = words_of(text)
-    if not ws: return {"file": None, "dur": 0, "words": [], "engine": "none"}
-    order = {"auto": ["edge", "gemini"], "edge": ["edge", "gemini"], "gemini": ["gemini", "edge"], "none": []}.get(engine, [])
-    for e in order:
+    if not words_of(text): return caption(text)
+    for e in voices.chain(name, engine):
         if not COOL.ready("tts:" + e): continue
-        try: x, heard = edge(text, name, rate, pitch) if e == "edge" else gemini(text, gender)
-        except ApiError as er: log(str(er)); COOL.fail("tts:" + e, er); continue
-        y, off = trim(x)
-        for h in heard: h["a"] -= off; h["b"] -= off
-        d = len(y) / SR
-        if d < .15 * len(ws) ** .5 or np.abs(y).max() < .01: log(f"{e}: صوت فارغ"); continue
-        T = align(ws, heard, d)[0] if heard else spread(ws, y)
-        save(out, y); return {"file": str(out), "dur": d, "words": T, "engine": e}
-    T, d = silent(text); return {"file": None, "dur": d, "words": T, "engine": "caption"}
+        n = name if name in voices.table(e) else voices.narrator(e, name) if gender is None else voices.narrator(e, voices.BEST["edge"][gender])
+        try: return one(text, out, n, rate=rate, pitch=pitch, style=style, dialect=dialect, log=log)
+        except ApiError as er: log(str(er)); COOL.fail("tts:" + e, er)
+    return caption(text)
+
+
+def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dialect="msa", mood=None, log=print, tick=None):
+    """كل أسطر الفيديو بخدمة واحدة من أوله إلى آخره. إن نفد حدها في المنتصف أعيد الفيديو كله بالتالية، فلا يتبدل صوت الراوي."""
+    folder = pathlib.Path(folder); C = {c["id"]: c for c in chars}; best = []
+    for e in voices.chain(want, engine):
+        if not COOL.ready("tts:" + e): continue
+        nar = voices.narrator(e, want); who = voices.cast(e, chars, nar); out = []
+        for i, l in enumerate(lines):
+            if tick: tick(i, e)
+            t = l["text"]
+            if not words_of(t): out.append(caption(t)); continue
+            c = C.get(l.get("speaker")); nm = who[c["id"]] if c else nar; look = c["look"] if c else None
+            st = voices.style(dialect, emotion=l.get("emotion"), mood=mood, look=look, narrator=not c, first=i == 0); pt = "+0Hz" if not c else "+18Hz" if look.get("scale", 1) < .85 else "-12Hz" if look.get("beard") == "long" else "+0Hz"
+            key = hashlib.sha1(json.dumps([t, nm, rate, st if e == "gemini" else pt if e == "edge" else dialect if e == "hamsa" else ""] + ([l["take"]] if l.get("take") else []), ensure_ascii=False).encode()).hexdigest()[:14]; f = folder / f"v_{key}.wav"; v = config.read_json(folder / f"v_{key}.json")
+            if not v or not f.exists():
+                try: v = one(t, f, nm, rate=rate, pitch=pt, style=st, dialect=dialect, log=log); config.write_json(folder / f"v_{key}.json", v)
+                except ApiError as er: log(f"{voices.INFO[e][0]}: {er}"); COOL.fail("tts:" + e, er); break
+            out.append(v)
+        if len(out) == len(lines): log(f"الصوت: {voices.INFO[e][0]} — {voices.every().get(nar, nar)}" + (f"، ومعه {len(set(who.values()))} أصوات للشخصيات" if who else "")); return out
+        if len([v for v in out if v["file"]]) > len([v for v in best if v["file"]]): best = out
+        log("سأسجل الفيديو كله بصوت آخر حتى لا يتبدل الصوت في المنتصف")
+    return best + [caption(l["text"]) for l in lines[len(best):]]
 
 
 def save(path, x):

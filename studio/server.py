@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, channel, config, inputs, llm, net, review, pipeline as pl, skills, voice, audio, __version__
+from . import board, channel, config, inputs, llm, net, review, pipeline as pl, skills, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -81,7 +81,7 @@ def static_(f):
 
 @app.get("/api/state")
 def state():
-    s = config.settings(); return jsonify(version=__version__, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, voices=voice.VOICES, moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+    s = config.settings(); return jsonify(version=__version__, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
 @app.get("/api/doctor")
 def doctor(): return jsonify(config.doctor())
 @app.post("/api/settings")
@@ -89,7 +89,7 @@ def set_settings():
     b = request.get_json() or {}; ch = b.get("channel") or {}; p = {}
     if ch: p["channel"] = {k: board.text(ch[k], 200) for k in ("name", "tagline", "cta", "topic", "audience", "dialect") if k in ch} | ({"mark": ch["mark"] is True} if "mark" in ch else {}) | ({"palette": {k: board.color(v, "#000000") for k, v in ch["palette"].items() if k in config.DEFAULTS["channel"]["palette"]}} if isinstance(ch.get("palette"), dict) else {})
     v = b.get("voice") or {}
-    if v: p["voice"] = ({"engine": v["engine"]} if v.get("engine") in ("auto", "edge", "gemini", "none") else {}) | ({"name": v["name"]} if v.get("name") in voice.VOICES else {}) | ({"rate": v["rate"]} if re.fullmatch(r"[+-]\d{1,2}%", str(v.get("rate"))) else {})
+    if v: p["voice"] = ({"engine": v["engine"]} if v.get("engine") in ("auto", *voices.ORDER, "none") else {}) | ({"name": v["name"]} if v.get("name") in voices.every() else {}) | ({"rate": v["rate"]} if re.fullmatch(r"[+-]\d{1,2}%", str(v.get("rate"))) else {})
     im = b.get("images") or {}
     if im: p["images"] = ({"watermarked": im["watermarked"] is True} if "watermarked" in im else {}) | ({"local_url": im["local_url"]} if re.fullmatch(r"(https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?/?)?", str(im.get("local_url", "x"))) else {})
     r = b.get("render") or {}
@@ -109,8 +109,25 @@ def keys_test():
             except ApiError as e: out.append(str(e)); break
         else: out.append("لا يوجد عقل مفعّل")
         c = images.get("a red clay jar on a wooden table", config.DATA / "test.jpg", asp="1:1", log=log); out.append(f"الصور تعمل عبر {c['provider']}" if c else "لم ينجح أي مولّد صور؛ الرسم بالكود يعمل")
-        v = voice.speak("مرحباً بكم في القناة", config.DATA / "test.wav", log=log); out.append(f"الصوت يعمل عبر {v['engine']}" if v["file"] else "لا صوت آلي متاح"); return out
+        v = voice.speak("مرحباً بكم في القناة", config.DATA / "test.wav", name=config.settings()["voice"]["name"], log=log); out.append(f"الصوت يعمل عبر {v['engine']}" if v["file"] else "لا صوت آلي متاح"); return out
     return task("فحص المفاتيح", go)
+SAMPLE = {"iraqi": "شلونكم؟ الليلة أحچيلكم قصة صارت ببيت قديم على شط دجلة.", "msa": "في تلك الليلة، توقفت ساعات المدينة كلها... إلا ساعة واحدة."}
+@app.post("/api/voice/test")
+def voice_test():
+    """يسمعك الصوت قبل أن تختاره. تُحفظ العينة حتى لا تستهلك حدك مرتين."""
+    b = request.get_json() or {}; v = str(b.get("voice")); d = b.get("dialect") if b.get("dialect") in director.DIALECT else config.settings()["channel"]["dialect"]
+    if v not in voices.every(): return jsonify(error="صوت غير معروف"), 400
+    if v == "auto": v = voices.narrator(voices.chain()[0]); 
+    k = re.sub(r"[^\w-]", "_", v) + "_" + d; f = config.DATA / "samples" / f"{k}.wav"; f.parent.mkdir(exist_ok=True)
+    def go(log):
+        if not f.exists(): voice.one(SAMPLE["iraqi" if d == "iraqi" else "msa"], f, v, style=voices.style(d, mood="mystery"), dialect=d, log=log)
+        return f"/api/voice/sample/{k}"
+    return task("عينة صوت", go)
+@app.get("/api/voice/sample/<k>")
+def voice_sample(k):
+    f = config.DATA / "samples" / (re.sub(r"[^\w-]", "", k) + ".wav"); return send_file(f, mimetype="audio/wav", conditional=True) if f.exists() else (jsonify(error="غير موجود"), 404)
+@app.post("/api/voice/refresh")
+def voice_refresh(): return task("أصوات حسابك", voices.refresh)
 @app.get("/api/task/<i>")
 def task_(i): return jsonify(TASKS[i]) if i in TASKS else (jsonify(error="انتهى"), 404)
 
@@ -190,12 +207,16 @@ def pfile(i, f):
     return send_file(p, conditional=True, as_attachment="dl" in request.args, download_name=f"{t}{'' if f == 'video.mp4' else ' ' + p.stem}{p.suffix}") if p.exists() else (jsonify(error="غير موجود"), 404)
 
 
+@app.post("/api/lessons/<int:i>/forget")
+def lesson_forget(i): channel.forget(i); return jsonify(ok=True)
+@app.get("/api/stories")
+def stories_(): return jsonify(config.read_json(config.ROOT / "studio" / "stories.json") or [])
 @app.post("/api/ideas")
 def ideas(): t = board.text((request.get_json() or {}).get("topic"), 200); return task("أفكار", lambda log: channel.ideas(t, log))
 @app.post("/api/analytics")
 def analytics(): return jsonify(channel.analyze(request.files["file"].stream.read(8_000_000).decode("utf-8-sig", "ignore")))
 @app.get("/api/channel")
-def ch(): m = channel.memory(); return jsonify(stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
+def ch(): m = channel.memory(); return jsonify(lessons=[x["t"] for x in m.get("lessons", [])], stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
 
 
 def run(host="127.0.0.1", port=7860, open_browser=True):

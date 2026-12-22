@@ -1,7 +1,7 @@
 """المخرج: بحث ← فكرة ← سيناريو ← ناقد ← لوحة مشاهد ← حزمة نشر. وله بديل يعمل بلا ذكاء اصطناعي."""
 from __future__ import annotations
 import json, re, zlib
-from . import board, channel, config, llm, match, net, skills
+from . import board, channel, config, llm, match, net, skills, voices
 from .net import ApiError
 from .voice import norm, words_of
 
@@ -19,10 +19,10 @@ def wiki(q, lang="ar"):
 
 def pace(br):
     """كلمة في الثانية بحسب الصوت المستعمل، وتُصحح من قياس فيديوهاتك السابقة."""
-    e = br.get("voice", "auto"); e = config.settings()["voice"]["engine"] if e == "auto" else e; e = "gemini" if e == "gemini" else "edge"
+    e = br.get("voice", "auto"); e = config.settings()["voice"]["engine"] if e == "auto" else e; e = (voices.chain(br.get("voiceName") or config.settings()["voice"]["name"], e if e in voices.ORDER else "auto") or ["edge"])[0]
     try: v = float((config.read_json(config.DATA / "pace.json") or {}).get(e) or 0)
     except (TypeError, ValueError): v = 0
-    return min(2.4, max(1.0, v)) if v else {"gemini": 1.35, "edge": 1.85}[e]
+    return min(2.4, max(1.0, v)) if v else {"gemini": 1.5, "edge": 1.85}.get(e, 1.65)
 
 
 def _head(br, extra=""):
@@ -51,14 +51,29 @@ def _src(src): return "\n\n".join(f"[{i + 1}] {s['title']} ({s['url']})\n{s['tex
 
 
 def concept(br, src, mats, log):
-    g, used = skills.context("concept", br["topic"], br.get("skills")); past = channel.past()
+    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += lessons(); past = channel.past()
     def chk(j):
         c = [x for x in j.get("concepts", []) if isinstance(x, dict) and x.get("title") and x.get("hook")]
         if len(c) < 2: raise ValueError("أريد concepts فيها ثلاث أفكار، لكل منها title و hook و angle و world و style و score")
         return {"concepts": c[:3], "best": min(int(board.num(j.get("best"), 0, 2, 0)), len(c[:3]) - 1)}
     r = llm.ask(WHO + "\n\n" + g, _head(br, f"مواد مرفقة من صاحب القناة:\n{mats}\n\nمصادر موثوقة:\n{_src(src)}\n\nحلقات سابقة يجب ألا تكرر فكرتها أو عالمها:\n{past}") + '\nاقترح ثلاث أفكار مختلفة فعلاً. لكل فكرة سؤال مفتوح يبقي المشاهد، ومنعطف قرب النهاية، وعالم بصري واحد. أعد JSON: {"concepts":[{"title":"","hook":"أول جملة منطوقة","angle":"زاوية التناول","twist":"المنعطف","world":"العالم البصري","style":"","why":"لماذا تنجح","score":8}],"best":0}', js=True, log=log, check=chk)
-    if used: log("مهارات مستعملة: " + "، ".join(used))
+    _used("الفكرة", used, log)
     return r
+
+
+def _about(br, mats="", con=None):
+    """وصف مختصر للفيديو تُختار به المهارات."""
+    c = con or {}; st = br.get("style") or c.get("style") or ""
+    return " ".join(str(x) for x in (br["topic"], br.get("notes") or "", c.get("title", ""), c.get("angle", ""), c.get("world", ""), st, board.STYLES.get(st, ""), "فيديو مرفق" if 'النوع="video"' in (mats or "") else ""))
+
+
+def _used(stage, used, log):
+    if used: log(f"مهارات {stage}: " + "، ".join(u.split(" — ")[0] for u in used))
+
+
+def lessons():
+    """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
+    L = channel.lessons(); return "\n\n# دروس من طلبات صاحب القناة السابقة، التزم بها حين تنطبق\n" + "\n".join("- " + x for x in L) if L else ""
 
 
 def guide(name): f = skills.BUILTIN / f"{name}.md"; return f.read_text("utf8") if f.exists() else ""
@@ -70,7 +85,7 @@ def style_note(style):
 
 
 def script(br, con, src, mats, log):
-    g, _ = skills.context("script", br["topic"], br.get("skills")); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
+    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
     def chk(j):
         S = [x for x in j.get("lines", []) if isinstance(x, dict) and board.text(x.get("say"))]
         n = sum(len(words_of(x["say"])) for x in S); j["lines"] = S
@@ -78,7 +93,7 @@ def script(br, con, src, mats, log):
         if n < lo: raise llm.Weak(f"النص {n} كلمة فقط؛ المطلوب بين {lo} و{int(lo * 1.4)} كلمة موزعة على جمل", j)
         return j
     j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة واحدة من 6 إلى 16 كلمة، فيها شيء واحد يُرى. أول سطر أقل من 12 كلمة وفيه الشخصية أو الشيء الأهم. اكتب بأشياء وأفعال تُرسم، لا بأفكار مجردة مثل «الزمن سجن». أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف"}],"lines":[{"speaker":"narrator|id","say":"","see":"المكان بالضبط، ومن فيه، وماذا يفعل، والشيء المهم الذي يظهر"}],"facts":[{"claim":"","source":1}]}', js=True, log=log, check=chk)
-    g, _ = skills.context("critic", br["topic"], br.get("skills"))
+    g, used = skills.context("critic", _about(br, mats, con), br.get("skills")); _used("النقد", used, log)
     try:
         k = llm.ask(WHO + "\nأنت الآن ناقد صارم.\n" + g, f"{_head(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nأصلح: افتتاحية ضعيفة، تكرار، حشو، حقيقة بلا مصدر، لغة مترجمة، نهاية بلا جواب. أعد السيناريو كاملاً محسّناً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk)
         for n in (k.get("notes") or [])[:4]: log(f"الناقد: {board.text(n)}")
@@ -88,7 +103,7 @@ def script(br, con, src, mats, log):
 
 
 def storyboard(br, con, scr, mats, log, tick=None):
-    docu = (br.get("style") or con.get("style")) == "documentary"; g, _ = skills.context("board", f"{br['topic']} {con.get('world', '')} {br.get('style') or con.get('style', '')}", br.get("skills"), 7000); L, out, cast = scr["lines"], [], []
+    docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += lessons(); L, out, cast = scr["lines"], [], []
     if docu: g += "\n\n" + guide("documentary")
     g += style_note(br.get("style") or con.get("style"))
     batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}

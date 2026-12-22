@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, channel, config, director, images, inputs, llm, match, net, publish, qa, render, review, skills, voice
+from . import audio, board, channel, config, director, images, inputs, llm, match, net, publish, qa, render, review, skills, voice, voices
 from .adapters import engines
 from .net import ApiError
 
@@ -28,7 +28,7 @@ def listing():
 def create(b):
     script = re.sub(r"[<>]", "", str(b.get("script") or "")).strip()[:20000]; br = {"topic": board.text(b.get("topic"), 1500), "script": script, "notes": board.text(b.get("notes"), 1500), "style": b.get("style") if b.get("style") in board.STYLES else "", "aspect": b.get("aspect") if b.get("aspect") in board.ASPECT else "9:16",
           "seconds": int(board.num(b.get("seconds"), 20, 900, 60)), "dialect": b.get("dialect") if b.get("dialect") in director.DIALECT else config.settings()["channel"]["dialect"], "approve": b.get("approve", True) is not False, "images": b.get("images") if b.get("images") in ("auto", "code", "ai") else "auto",
-          "voice": b.get("voice") if b.get("voice") in ("auto", "edge", "gemini", "none", "user") else "auto", "voiceName": b.get("voiceName") if b.get("voiceName") in voice.VOICES else config.settings()["voice"]["name"], "music": b.get("music") if b.get("music") in (*audio.MOODS, "none") else "",
+          "voice": b.get("voice") if b.get("voice") in ("auto", *voices.ORDER, "none", "user") else "auto", "voiceName": b.get("voiceName") if b.get("voiceName") in voices.every() else config.settings()["voice"]["name"], "music": b.get("music") if b.get("music") in (*audio.MOODS, "none") else "",
           "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "title": board.text(b.get("title"), 90)}
     if not br["topic"] and not script and not b.get("board"): raise ApiError("اكتب فكرة أو ألصق نصاً", fatal=True)
     br["topic"] = br["topic"] or script[:300]; pid = time.strftime("%y%m%d") + secrets.token_hex(4); (config.PROJECTS / pid).mkdir(parents=True); p = {"id": pid, "board": board.clean(b["board"])[0] if isinstance(b.get("board"), dict) else None, "title": br["title"] or br["topic"][:60], "created": time.time(), "status": "queued", "stage": "في الطابور", "progress": 0, "brief": br, "log": []}; 
@@ -118,17 +118,12 @@ class Job:
             for x in fx[:12]: self.log("طابقت الصورة مع الكلام: " + x)
         patch(self.id, board=p["board"]); br, b = p["brief"], p["board"]; S = b["scenes"]; w = self.dir / "work"; w.mkdir(exist_ok=True); conf = config.settings(); W, H = board.ASPECT[br["aspect"]]; pal = conf["channel"]["palette"]; cr = {}
         # 1) الصوت
-        self.tick("أسجل الصوت", .02); V, eng = [], br["voice"] if br["voice"] != "auto" else conf["voice"]["engine"]
+        self.tick("أسجل الصوت", .02); V, eng = [], br["voice"] if br["voice"] != "auto" else "auto" if br["voiceName"] != "auto" else conf["voice"]["engine"]
         if br["voice"] == "user" and br["recording"]: V = voice.split_recording(inputs.get(br["recording"])["path"], [s["narration"] for s in S], w, self.log); kind = "user"
         else:
-            roles = {c["id"]: c for c in b["characters"]}; fem = [v for v in voice.VOICES if v.startswith(br["voiceName"][:5])]
-            for i, s in enumerate(S):
-                self.tick(f"أسجل الصوت {i + 1}/{len(S)}", .02 + .13 * i / len(S)); c = roles.get(s["speaker"]); nm, g, pt = br["voiceName"], "m", "+0Hz"
-                if c: g = c["voice"]; nm = c.get("voiceName") if c.get("voiceName") in voice.VOICES else (fem[-1] if g == "f" else fem[0]) if fem else nm; pt = "+18Hz" if c["look"]["scale"] < .85 else "-12Hz" if c["look"]["beard"] == "long" else "+0Hz"
-                key = hashlib.sha1(json.dumps([s["narration"], eng, nm, g, pt, conf["voice"]["rate"]] + ([s["take"]] if s.get("take") else [])).encode()).hexdigest()[:14]; f = w / f"v_{key}.wav"; v = config.read_json(w / f"v_{key}.json")
-                if not v or (v.get("file") and not f.exists()): v = voice.speak(s["narration"], f, engine=eng, name=nm, rate=conf["voice"]["rate"], gender=g, pitch=pt, log=self.log); v["engine"] == "caption" and eng != "none" or config.write_json(w / f"v_{key}.json", v)
-                V.append(v)
-            ks = {v["engine"] for v in V if v["engine"] != "none"}; kind = "edge" if "edge" in ks else "gemini" if "gemini" in ks else "caption"
+            L = [{"text": s["narration"], "speaker": s["speaker"], "take": s.get("take"), "emotion": next((a["emotion"] for a in s.get("actors") or [] if a["id"] == s["speaker"] and a.get("emotion") != "neutral"), None)} for s in S]
+            V = voice.film(L, w, want=br["voiceName"], engine=eng, rate=conf["voice"]["rate"], chars=b["characters"], dialect=br["dialect"], mood=b["music"], log=self.log, tick=lambda i, e: self.tick(f"أسجل الصوت {i + 1}/{len(L)}", .02 + .13 * i / len(L)))
+            ks = {v["engine"] for v in V if v["engine"] != "none"}; kind = next((e for e in ("edge", "eleven", "gemini", "orpheus", "hamsa") if e in ks), "caption")
             if "caption" in ks and len(ks) > 1: self.log("تنبيه: بعض المشاهد بقيت بلا صوت")
             if kind == "caption" and eng != "none": self.log("لم يتوفر صوت آلي؛ الفيديو سيكون بنص على الشاشة وموسيقى")
         V = self.fit_time(V, br, w)
@@ -171,7 +166,7 @@ class Job:
     def fit_time(self, V, br, w):
         """يضبط سرعة التعليق إن طال عن المدة المطلوبة، ويتذكر سرعة هذا الصوت للمرات القادمة."""
         n, d = sum(len(v["words"]) for v in V), sum(v["dur"] for v in V if v["words"]); ks = {v["engine"] for v in V if v["file"]}
-        if br["voice"] != "user" and len(ks) == 1 and n > 40 and (e := ks & {"edge", "gemini"}): f = config.DATA / "pace.json"; config.write_json(f, {**(config.read_json(f) or {}), next(iter(e)): round(n / (d + .5 * len(V)), 3)})
+        if br["voice"] != "user" and len(ks) == 1 and n > 40 and (e := ks - {"user", "caption", "none"}): f = config.DATA / "pace.json"; config.write_json(f, {**(config.read_json(f) or {}), next(iter(e)): round(n / (d + .5 * len(V)), 3)})
         want = br["seconds"] - .8 * len(V); k = min(1.22, d / want) if want > 5 else 1
         if br["voice"] == "user" or br["script"] or not n or k < 1.06: return V
         out = []

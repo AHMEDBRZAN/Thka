@@ -1,0 +1,107 @@
+"""فهرس الأصوات: لكل صوت معرّف واحد مثل gemini:Charon أو orpheus:sultan أو ar-IQ-BasselNeural، ومن يصلح للراوي ومن يصلح للشخصية."""
+from __future__ import annotations
+import re, zlib
+from . import config, net
+from .net import ApiError
+
+EDGE = {"ar-IQ-BasselNeural": ("m", "عراقي — باسل"), "ar-IQ-RanaNeural": ("f", "عراقية — رنا"), "ar-SA-HamedNeural": ("m", "سعودي — حامد"), "ar-SA-ZariyahNeural": ("f", "سعودية — زارية"),
+        "ar-EG-ShakirNeural": ("m", "مصري — شاكر"), "ar-EG-SalmaNeural": ("f", "مصرية — سلمى"), "ar-SY-LaithNeural": ("m", "سوري — ليث"), "ar-SY-AmanyNeural": ("f", "سورية — أماني"),
+        "ar-JO-TaimNeural": ("m", "أردني — تيم"), "ar-JO-SanaNeural": ("f", "أردنية — سناء"), "ar-AE-HamdanNeural": ("m", "إماراتي — حمدان"), "ar-KW-FahedNeural": ("m", "كويتي — فهد")}
+_G = """Charon m راوٍ وثائقي واثق|Sadaltager m راوٍ عارف|Algieba m ناعم للقصص|Iapetus m واضح|Orus m حازم|Alnilam m جاد|Schedar m متزن|Rasalgethi m معلوماتي|Algenib m خشن لشيخ أو شرير|Enceladus m هامس للرعب|Umbriel m هادئ|Fenrir m متحمس للأكشن|Puck m مرح لفتى|Achird m ودود|Zubenelgenubi m عفوي|Sadachbia m حيوي
+Kore f راوية حازمة|Sulafat f دافئة للقصص|Gacrux f ناضجة لأم أو جدة|Aoede f خفيفة|Despina f ناعمة|Achernar f رقيقة|Vindemiatrix f لطيفة|Erinome f واضحة|Leda f شابة لفتاة|Zephyr f مشرقة|Autonoe f مشرقة هادئة|Laomedeia f متحمسة|Callirrhoe f مرتاحة|Pulcherrima f جريئة"""
+GEMINI = {n: (g, d) for n, g, d in (x.split(" ", 2) for x in _G.replace("\n", "|").split("|"))}
+ORPHEUS = {"sultan": ("m", "سلطان"), "fahad": ("m", "فهد"), "abdullah": ("m", "عبدالله"), "noura": ("f", "نورة"), "lulwa": ("f", "لولوة"), "aisha": ("f", "عائشة")}
+HAMSA = {"Lyali": ("f", "ليالي، عراقية"), "Fatma": ("f", "فاطمة، عراقية")}
+ORDER = ["gemini", "orpheus", "hamsa", "eleven", "edge"]
+INFO = {"gemini": ("Gemini", "gemini", "الأفضل مجاناً. ثلاثون صوتاً يفهم النبرة واللهجة. حده اليومي محدود، وGoogle قد تراجع نصوص الخطة المجانية"),
+        "orpheus": ("Orpheus سعودي عبر Groq", "groq", "ستة أصوات سعودية طبيعية مجانية بحد يومي. يلزم مرة واحدة أن توافق على شروط النموذج في موقع Groq"),
+        "hamsa": ("همسة — أصوات عراقية", "hamsa", "أصوات عراقية حقيقية. تحتاج مفتاحاً من tryhamsa.com، وله رصيد بداية ثم يصير مدفوعاً"),
+        "eleven": ("ElevenLabs", "eleven", "الأقوى تمثيلاً. الخطة المجانية لا تسمح بالاستعمال التجاري؛ لقناة تربح تحتاج الخطة المدفوعة"),
+        "edge": ("Edge — احتياطي", None, "بلا مفتاح لكنه آلي النبرة، وشروط استعماله التجاري غير واضحة. يُستعمل فقط إن تعذّر غيره")}
+FILE = lambda: config.DATA / "voices.json"
+KEYNAME = {"gemini": "gemini", "orpheus": "groq", "hamsa": "hamsa", "eleven": "eleven"}
+
+
+def ready(e): return e == "edge" or bool(config.key(KEYNAME[e]))
+def engine_of(v): e = str(v).split(":", 1)[0]; return e if e in ORDER else "edge" if v in EDGE else ""
+def raw(v): return str(v).split(":", 1)[-1]
+
+
+def table(e):
+    if e == "gemini": return {f"gemini:{k}": v for k, v in GEMINI.items()}
+    if e == "orpheus": return {f"orpheus:{k}": v for k, v in ORPHEUS.items()}
+    if e == "edge": return EDGE
+    more = {k: tuple(v) for k, v in ((config.read_json(FILE(), {}) or {}).get(e) or {}).items()}
+    return more or ({f"hamsa:{k}": v for k, v in HAMSA.items()} if e == "hamsa" else {})
+
+
+def every(): return {"auto": "الأفضل المتاح (تلقائي)"} | {k: v[1] for e in ORDER for k, v in table(e).items()}
+def groups(): return [{"id": e, "title": INFO[e][0], "note": INFO[e][2], "ready": ready(e), "voices": [{"id": k, "g": g, "t": t} for k, (g, t) in table(e).items()]} for e in ORDER]
+
+
+def refresh(log=print):
+    """يجلب أصوات حسابك من ElevenLabs وهمسة، لأنها تختلف من حساب إلى آخر."""
+    out = config.read_json(FILE(), {}) or {}
+    if config.key("eleven"):
+        try: L = net.call("GET", "https://api.elevenlabs.io/v1/voices", "ElevenLabs", headers={"xi-api-key": config.key("eleven")}, timeout=40).json().get("voices") or []; out["eleven"] = {f"eleven:{v['voice_id']}": ["f" if (v.get("labels") or {}).get("gender") == "female" else "m", str(v.get("name", ""))[:50]] for v in L if re.fullmatch(r"\w+", str(v.get("voice_id")))}; log(f"ElevenLabs: {len(out['eleven'])} صوتاً")
+        except (ApiError, ValueError) as e: log(str(e))
+    if config.key("hamsa"):
+        try:
+            j = net.call("GET", "https://api.tryhamsa.com/v2/tts/voices/catalog?language=ar-IQ", "همسة", headers={"Authorization": "Token " + config.key("hamsa")}, timeout=40).json(); got = {}
+            def walk(x):
+                if isinstance(x, list): [walk(y) for y in x]
+                elif isinstance(x, dict):
+                    n = x.get("name") or x.get("speaker")
+                    if isinstance(n, str) and re.fullmatch(r"[\w .\-]{2,40}", n) and "gender" in x: got[f"hamsa:{n}"] = ["f" if str(x["gender"]).lower().startswith("f") else "m", n + "، عراقي"]
+                    else: [walk(y) for y in x.values()]
+            walk(j)
+            if got: out["hamsa"] = got; log(f"همسة: {len(got)} صوتاً عراقياً")
+        except (ApiError, ValueError) as e: log(str(e))
+    config.write_json(FILE(), out); return groups()
+
+
+def chain(want="auto", engine="auto"):
+    """ترتيب الخدمات لهذا الفيديو: ما اخترته أولاً، ثم الأقرب جودة، وEdge آخر الجميع."""
+    if engine == "none": return []
+    first = engine if engine in ORDER else engine_of(want); L = [e for e in ORDER if ready(e) and table(e)]
+    if first in L: L.remove(first); L.insert(0, first)
+    if first != "eleven" and "eleven" in L: L.remove("eleven")  # لا يُستعمل إلا إن اخترته، بسبب شرط الاستعمال التجاري
+    return L
+
+
+BEST = {"gemini": {"m": "gemini:Charon", "f": "gemini:Sulafat"}, "orpheus": {"m": "orpheus:sultan", "f": "orpheus:noura"}, "edge": {"m": "ar-IQ-BasselNeural", "f": "ar-IQ-RanaNeural"}}
+
+
+def narrator(e, want="auto"):
+    """صوت الراوي في هذه الخدمة: اختيارك إن كان منها، وإلا الأقرب له جنساً ولهجة."""
+    T = table(e)
+    if want in T: return want
+    g = next((table(x)[want][0] for x in ORDER if want in table(x)), "m")
+    return BEST.get(e, {}).get(g) or next((k for k, v in T.items() if v[0] == g), next(iter(T)))
+
+
+def cast(e, chars, nar):
+    """صوت مختلف وثابت لكل شخصية، بحسب جنسها وعمرها، ولا يشبه الراوي."""
+    T = table(e); used = {nar}; out = {}
+    for c in chars:
+        if c.get("voiceName") in T: out[c["id"]] = c["voiceName"]; used.add(c["voiceName"]); continue
+        g = c.get("voice", "m"); l = c.get("look") or {}; pool = [k for k, v in T.items() if v[0] == g] or list(T); pref = []
+        if e == "gemini":
+            if l.get("scale", 1) < .85: pref = ["gemini:Leda", "gemini:Zephyr"] if g == "f" else ["gemini:Puck", "gemini:Sadachbia"]
+            elif l.get("beard") == "long" or l.get("hair", "").lower() in ("#d8d4cc", "#ffffff", "#e8e4da"): pref = ["gemini:Gacrux"] if g == "f" else ["gemini:Algenib", "gemini:Schedar"]
+            else: pref = ["gemini:Aoede", "gemini:Despina", "gemini:Erinome", "gemini:Kore"] if g == "f" else ["gemini:Orus", "gemini:Achird", "gemini:Iapetus", "gemini:Fenrir"]
+        elif e == "edge" and nar in EDGE: pref = [k for k in pool if k[:5] == nar[:5]]
+        free = [k for k in pref + pool if k not in used]; k = next((k for k in pref if k not in used), None) or (free[zlib.crc32(c["id"].encode()) % len(free)] if free else pool[0]); out[c["id"]] = k; used.add(k)
+    return out
+
+
+ACCENT = {"iraqi": "Iraqi Arabic, natural Baghdadi accent", "gulf": "Gulf Arabic accent", "egyptian": "Egyptian Arabic, Cairene accent", "levantine": "Levantine Arabic accent", "msa": "clear Modern Standard Arabic, correct vowels"}
+FEEL = {"happy": "smiling and warm", "sad": "quiet and heavy-hearted", "cry": "voice breaking, close to tears", "angry": "tense, controlled anger", "scared": "breathy and afraid", "surprised": "astonished", "curious": "curious, leaning in", "tired": "slow and weary", "determined": "firm and resolute", "proud": "proud, lifted chin", "shy": "soft and hesitant", "smug": "teasing, half a smile", "worried": "uneasy, quick"}
+MOODY = {"mystery": "low, intimate, holding a secret", "tense": "near whisper, dread building", "sad": "tender and slow", "epic": "grand, rising energy", "action": "urgent, punchy", "happy": "bright and playful", "oriental": "like an old storyteller by the river", "calm": "calm and warm", "wonder": "full of wonder"}
+
+
+def style(dialect="msa", *, emotion=None, mood=None, look=None, narrator=True, first=False):
+    """وصف الأداء لمحرّك الصوت: لهجة، دور، إحساس."""
+    l = look or {}; who = "professional storyteller for a short film" if narrator else "a child character" if l.get("scale", 1) < .85 else "an old wise character" if l.get("beard") == "long" else "a character in a film, acting not reading"
+    s = f"{who}. {ACCENT.get(dialect, ACCENT['msa'])}. {FEEL.get(emotion) or MOODY.get(mood) or 'warm and vivid'}. Natural breaths, varied rhythm, never monotone"
+    return s + (". Opening line: grab attention at once" if first else "")

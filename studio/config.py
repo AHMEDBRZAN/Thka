@@ -11,8 +11,10 @@ _LOCK = threading.RLock()
 
 KEYS = {  # الاسم: (متغير البيئة، الوصف، رابط الحصول عليه)
     "anthropic": ("ANTHROPIC_API_KEY", "عقل Claude، مدفوع بالرصيد", "https://platform.claude.com/settings/keys"),
-    "gemini": ("GEMINI_API_KEY", "العقل المفكر + صوت احتياطي", "https://aistudio.google.com/apikey"),
-    "groq": ("GROQ_API_KEY", "عقل احتياطي + تفريغ صوتك لمزامنة الكلام", "https://console.groq.com/keys"),
+    "gemini": ("GEMINI_API_KEY", "العقل المفكر + ثلاثون صوتاً", "https://aistudio.google.com/apikey"),
+    "groq": ("GROQ_API_KEY", "ستة أصوات سعودية + مزامنة الكلمات + عقل احتياطي", "https://console.groq.com/keys"),
+    "hamsa": ("HAMSA_API_KEY", "أصوات عراقية حقيقية، اختياري", "https://dashboard.tryhamsa.com/"),
+    "eleven": ("ELEVENLABS_API_KEY", "أصوات تمثيلية، اختياري؛ المجاني ليس للاستعمال التجاري", "https://elevenlabs.io/app/settings/api-keys"),
     "openrouter": ("OPENROUTER_API_KEY", "عقل احتياطي ثالث", "https://openrouter.ai/keys"),
     "cloudflare_account": ("CLOUDFLARE_ACCOUNT_ID", "رقم حساب Cloudflare", "https://dash.cloudflare.com/"),
     "cloudflare": ("CLOUDFLARE_API_TOKEN", "صور FLUX مجانية كل يوم + عقل احتياطي", "https://dash.cloudflare.com/profile/api-tokens"),
@@ -25,7 +27,7 @@ DEFAULTS = {
                 "topic": "قصص وأفكار وعلوم بأسلوب كرتوني وسينمائي", "audience": "شباب وعائلات عرب", "dialect": "msa",
                 "mark": True,
                 "palette": {"bg": "#170d30", "text": "#fff4dc", "accent": "#ffcf57", "spare": "#ff6b57", "ink": "#0d0818"}},
-    "voice": {"engine": "auto", "name": "ar-IQ-BasselNeural", "rate": "+0%"},
+    "voice": {"engine": "auto", "name": "auto", "rate": "+0%"},
     "render": {"quality": "1080", "fps": 30, "workers": 0},
     "images": {"order": ["cloudflare", "pollinations", "huggingface", "horde", "commons", "openverse"],
                "watermarked": False, "local_url": ""},

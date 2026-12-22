@@ -186,7 +186,7 @@ def fit(b):
 
 
 def cuts(s, dur, stops, wide=False):
-    """لقطة جديدة كل 3 إلى 5 ثوانٍ، تبدأ عند وقفة في الكلام، وتنظر إلى من يفعل أو إلى الشيء المذكور."""
+    """لقطة جديدة كل 2 إلى 4 ثوانٍ، تبدأ عند وقفة في الكلام، وتنظر إلى من يفعل أو إلى الشيء المذكور."""
     cam = s["camera"]; times = [c["a"] for c in cam]
     if s["type"] != "story": return cam
     edge = sorted(times) + [dur]; new = []; look = [n for n, _, _ in things(s) if n in {p["name"] for p in s["props"]} and n not in ("rails", "lake", "bridge")]; ids = [a["id"] for a in s["actors"]]; seq = []
@@ -197,10 +197,22 @@ def cuts(s, dur, stops, wide=False):
     if len(seq) == 1: seq.append({"shot": "wide", "move": "push"})
     far = [(z["a"], z.get("b") or z["a"] + 2) for a in s["actors"] for z in a["actions"] if z["do"] in ("run", "flee", "dash", "walk", "sneak", "enter", "exit")] + [(p.get("m", 0), p.get("mb", dur)) for p in s["props"] if "to" in p]
     k = 0
+    blow = next(((a, z) for a in s["actors"] for z in a["actions"] if z["do"] in ("punch", "kick", "power")), None)
+    if blow and len(cam) < 3 and dur > 2.6 and (hit := blow[1]["a"] + (.4 if blow[1]["do"] != "power" else .9)) < dur - .5:  # هدوء، وجه، قبضة، ضربة، ثم أثرها
+        me = blow[0]["id"]; other = next((i for i in ids if i != me), me); q = [{"a": 0, "shot": "wide", "move": "orbit"}]
+        if hit > 1.7: q += [{"a": round(hit - 1.05, 3), "shot": "close", "target": other, "move": "push", "cut": True}]
+        if hit > .9: q += [{"a": round(hit - .5, 3), "shot": "extreme", "target": me, "move": "crash", "cut": True}]
+        q += [{"a": round(hit - .08, 3), "shot": "medium", "target": me, "move": "dutch", "cut": True}]
+        if dur - hit > 1.4: q += [{"a": round(hit + .85, 3), "shot": "close", "target": other, "move": "handheld", "cut": True}]
+        if dur - hit > 2.8: q += [{"a": round(hit + 1.75, 3), "shot": "wide", "move": "pull", "cut": True}]
+        q[0]["a"] = 0; return q
+    drift = ["push", "orbit", "pan_left", "pull", "pan_right", "crane"]
+    for j, c in enumerate(cam):  # لا لقطة ثابتة: أقلها انجراف بطيء
+        if c.get("move", "still") == "still": c["move"] = drift[(j + len(ids) + int(dur * 10)) % 6]
     for j, (a, z) in enumerate(zip(edge, edge[1:])):
         cur = a
-        while z - cur > 5.4:
-            c = min([t for t in stops if cur + 2.6 <= t <= min(cur + 5, z - 1.8)] or [cur + min(4.2, (z - cur) / 2)], key=lambda t: abs(t - cur - 3.8)); last = (new or [cam[j]])[-1] if new and new[-1]["a"] > a else cam[j]; q = None
+        while z - cur > 4.1:
+            c = min([t for t in stops if cur + 1.8 <= t <= min(cur + 3.9, z - 1.4)] or [cur + min(3, (z - cur) / 2)], key=lambda t: abs(t - cur - 2.7)); last = (new or [cam[j]])[-1] if new and new[-1]["a"] > a else cam[j]; q = None
             for _ in seq:
                 q = seq[k % len(seq)]; k += 1
                 if (q.get("target"), q.get("prop"), q["shot"]) != (last.get("target"), last.get("prop"), last["shot"]) and not (q["shot"] == "close" and any(x <= c + .4 < y for x, y in far)): break

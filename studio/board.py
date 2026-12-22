@@ -21,8 +21,9 @@ SKINS = "light medium tan brown dark".split()
 KINDS = "human cat dog wolf fox lion horse camel sheep cow elephant dino bird robot shadow".split()
 TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup".split()
 CLOSE = "lock watch telephone typewriter letter key camera footprints hook".split()
-SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane".split()
-TRANS = "fade cut iris wipe flash".split()
+SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane orbit dutch crash handheld".split()
+TRANS = "fade cut iris wipe flash whip zoom".split()
+TONES = "warm cold danger dream toxic".split()  # لون العالم: يفرّق بين الواقع والعالم الآخر
 ASPECT = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
 ALIAS = {"market": "village", "old_city": "village", "baghdad": "village", "beach": "shore", "ocean": "sea", "house": "room", "bedroom": "room", "home": "room", "kitchen": "room", "school": "classroom", "castle": "palace", "jungle": "forest",
          "street": "city", "lane": "alley", "railway": "station", "platform": "station", "locomotive": "train", "track": "rails", "tracks": "rails", "frozen_lake": "lake", "tower": "clocktower", "planet": "space", "moon": "space", "laboratory": "lab", "sunset": "dusk", "evening": "dusk", "morning": "dawn", "sunrise": "dawn", "noon": "day", "afternoon": "day", "speak": "talk", "say": "talk", "explain": "talk", "stand": "look", "celebrate": "cheer", "crouch": "kneel",
@@ -32,7 +33,7 @@ SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music
 "characters":[{{"id":"latin_id","name":"اسم","voice":"m|f","look":{{"kind":"{'|'.join(KINDS)}","skin":"{'|'.join(SKINS)}","hair":"#hex","hairStyle":"{'|'.join(HAIRS)}","outfit":"{'|'.join(OUTFITS)}","top":"#hex","pants":"#hex","hat":"{'|'.join(HATS)}","hatColor":"#hex","beard":"{'|'.join(BEARDS)}","glasses":false,"lashes":false,"eyes":"#hex لون العينين","stripes":false,"aura":"#hex لون الطاقة، اختياري","scale":1.0,"color":"#hex للحيوان"}}}}],
 "scenes":[{{"type":"story","narration":"النص المنطوق","speaker":"narrator|id","set":{{"name":"{'|'.join(SETS)}","time":"{'|'.join(TIMES)}"}},
 "actors":[{{"id":"latin_id","x":30,"dir":"right|left","carry":"أداة يحملها طوال المشهد، اختياري","ghost":false,"emotion":"{'|'.join(EMOTIONS)}","actions":[{{"do":"{'|'.join(ACTIONS)}","on":"كلمة من النص تبدأ عندها الحركة","for":2.0,"to":60,"prop":"اسم أداة","dir":"up|down|left|right|camera|back","emotion":"..."}}]}}],
-"props":[{{"name":"{'|'.join(PROPS)}","x":70,"to":"رقم إن كان الشيء يتحرك مثل قطار أو قارب","y":0,"scale":1,"still":"true لساعة متجمدة","spin":"true لساعة تدور للخلف","off":"كلمة تنطفئ عندها الشمعة","drop":false,"on":"كلمة يظهر عندها، أو يسقط من الأعلى عندها إن كان drop:true"}}],"fx":["{'|'.join(FX)}"],
+"props":[{{"name":"{'|'.join(PROPS)}","x":70,"to":"رقم إن كان الشيء يتحرك مثل قطار أو قارب","y":0,"scale":1,"still":"true لساعة متجمدة","spin":"true لساعة تدور للخلف","off":"كلمة تنطفئ عندها الشمعة","drop":false,"on":"كلمة يظهر عندها، أو يسقط من الأعلى عندها إن كان drop:true"}}],"fx":["{'|'.join(FX)}"],"tone":"اختياري: {'|'.join(TONES)}","wet":false,
 "camera":[{{"shot":"{'|'.join(SHOTS)}","target":"latin_id","move":"{'|'.join(MOVES)}","on":"كلمة","cut":false}}],
 "sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة"}}],"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
 {{"type":"title","text":"3 إلى 6 كلمات","sub":"","narration":""}},{{"type":"number","value":14.9,"prefix":"","suffix":" مليون","text":"وصف","year":false,"narration":""}},{{"type":"list","text":"عنوان","items":["..."],"narration":"اذكر البنود بكلماتها"}},
@@ -105,7 +106,7 @@ def clean(b, *, style=None):
                 q["actors"].append({"id": aid, "x": x, "y": num(a.get("y"), 0, 600, 0), "dir": "left" if a.get("dir") == "left" else "right", **({"carry": pick(a.get("carry"), PROPS)} if pick(a.get("carry"), PROPS) else {}), **({"ghost": True} if a.get("ghost") is True else {}), "emotion": pick(a.get("emotion"), EMOTIONS, "neutral"), "actions": acts})
             xs = sorted(q["actors"], key=lambda a: a["x"])  # لا يقف اثنان في المكان نفسه
             for a, z in zip(xs, xs[1:]):
-                if z["x"] - a["x"] < 17: z["x"] = min(112, a["x"] + 17)
+                if z["x"] - a["x"] < (g9 := 27 if out["style"] == "chibi" else 17): z["x"] = min(112, a["x"] + g9)
             q["props"] = [{"name": pick(D(p).get("name") if isinstance(p, dict) else p, PROPS), "x": num(D(p).get("x"), -10, 110, 78), "y": num(D(p).get("y"), 0, 900, 0), "scale": num(D(p).get("scale"), .3, 3, 1), "on": text(D(p).get("on"), 40), **({"drop": True} if D(p).get("drop") is True else {}), **{z: True for z in ("still", "spin", "wall") if D(p).get(z) is True}, **({"to": num(D(p)["to"], -60, 160, 50)} if num(D(p).get("to"), -60, 160, None) is not None else {}), **({"off": text(D(p)["off"], 40)} if isinstance(D(p).get("off"), str) and len(D(p)["off"]) < 20 and D(p)["off"] else {}), **({"fade": text(D(p)["fade"], 40)} if isinstance(D(p).get("fade"), str) and D(p)["fade"] else {}), **({"lag": num(D(p)["lag"], 0, 2, 0)} if D(p).get("lag") else {})} for p in L(s.get("props"))[:8] if pick(D(p).get("name") if isinstance(p, dict) else p, PROPS)]
             q["camera"] = [{"shot": pick(D(z).get("shot"), SHOTS, "wide"), "target": who(D(z).get("target")) if who(D(z).get("target")) in {a["id"] for a in q["actors"]} else None, **({"prop": pick(D(z).get("prop"), PROPS)} if pick(D(z).get("prop"), PROPS) else {}), "move": pick(D(z).get("move"), MOVES, "still"), "on": text(D(z).get("on"), 40), "at": num(D(z).get("at"), 0, 1, None), "cut": D(z).get("cut") is True} for z in L(s.get("camera"))[:4]]
             q["text"] = text(s.get("text"), 60)
@@ -131,6 +132,8 @@ def clean(b, *, style=None):
         q["sfx"] = [{"name": pick(D(x).get("name") if isinstance(x, dict) else x, SFX), "on": text(D(x).get("on"), 40), "at": num(D(x).get("at"), 0, 1, None)} for x in L(s.get("sfx"))[:5] if pick(D(x).get("name") if isinstance(x, dict) else x, SFX)]
         q["key"] = [text(k, 40) for k in L(s.get("key"))[:3]]; q["transition"] = pick(s.get("transition"), TRANS, "fade"); q["hold"] = num(s.get("hold"), 0, 12, 0)
         if out["style"] == "documentary" and t == "image" and i and q["transition"] in ("fade", "iris", "wipe"): q["transition"] = "flash"  # وميض قبل الصورة الأرشيفية
+        if pick(s.get("tone"), TONES): q["tone"] = pick(s["tone"], TONES)
+        if s.get("wet") is True: q["wet"] = True
         if text(s.get("see")): q["see"] = text(s["see"], 300)
         for z in ("reroll", "take"):
             if num(s.get(z), 0, 99, 0): q[z] = int(num(s[z], 0, 99, 0))
@@ -272,11 +275,17 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 if z["do"] in ("punch", "kick"): s["sfx"] = s["sfx"] + [{"name": "hit", "at": min(1, (z["a"] + n9 * (1.1 if z["do"] == "punch" else 1.3) + .4) / dur), "on": ""} for n9 in range(max(1, min(3, int((z["b"] - z["a"]) / 1.3))))]
                 if z["do"] in ("spin", "dash"): s["sfx"] = s["sfx"] + [{"name": "whoosh", "at": z["a"] / dur, "on": ""}]
                 if z["do"] == "power": s["sfx"] = s["sfx"] + [{"name": "riser", "at": z["a"] / dur, "on": ""}]
-        q["fx"] = [{"name": f} | ({"a": round(when({"on": (s["sfx"] or [{}])[0].get("on", "")}, dur * .3), 3)} if f in ("lightning", "shockwave", "impact", "debris") else {}) | ({"a": 0, "b": min(dur, 1.6)} if f == "speedlines" and dur > 4 else {}) for f in s["fx"]]
+        hits = [{"a": round(z["a"] + .4, 3), "x": round(max(4, min(96, a9["x"] + (11 if a9.get("dir") != "left" else -11))), 1)} for a9 in q.get("actors", []) for z in a9["actions"] if z["do"] in ("punch", "kick")]
+        q["fx"] = [{"name": f} | ({"a": round(when({"on": (s["sfx"] or [{}])[0].get("on", "")}, dur * .3), 3)} if f in ("lightning", "shockwave", "impact", "debris") else {}) | ({"a": min(h["a"] for h in hits)} if hits and f in ("shockwave", "impact", "debris") else {}) | ({"a": 0, "b": min(dur, 1.6)} if f == "speedlines" and dur > 4 else {}) for f in s["fx"]]
+        hits += [{"a": f["a"], "x": hits[0]["x"] if hits else 50, "ground": True} for f in q["fx"] if f["name"] in ("impact", "debris") and "a" in f]
+        hits += [{"a": round(p["a"] + .42, 3), "x": p["x"], "ground": True} for p in q.get("props", []) if p.get("drop") and "a" in p]
+        for h in sorted(hits, key=lambda h: h["a"]):  # ارتطامان واضحان في المشهد يكفيان، ومتباعدان حتى لا يومض الفيديو
+            if h["a"] < dur - .3 and len(q.setdefault("hits", [])) < 2 and all(h["a"] - x["a"] > .9 for x in q["hits"]): q["hits"].append(h)
+            elif h.get("ground"): [x.update(ground=True) for x in q["hits"] if abs(h["a"] - x["a"]) <= .9]
         q["sfx"] = [{"name": x["name"], "a": round(when(x, .1), 3)} for x in s["sfx"]]; q["shakes"] = [x["a"] for x in q["sfx"] if x["name"] in ("hit", "thunder", "roar")]
         for p in q.get("props", []):
             if p["name"] == "train" and "to" in p: q["sfx"] += [{"name": "whistle", "a": max(0, p["m"] - .1), "gain": .5}] + [{"name": "train", "a": round(p["m"] + k * 3.4, 2), "gain": .45} for k in range(max(1, int((p["mb"] - p["m"]) / 3.6)))]
-        if i and s["transition"] in ("wipe", "iris"): q["sfx"].append({"name": "whoosh", "a": 0, "gain": .35})
+        if i and s["transition"] in ("wipe", "iris", "whip", "zoom"): q["sfx"].append({"name": "whoosh", "a": 0, "gain": .35})
         if s["type"] in ("list", "compare", "timeline"): q["sfx"] += [{"name": "pop", "a": c, "gain": .35} for c in q["cues"]]
         if s["type"] == "newspaper": q["sfx"].append({"name": "hit", "a": .12, "gain": .3})
         if s["type"] == "closeup" and (z := {"lock": "tick", "watch": "tick", "typewriter": "type", "telephone": "bell", "key": "tick", "camera": "pop", "footprints": "step"}.get(s["object"])): q["sfx"].append({"name": z, "a": .25, "gain": .4})

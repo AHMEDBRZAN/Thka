@@ -10,6 +10,17 @@ STOP = {norm(x) for x in "في من على إلى عن هذا هذه التي ا
 
 def memory(): return config.read_json(FILE(), {}) or {}
 def past(n=25): return "\n".join(f"- {e['title']} | عالم: {e.get('world', '')} | نمط: {e.get('style', '')}" for e in memory().get("episodes", [])[-n:]) or "لا يوجد"
+def lessons(n=8): return [x["t"] for x in memory().get("lessons", [])[-n:]]
+def learn(t):
+    """يحفظ طلب إصلاح كتبه صاحب القناة كدرس للفيديوهات القادمة."""
+    t = " ".join(str(t).split())[:180]
+    if len(t) < 12: return
+    with config._LOCK:
+        m = memory(); L = [x for x in m.get("lessons", []) if difflib.SequenceMatcher(None, x["t"], t).ratio() < .8]; m["lessons"] = (L + [{"t": t, "at": time.strftime("%Y-%m-%d")}])[-30:]; config.write_json(FILE(), m)
+def forget(i):
+    with config._LOCK:
+        m = memory(); L = m.get("lessons", [])
+        if 0 <= i < len(L): L.pop(i); m["lessons"] = L; config.write_json(FILE(), m)
 def sig(b): return sorted({norm(w) for s in b["scenes"] for w in words_of(s["narration"]) if len(norm(w)) > 3} - STOP)
 
 

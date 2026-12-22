@@ -1,0 +1,117 @@
+"""التحديث السابع: الأصوات، اختيار المهارات، الدروس، القتال والمونتاج، ومكتبة القصص."""
+import base64, json, pathlib, subprocess
+import numpy as np, pytest
+from studio import board, channel, config, director, inputs, match, net, skills, voice, voices
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+@pytest.fixture(autouse=True)
+def fresh(tmp_path, monkeypatch):
+    for k in ("DATA", "SKILLS", "UPLOADS"): monkeypatch.setattr(config, k, tmp_path / k.lower() if k != "DATA" else tmp_path)
+    config.SKILLS.mkdir(); config.UPLOADS.mkdir(); net.COOL.clear(); skills._CACHE.clear(); yield; net.COOL.clear()
+
+
+def tone(sec=1.2):
+    p = config.DATA / "t.wav"; t = np.arange(int(voice.SR * sec)) / voice.SR; voice.save(p, .4 * np.sin(2 * np.pi * 180 * t) * (.6 + .4 * np.sin(9 * t))); return p.read_bytes()
+
+
+class R:
+    def __init__(s, code=200, j=None, b=b""): s.status_code, s.j, s.content, s.text, s.headers = code, j, b, json.dumps(j or {}), {}
+    def json(s): return s.j
+
+
+CH = [{"id": "kid", "voice": "f", "look": {"scale": .75}}, {"id": "old", "voice": "m", "look": {"scale": 1, "beard": "long"}}, {"id": "man", "voice": "m", "look": {"scale": 1}}]
+
+
+def test_cast_is_distinct_and_stable():
+    for e in ("gemini", "orpheus", "edge"):
+        n = voices.narrator(e, "auto"); a = voices.cast(e, CH, n); assert a == voices.cast(e, CH, n) and n not in a.values()
+        T = voices.table(e); assert [T[a[c["id"]]][0] for c in CH] == ["f", "m", "m"] and len(set(a.values())) == 3
+    assert len(voices.GEMINI) == 30 and voices.cast("gemini", CH, "gemini:Charon")["old"] == "gemini:Algenib"
+
+
+def test_order_prefers_real_voices_over_edge():
+    assert voices.chain() == ["edge"]; config.save_keys({"gemini": "g" * 20, "groq": "q" * 20, "eleven": "e" * 20}); config.write_json(voices.FILE(), {"eleven": {"eleven:abc": ["m", "x"]}})
+    assert voices.chain() == ["gemini", "orpheus", "edge"] and voices.chain("orpheus:noura")[0] == "orpheus" and voices.chain("eleven:abc")[0] == "eleven" and voices.chain("auto", "none") == []
+
+
+def test_one_voice_for_whole_film(monkeypatch, tmp_path):
+    """ينفد Gemini في السطر الثالث: الفيديو كله يعاد بصوت Orpheus، ولا يختلط صوتان."""
+    config.save_keys({"gemini": "g" * 20, "groq": "q" * 20}); W, n = tone(), {"g": 0, "o": []}
+    def req(m, u, **k):
+        if "generativelanguage" in u:
+            n["g"] += 1; return R(200, {"candidates": [{"content": {"parts": [{"inlineData": {"data": base64.b64encode(W).decode()}}]}}]}) if n["g"] < 3 else R(429, {"error": "quota"})
+        if "audio/speech" in u: n["o"].append(k["json"]); return R(200, b=W)
+        return R(400, {})
+    monkeypatch.setattr(net.requests, "request", req); monkeypatch.setattr(net, "nap", lambda s: None); L = [{"text": f"جملة رقم {i} من القصة", "speaker": "man" if i == 1 else "narrator"} for i in range(5)]; log = []
+    V = voice.film(L, tmp_path, chars=CH, log=log.append); assert [v["engine"] for v in V] == ["orpheus"] * 5 and V[1]["voice"] != V[0]["voice"] == V[4]["voice"] and any("لا يتبدل" in x for x in log)
+    assert all(len(v["words"]) == 5 for v in V); k = len(n["o"]); net.COOL.fail("tts:gemini", net.ApiError("x", 429)); voice.film(L, tmp_path, chars=CH, log=log.append); assert len(n["o"]) == k  # محفوظة
+
+
+def test_gemini_second_way_and_style(monkeypatch):
+    config.save_keys({"gemini": "g" * 20}); W, S = tone(), []
+    def req(m, u, **k): S.append((u, k["json"])); return R(400, {}) if "generateContent" in u else R(200, {"output_audio": {"data": base64.b64encode(W).decode()}})
+    monkeypatch.setattr(net.requests, "request", req); v = voice.one("مرحبا بكم", config.DATA / "o.wav", "gemini:Fenrir", style=voices.style("iraqi", emotion="scared"))
+    assert v["engine"] == "gemini" and S[1][0].endswith("/interactions") and S[1][1]["generation_config"]["speech_config"][0]["voice"] == "Fenrir" and "Iraqi" in json.dumps(S[1][1])
+
+
+def test_orpheus_splits_and_terms(monkeypatch):
+    config.save_keys({"groq": "q" * 20}); W, S = tone(), []; t = "هذه جملة طويلة من القصة، وفيها وقفة. " * 12
+    monkeypatch.setattr(net.requests, "request", lambda m, u, **k: S.append(k.get("json")) or (R(200, b=W) if "speech" in u else R(400, {}))); voice.one(t, config.DATA / "o.wav", "orpheus:aisha"); S = [s for s in S if s]
+    assert len(S) > 2 and all(len(s["input"]) <= 200 and s["voice"] == "aisha" for s in S) and " ".join(s["input"] for s in S).split() == t.split()
+    monkeypatch.setattr(net.requests, "request", lambda *a, **k: R(400, {"error": "requires terms acceptance"}))
+    with pytest.raises(net.ApiError, match="موافقتك"): voice.orpheus("مرحبا")
+
+
+def test_hamsa_and_eleven_requests(monkeypatch):
+    config.save_keys({"hamsa": "h" * 20, "eleven": "e" * 20}); W, S = tone(), []; monkeypatch.setattr(net.requests, "request", lambda m, u, **k: S.append((u, k)) or R(200, b=W)); voice.one("شلونكم", config.DATA / "o.wav", "hamsa:Lyali", dialect="iraqi"); config.write_json(voices.FILE(), {"eleven": {"eleven:abc": ["m", "x"]}}); voice.one("مرحبا", config.DATA / "o.wav", "eleven:abc")
+    assert S[0][1]["json"]["dialect"] == "irq" and S[0][1]["headers"]["Authorization"].startswith("Token ") and S[1][0].endswith("/abc")
+
+
+def put(sid, words):
+    d = config.SKILLS / sid; d.mkdir(); (d / "SKILL.md").write_text("---\nname: x\ndescription: " + words + "\n---\n" + "\n".join(f"# Shot camera motion {i}\n" + (words + " timing easing scene. ") * 45 for i in range(4))); config.write_json(d / "_alf.json", {"id": sid, "title": sid, "enabled": True, "description": words})
+
+
+def test_only_relevant_skills_are_read():
+    for c in skills.CATALOG: put(c["id"], "guide")
+    put("stickman-shorts", "stick figure"); put("mine", "camera")
+    g, u = skills.context("board", "قصة فتى وثعلب في الصحراء anime أنمي"); assert 1 <= len(u) <= 3 and "<مهارة" in g and not set(u) & {"trader-skill", "pixelfx", "impeccable", "claude-video-vision", "stickman-shorts"}  # العطل القديم: مع ثماني مهارات لم تُقرأ أي واحدة
+    assert "trader-skill" in [m["id"] for m in skills.choose("script", "كيف تعمل البورصة ولماذا تهبط الأسهم")] and "trader-skill" not in [m["id"] for m in skills.choose("script", "قصة ساعاتي في بغداد")]
+    assert "claude-video-vision" in [m["id"] for m in skills.choose("board", "قلد إيقاعه فيديو مرفق")] and "pixelfx" in [m["id"] for m in skills.choose("board", "بطل لعبة pixel بكسل")]
+
+
+def test_lessons():
+    channel.learn("اجعل المشاهد الليلية أوضح قليلاً"); channel.learn("اجعل المشاهد الليلية أوضح قليلا"); channel.learn("قصير"); assert len(channel.lessons()) == 1 and "الليلية" in director.lessons(); channel.forget(0); assert director.lessons() == ""
+
+
+def test_measure_reference_video():
+    p = config.DATA / "v.mp4"; subprocess.run(["ffmpeg", "-y", "-v", "error"] + sum((["-f", "lavfi", "-t", "1", "-i", f"color={c}:s=160x90:r=24"] for c in ("red", "white", "blue", "yellow")), []) + ["-filter_complex", "concat=n=4:v=1:a=0", str(p)], check=True)
+    s = inputs.measure({"path": p, "dur": 4, "name": "v"}, lambda x: 0); assert "4 لقطة" in s and "سريع" in s
+
+
+def fight(n="تقدم البطل نحو خصمه بهدوء وثقة، ثم ضرب ضربة قوية هزت الأرض كلها تحت أقدامهم، فسقط الخصم مذهولا ولم يصدق ما رأى"):
+    b, _ = board.clean({"title": "قتال", "style": "anime", "characters": [{"id": "a"}, {"id": "b"}], "scenes": [{"type": "story", "narration": n, "tone": "danger", "wet": True, "transition": "whip", "set": {"name": "city", "time": "dusk"}, "actors": [{"id": "a", "x": 38, "actions": [{"do": "punch", "on": "ضرب", "for": 1.2}]}, {"id": "b", "x": 60, "dir": "left", "actions": [{"do": "fall", "on": "فسقط"}]}], "fx": ["impact"], "camera": [{"shot": "wide"}]}]}); w, d = voice.silent(n); return board.compile(b, [{"file": None, "words": w, "dur": d}])[0]
+
+
+def test_fight_editing_and_impact():
+    q = fight()["scenes"][0]; assert q["tone"] == "danger" and q["wet"] and q["transition"] == "whip" and 1 <= len(q["hits"]) <= 2 and any(h.get("ground") for h in q["hits"])
+    A = [c["a"] for c in q["camera"]]; h = q["hits"][0]["a"]; assert len(A) >= 4 and A == sorted(A) and any(-.2 < h - a < .2 for a in A) and min(y - x for x, y in zip(A, A[1:])) < 1 and {"extreme", "wide"} <= {c["shot"] for c in q["camera"]}
+
+
+def test_no_still_camera_in_stories():
+    s = {"type": "story", "narration": "", "actors": [{"id": "a", "x": 50, "actions": []}], "props": [], "camera": [{"a": 0, "shot": "wide", "move": "still"}]}; c = match.cuts(s, 12, [3, 6, 9]); assert all(x["move"] != "still" for x in c[:1]) and len(c) >= 4
+
+
+def test_stories_are_usable():
+    L = config.read_json(ROOT / "studio/stories.json"); assert len(L) >= 40 and len({x["title"] for x in L}) == len(L)
+    from studio import audio
+    for x in L: assert x["style"] in board.STYLES and x["music"] in audio.MOODS and x["voice"] in voices.every() and x["aspect"] in board.ASPECT and x["dialect"] in director.DIALECT and len(x["hook"].split()) <= 12
+
+
+def test_engine_draws_update7(tmp_path):
+    from studio import render
+    f = fight(); f.update(w=360, h=640)
+    for sty in ("anime", "chalk", "silhouette", "pixel", "neon"):
+        g = {**f, "style": sty}; h = f["scenes"][0]["hits"][0]["a"]
+        with render.Stage(g, tmp_path) as st:
+            for t in (.4, h + .02, h + .06, h + .2, h + 1): assert len(st.shot(t)) > 3000
+            assert not st.errors, st.errors

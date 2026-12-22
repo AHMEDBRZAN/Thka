@@ -1,7 +1,7 @@
 """المدققون الثلاثة: القصة، والصورة، والصوت. كل واحد يفحص الفيديو النهائي ويقترح إصلاحاً جاهزاً، ولا يُطبَّق شيء إلا بأمر صاحب القناة."""
 from __future__ import annotations
 import copy, json, re, secrets, subprocess
-from . import board, config, llm, match, net
+from . import board, config, llm, match, net, channel
 from .net import ApiError
 from .voice import norm, words_of
 
@@ -259,4 +259,4 @@ def tell(pid, text, log):
         except ApiError as e: raise ValueError(str(e))
     r = llm.ask("أنت مخرج ينفذ طلب صاحب القناة على لوحة مشاهد. نفّذ المطلوب فقط ولا تغيّر غيره.\n" + OPS, f"طلب صاحب القناة: {text}\n\nلوحة المشاهد:\n{_sheet(b, film)}\n\nالشخصيات: {json.dumps([c['id'] for c in b['characters']])}\nمفردات اللوحة:\n{board.SCHEMA}\n" + 'أعد JSON: {"say":"ما غيّرته في جملة، أو لماذا لا يمكن","ops":[]}', js=True, temp=.3, log=log, check=chk, role="review", total=150)
     if not r["board"]: raise ApiError(r["say"])
-    pl, p = _open(pid); _keep(p); p["board"] = r["board"]; p["title"] = r["board"]["title"]; p["review"]["pending"] += 1; pl.save(p); return r["say"] or "نفّذت طلبك"
+    pl, p = _open(pid); _keep(p); p["board"] = r["board"]; p["title"] = r["board"]["title"]; p["review"]["pending"] += 1; pl.save(p); channel.learn(text); return r["say"] or "نفّذت طلبك"
