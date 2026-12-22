@@ -1,0 +1,75 @@
+"""الشبكة: إعادة المحاولة، احترام مهلة الخادم، ومنع الاتصال بعناوين الشبكة الداخلية."""
+from __future__ import annotations
+import ipaddress, socket, threading, time, urllib.parse
+import requests
+from . import config
+
+UA = "AlfStudio/1.0 (personal video studio)"
+
+
+class ApiError(RuntimeError):
+    def __init__(self, msg, status=0, retry_after=0, fatal=False):
+        super().__init__(config.redact(msg)); self.status, self.retry_after, self.fatal = status, retry_after, fatal
+
+
+def explain(status, who, body=""):
+    m = {400: "رفض الطلب (قد يكون الوصف مرفوضاً أو اسم النموذج تغيّر)", 401: "المفتاح غير صحيح", 402: "انتهى الرصيد المجاني", 403: "المفتاح لا يملك الصلاحية أو الخدمة لا تعمل في بلدك",
+         404: "النموذج أو العنوان غير موجود", 413: "الملف أكبر من المسموح", 429: "بلغت الحد المجاني الآن"}.get(status)
+    return f"{who}: {m or ('عطل مؤقت في الخادم' if status >= 500 else 'خطأ')} ({status}) {body[:160]}".strip()
+
+
+def call(method, url, who, *, tries=3, timeout=90, ok=(200, 201, 202), max_wait=25, **kw):
+    kw.setdefault("headers", {}); kw["headers"].setdefault("User-Agent", UA)
+    last = None
+    for i in range(tries):
+        try:
+            r = requests.request(method, url, timeout=(15, timeout), **kw)
+        except requests.RequestException as e:
+            last = ApiError(f"{who}: تعذّر الاتصال ({type(e).__name__})"); time.sleep(1.5 * 2 ** i if i < tries - 1 else 0); continue
+        if r.status_code in ok: return r
+        try: ra = float(r.headers.get("retry-after") or 0)
+        except ValueError: ra = 0
+        last = ApiError(explain(r.status_code, who, r.text), r.status_code, ra, fatal=r.status_code in (400, 401, 402, 403, 404, 413))
+        if last.fatal or i == tries - 1 or ra > max_wait: raise last
+        time.sleep(ra or 2 * 2 ** i)
+    raise last
+
+
+def public_host(url):
+    """يمنع تنزيل رابط يشير إلى جهازك أو شبكتك الداخلية."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "https" or not u.hostname: return False
+    try: ips = {i[4][0] for i in socket.getaddrinfo(u.hostname, 443)}
+    except OSError: return False
+    return all(ipaddress.ip_address(i.split("%")[0]).is_global for i in ips)
+
+
+def download(url, limit=30_000_000, who="التنزيل", hosts=None, headers=None):
+    for _ in range(5):
+        h = urllib.parse.urlparse(url).hostname or ""
+        if hosts and not any(h == x or h.endswith("." + x) for x in hosts): raise ApiError(f"{who}: عنوان غير مسموح ({h})", fatal=True)
+        if not hosts and not public_host(url): raise ApiError(f"{who}: عنوان غير آمن", fatal=True)
+        r = call("GET", url, who, stream=True, allow_redirects=False, ok=(200, 301, 302, 303, 307, 308), headers=dict(headers or {}))
+        if r.status_code == 200: break
+        url = urllib.parse.urljoin(url, r.headers.get("location", "")); r.close()
+    else: raise ApiError(f"{who}: تحويلات كثيرة", fatal=True)
+    buf = bytearray()
+    for ch in r.iter_content(1 << 16):
+        buf += ch
+        if len(buf) > limit: r.close(); raise ApiError(f"{who}: الملف أكبر من {limit // 1_000_000}MB", fatal=True)
+    return bytes(buf)
+
+
+class Cooldown:
+    """يتذكر المزوّد المتعثر فلا يعيد سؤاله كل مرة."""
+    def __init__(self): self.until, self.why, self.lock = {}, {}, threading.Lock()
+    def ready(self, k):
+        with self.lock: return time.time() >= self.until.get(k, 0)
+    def fail(self, k, e):
+        s = getattr(e, "status", 0); w = max(getattr(e, "retry_after", 0), {401: 900, 402: 3600, 403: 900, 404: 900, 429: 60, 400: 0}.get(s, 45))
+        with self.lock: self.until[k] = time.time() + w; self.why[k] = str(e)
+    def ok(self, k):
+        with self.lock: self.until.pop(k, None); self.why.pop(k, None)
+    def clear(self):
+        with self.lock: self.until.clear(); self.why.clear()
+COOL = Cooldown()

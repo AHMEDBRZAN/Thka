@@ -1,0 +1,70 @@
+"""الأوامر: python -m studio [serve|setup|doctor|make|skill]"""
+import argparse, json, pathlib, sys, time
+for s in (sys.stdout, sys.stderr):
+    try: s.reconfigure(encoding="utf-8")
+    except Exception: pass
+from . import config
+from .net import ApiError
+FONT = {"bold": "ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf", "regular": "ofl/tajawal/Tajawal-Medium.ttf"}
+
+
+def fonts():
+    from . import net
+    for k, u in FONT.items():
+        if any((config.FONTS / f"{k}.{e}").exists() for e in ("ttf", "otf")): continue
+        try: d = net.download("https://raw.githubusercontent.com/google/fonts/main/" + u, 5_000_000, "الخطوط", hosts=["raw.githubusercontent.com"]); (config.FONTS / f"{k}.ttf").write_bytes(d); print(f"✓ خط {k}")
+        except ApiError as e: print(f"✗ خط {k}: {e} — ارفع خطك من الإعدادات")
+
+
+def setup(with_skills=True):
+    import subprocess
+    from . import render, skills
+    if not render.find_browser(): print("أنزّل متصفح الرسم…"); subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"])
+    fonts()
+    if with_skills:
+        have = {m["id"] for m in skills.installed()}
+        for c in skills.CATALOG:
+            if c["id"] in have: continue
+            try: m = skills.install("https://github.com/" + c["repo"], lambda _: None); print(f"✓ مهارة {m['title']} ({m['files']} ملف)")
+            except Exception as e: print(f"✗ {c['title']}: {config.redact(e)}")
+    doctor()
+
+
+def doctor():
+    bad = 0
+    for x in config.doctor():
+        print(("✓" if x["ok"] else "✗" if x["required"] else "○"), x["name"], "" if x["ok"] else f"\n    ← {x['fix']}"); bad += not x["ok"] and x["required"]
+    print("\nجاهز للعمل" if not bad else f"\nينقصك {bad} أشياء أساسية"); return bad
+
+
+def make(a):
+    from . import pipeline as pl
+    pl.start(); b = json.loads(pathlib.Path(a.board).read_text("utf8")) if a.board else None
+    script = pathlib.Path(a.script).read_text("utf8") if a.script else ""
+    if b: p = pl.create({"topic": b.get("title", "فيديو"), "aspect": a.aspect, "voice": a.voice, "draft": a.draft, "board": b}); pl.go(p["id"], "make")
+    else: p = pl.create({"topic": a.topic or "", "script": script, "style": a.style, "aspect": a.aspect, "seconds": a.seconds, "voice": a.voice, "draft": a.draft, "approve": False})
+    last = ""
+    while True:
+        q = pl.load(p["id"]); s = f"{q['stage']} {q['progress']:.0%}"
+        if s != last: print(s, flush=True); last = s
+        if q["status"] in ("done", "error", "stopped") or (q["status"] == "review" and not b): break
+        time.sleep(1)
+    for l in q["log"]: print(" ", l["t"], l["m"])
+    if q["status"] != "done": print("توقف:", q.get("error")); return 1
+    for r in q["out"]["qa"]: print(" ", {"ok": "✓", "warn": "!", "bad": "✗"}[r["s"]], r["t"])
+    print(pl.folder(p["id"]) / "video.mp4"); return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="studio", description="استوديو ألف لصناعة الفيديو"); sp = ap.add_subparsers(dest="c")
+    s = sp.add_parser("serve"); s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=7860); s.add_argument("--no-browser", action="store_true")
+    s = sp.add_parser("setup"); s.add_argument("--no-skills", action="store_true"); sp.add_parser("doctor")
+    s = sp.add_parser("make"); s.add_argument("topic", nargs="?"); s.add_argument("--script"); s.add_argument("--board"); s.add_argument("--style", default=""); s.add_argument("--aspect", default="9:16", choices=["9:16", "16:9", "1:1"]); s.add_argument("--seconds", type=int, default=60); s.add_argument("--voice", default="auto"); s.add_argument("--draft", action="store_true")
+    s = sp.add_parser("skill"); s.add_argument("url"); a = ap.parse_args()
+    if a.c == "setup": return setup(not a.no_skills)
+    if a.c == "doctor": return doctor()
+    if a.c == "make": return make(a)
+    if a.c == "skill": from . import skills; print(skills.install(a.url)); return 0
+    from .server import run
+    run(getattr(a, "host", "127.0.0.1"), getattr(a, "port", 7860), not getattr(a, "no_browser", False))
+if __name__ == "__main__": sys.exit(main() or 0)

@@ -1,0 +1,120 @@
+"""الرسم: يفتح محرّك الرسوم في متصفح مخفي، ويلتقط كل إطار ويضغطه بـ ffmpeg على أكثر من عملية."""
+from __future__ import annotations
+import base64, concurrent.futures as cf, json, mimetypes, multiprocessing as mp, os, pathlib, shutil, subprocess, urllib.parse
+from . import config
+
+BASE = "http://alf.local"
+
+
+def find_browser():
+    env = os.environ.get("ALF_BROWSER")
+    if env and pathlib.Path(env).exists(): return env
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            if pathlib.Path(p.chromium.executable_path).exists(): return p.chromium.executable_path
+    except Exception: pass
+    for n in ("google-chrome", "chromium", "chromium-browser", "chrome", "msedge"):
+        if shutil.which(n): return shutil.which(n)
+    for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"):
+        if pathlib.Path(p).exists(): return p
+    return None
+
+
+class Stage:
+    """صفحة رسم واحدة. الملفات تُقدَّم من الذاكرة فلا يُفتح منفذ على الشبكة."""
+    def __init__(self, film, folder=None, browser=None):
+        self.film, self.folder, self.exe, self.errors = film, pathlib.Path(folder or config.ROOT).resolve(), browser, []
+
+    def _route(self, route):
+        path = urllib.parse.unquote(urllib.parse.urlparse(route.request.url).path)
+        f = None
+        if path == "/": f = config.ROOT / "engine/index.html"
+        elif path.startswith("/engine/"): f = config.ROOT / "engine" / pathlib.PurePosixPath(path).name
+        elif path.startswith("/fonts/"): f = config.font_file("bold" in path)
+        elif path == "/logo": f = next((p for p in (config.DATA / "logo.png", config.ROOT / "assets/channel/logo.png") if p.exists()), None)
+        elif path.startswith("/p/"):
+            q = (self.folder / path[3:]).resolve()
+            if q.is_relative_to(self.folder): f = q
+        if f and f.is_file():
+            route.fulfill(status=200, body=f.read_bytes(), content_type=mimetypes.guess_type(f.name)[0] or "application/octet-stream",
+                          headers={"access-control-allow-origin": "*"})
+        else: route.fulfill(status=404, body="")
+
+    def __enter__(self):
+        from playwright.sync_api import sync_playwright
+        self.pw = sync_playwright().start()
+        try:
+            self.br = self.pw.chromium.launch(executable_path=self.exe or find_browser(), args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-sync", "--disable-component-update"])
+            self.pg = self.br.new_page(viewport={"width": 640, "height": 360})
+            self.pg.set_default_timeout(120_000)
+            self.pg.on("pageerror", lambda e: self.errors.append(str(e)))
+            self.pg.route("**/*", self._route)
+            self.pg.goto(BASE + "/")
+            self.pg.evaluate("f=>boot(f)", self.film)
+            self.warnings = self.pg.evaluate("window.WARN||[]")
+        except Exception:
+            self.__exit__(); raise
+        return self
+
+    def __exit__(self, *a):
+        for x in ("br", "pw"):
+            try: getattr(self, x).close() if x == "br" else getattr(self, x).stop()
+            except Exception: pass
+
+    def shot(self, t, q=.92): return base64.b64decode(self.pg.evaluate("([t,q])=>shot(t,q)", [t, q]))
+    def steps(self): return self.pg.evaluate("steps()")
+
+
+def _segment(args):
+    film, folder, exe, a, b, fps, out, crf, preset, stop = args
+    enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", str(fps), "-i", "-", "-c:v", "libx264",
+                            "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p", "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+                            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-g", str(fps * 2), "-r", str(fps), out],
+                           stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        with Stage(film, folder, exe) as s:
+            for i in range(a, b):
+                if i % 15 == 0:
+                    pathlib.Path(out + ".n").write_text(str(i - a))
+                    if pathlib.Path(stop).exists(): raise InterruptedError("أُوقف العمل")
+                enc.stdin.write(s.shot(i / fps))
+            if s.errors: raise RuntimeError("خطأ في الرسم: " + s.errors[0][:300])
+        enc.stdin.close()
+        err = enc.stderr.read().decode("utf8", "ignore")
+        if enc.wait(): raise RuntimeError("ffmpeg: " + err[-300:])
+    except BaseException:
+        enc.kill(); raise
+    pathlib.Path(out + ".n").write_text(str(b - a))
+    return out
+
+
+def render(film, folder, out, *, progress=None, stop=None, workers=0, draft=False):
+    folder, out = pathlib.Path(folder), pathlib.Path(out)
+    fps, n = film["fps"], round(film["dur"] * film["fps"])
+    work = folder / "work" / "seg"; shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True)
+    exe = find_browser()
+    if not exe: raise RuntimeError("لا يوجد متصفح للرسم. نفّذ: python -m playwright install chromium")
+    w = workers or max(1, min(4, os.cpu_count() or 2)); w = min(w, max(1, n // 60))
+    step = -(-n // w); stop = str(stop or work / "stop")
+    jobs = [(film, str(folder), exe, i, min(n, i + step), fps, str(work / f"{j:03}.mp4"), 23 if draft else 18, "veryfast" if draft else "medium", stop)
+            for j, i in enumerate(range(0, n, step))]
+    with cf.ProcessPoolExecutor(w, mp_context=mp.get_context("spawn")) as ex:
+        fut = [ex.submit(_segment, j) for j in jobs]
+        try:
+            while True:
+                done, wait = cf.wait(fut, timeout=1, return_when=cf.FIRST_EXCEPTION)
+                got = 0
+                for j in jobs:
+                    try: got += int(pathlib.Path(j[6] + ".n").read_text() or 0)
+                    except (OSError, ValueError): pass
+                if progress: progress(min(1, got / max(1, n)))
+                for f in done: f.result()
+                if not wait: break
+        except BaseException:
+            pathlib.Path(stop).touch(); raise
+    lst = work / "list.txt"; lst.write_text("".join(f"file '{pathlib.Path(j[6]).name}'\n" for j in jobs), "utf-8")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out)], check=True)
+    shutil.rmtree(work, ignore_errors=True)
+    return out

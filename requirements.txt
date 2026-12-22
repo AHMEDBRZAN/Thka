@@ -1,0 +1,9 @@
+flask>=3.0,<4
+waitress>=3.0
+requests>=2.31
+pillow>=10.3
+numpy>=1.26
+scipy>=1.11
+playwright>=1.45
+edge-tts>=7.2
+pypdf>=4.2

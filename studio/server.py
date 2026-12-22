@@ -1,0 +1,203 @@
+"""الخادم: محلي افتراضياً. أي فتح على الشبكة يتطلب كلمة دخول."""
+from __future__ import annotations
+import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
+from flask import Flask, jsonify, request, send_file, make_response, redirect
+from . import board, channel, config, inputs, net, pipeline as pl, skills, voice, audio, __version__
+from .net import ApiError
+
+app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
+WEB = config.ROOT / "web"; ACCESS = {"token": "", "hosts": set()}; TASKS = {}
+_fails = []
+
+
+def task(name, fn):
+    """عمل قصير في الخلفية مثل تثبيت مهارة."""
+    if any(t["name"] == name and t["status"] == "run" for t in TASKS.values()): raise ApiError("هذا العمل جارٍ الآن", fatal=True)
+    i = secrets.token_hex(5); t = TASKS[i] = {"id": i, "name": name, "status": "run", "log": []}
+    def go():
+        try: t["result"] = fn(lambda m: t["log"].append(config.redact(m)[:300])); t["status"] = "ok"
+        except Exception as e: t["status"] = "error"; t["error"] = config.redact(str(e) or type(e).__name__)[:400]
+    threading.Thread(target=go, daemon=True).start()
+    for k in list(TASKS)[:-40]: TASKS.pop(k, None)
+    return jsonify(t)
+
+
+def _host_ok(h):
+    h = (h or "").lower(); n = h.rsplit(":", 1)[0].strip("[]") if not h.endswith("]") else h.strip("[]")
+    return n in ("localhost", "127.0.0.1", "::1") or n in ACCESS["hosts"] or bool(ACCESS["token"])  # يمنع DNS rebinding في الوضع المحلي
+
+
+@app.before_request
+def guard():
+    if not _host_ok(request.host): return jsonify(error="عنوان غير مسموح"), 403
+    if ACCESS["token"]:
+        if request.path in ("/login", "/login.css", "/font-bold", "/font-regular"):
+            return None
+        if not hmac.compare_digest(request.cookies.get("alf", "").encode(), ACCESS["token"].encode()):
+            return (jsonify(error="سجّل الدخول"), 401) if request.path.startswith("/api/") else redirect("/login")
+    if request.method not in ("GET", "HEAD"):  # لا يستطيع موقع آخر أن يأمر استوديوك
+        if request.headers.get("X-Alf") != "1" and request.path != "/login": return jsonify(error="طلب مرفوض"), 403
+
+
+@app.after_request
+def headers(r):
+    r.headers["X-Content-Type-Options"] = "nosniff"; r.headers["Referrer-Policy"] = "no-referrer"
+    r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    if request.path.startswith("/api/"): r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.errorhandler(Exception)
+def oops(e):
+    code = getattr(e, "code", None)
+    if isinstance(e, (ApiError, ValueError)): return jsonify(error=config.redact(str(e))), 400
+    if code == 413: return jsonify(error="الملف أكبر من المسموح"), 413
+    if isinstance(code, int) and code < 500: return jsonify(error="غير موجود" if code == 404 else "طلب غير صحيح"), code
+    print(config.redact(traceback.format_exc())); return jsonify(error=f"خطأ داخلي: {type(e).__name__}"), 500
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        now = time.time(); _fails[:] = [t for t in _fails if now - t < 60]
+        if len(_fails) >= 8: return "محاولات كثيرة، انتظر دقيقة", 429
+        if hmac.compare_digest(request.form.get("p", "").encode(), ACCESS["token"].encode()):
+            r = redirect("/"); r.set_cookie("alf", ACCESS["token"], max_age=30 * 86400, httponly=True, samesite="Strict" if not request.headers.get("X-Forwarded-Proto") else "Lax", secure=request.headers.get("X-Forwarded-Proto") == "https"); return r
+        _fails.append(now)
+    return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الدخول</title><link rel="stylesheet" href="/login.css"><form class="login" method="post"><h1>استوديو ألف</h1><label for="p">كلمة الدخول</label><input id="p" name="p" type="password" autocomplete="current-password" autofocus><button class="btn main">دخول</button></form>'
+
+
+@app.get("/")
+def home(): return send_file(WEB / "index.html")
+@app.get("/<path:f>")
+def static_(f):
+    if f == "logo.png": return send_file(next(p for p in (config.DATA / "logo.png", config.ROOT / "assets/channel/logo.png") if p.exists()))
+    if f in ("font-bold", "font-regular"):
+        p = config.font_file("bold" in f); return send_file(p) if p else ("", 404)
+    if f not in ("app.css", "app.js", "login.css", "icon.png", "manifest.webmanifest"): return jsonify(error="غير موجود"), 404
+    return send_file((config.ROOT / "assets/channel/avatar.png") if f == "icon.png" else WEB / ("app.css" if f == "login.css" else f))
+
+
+@app.get("/api/state")
+def state():
+    s = config.settings(); return jsonify(version=__version__, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], keys=config.key_status(), styles=board.STYLES, voices=voice.VOICES, moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("gemini", "groq", "openrouter")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+@app.get("/api/doctor")
+def doctor(): return jsonify(config.doctor())
+@app.post("/api/settings")
+def set_settings():
+    b = request.get_json() or {}; ch = b.get("channel") or {}; p = {}
+    if ch: p["channel"] = {k: board.text(ch[k], 200) for k in ("name", "tagline", "cta", "topic", "audience", "dialect") if k in ch} | ({"mark": ch["mark"] is True} if "mark" in ch else {}) | ({"palette": {k: board.color(v, "#000000") for k, v in ch["palette"].items() if k in config.DEFAULTS["channel"]["palette"]}} if isinstance(ch.get("palette"), dict) else {})
+    v = b.get("voice") or {}
+    if v: p["voice"] = ({"engine": v["engine"]} if v.get("engine") in ("auto", "edge", "gemini", "none") else {}) | ({"name": v["name"]} if v.get("name") in voice.VOICES else {}) | ({"rate": v["rate"]} if re.fullmatch(r"[+-]\d{1,2}%", str(v.get("rate"))) else {})
+    im = b.get("images") or {}
+    if im: p["images"] = ({"watermarked": im["watermarked"] is True} if "watermarked" in im else {}) | ({"local_url": im["local_url"]} if re.fullmatch(r"(https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?/?)?", str(im.get("local_url", "x"))) else {})
+    r = b.get("render") or {}
+    if r: p["render"] = {k: int(board.num(r[k], lo, hi, d)) for k, lo, hi, d in (("fps", 24, 60, 30), ("workers", 0, 16, 0)) if k in r} | ({"quality": str(r["quality"])} if str(r.get("quality")) in ("720", "1080", "1440") else {})
+    return jsonify(config.save_settings(p))
+@app.post("/api/keys")
+def keys(): config.save_keys(request.get_json() or {}); net.COOL.clear(); return jsonify(config.key_status())
+@app.post("/api/keys/test")
+def keys_test():
+    from . import images, llm
+    def go(log):
+        out = []; net.COOL.clear()
+        for p in llm.available():
+            try: llm.ask("أجب بكلمة واحدة.", "قل: جاهز", log=log, temp=0); out.append("العقل يعمل"); break
+            except ApiError as e: out.append(str(e)); break
+        else: out.append("لا يوجد عقل مفعّل")
+        c = images.get("a red clay jar on a wooden table", config.DATA / "test.jpg", asp="1:1", log=log); out.append(f"الصور تعمل عبر {c['provider']}" if c else "لم ينجح أي مولّد صور؛ الرسم بالكود يعمل")
+        v = voice.speak("مرحباً بكم في القناة", config.DATA / "test.wav", log=log); out.append(f"الصوت يعمل عبر {v['engine']}" if v["file"] else "لا صوت آلي متاح"); return out
+    return task("فحص المفاتيح", go)
+@app.get("/api/task/<i>")
+def task_(i): return jsonify(TASKS[i]) if i in TASKS else (jsonify(error="انتهى"), 404)
+
+
+@app.get("/api/skills")
+def skills_():
+    have = {m["id"]: m for m in skills.installed()}; import importlib.util as iu
+    cat = [{**c, "installed": have.pop(c["id"], None), "lib": bool(iu.find_spec(c["pip"])) if c.get("pip") else None} for c in skills.CATALOG]; return jsonify(catalog=cat, mine=list(have.values()))
+@app.post("/api/skills/install")
+def sk_install():
+    b = request.get_json() or {}
+    if b.get("all"):
+        def go(log):
+            bad = []
+            for c in skills.CATALOG:
+                try: m = skills.install("https://github.com/" + c["repo"], log); log(f"✓ {m['title']}: {m['files']} ملف")
+                except Exception as e: bad.append(c["title"]); log(f"✗ {c['title']}: {e}")
+            if bad: raise ApiError(f"ثُبتت {len(skills.CATALOG) - len(bad)} وفشلت: " + "، ".join(bad))
+            return "ثُبتت المهارات السبع"
+        return task("تثبيت المهارات", go)
+    if b.get("pip"): return task("مكتبة " + str(b["pip"]), lambda log: skills.pip_install(b["pip"], log))
+    skills.parse(str(b.get("url", ""))); return task("تثبيت " + b["url"], lambda log: skills.install(b["url"], log))
+@app.post("/api/skills/upload")
+def sk_up(): f = request.files["file"]; return jsonify(skills.install_file(f.filename or "skill", f.stream.read(60_000_000)))
+@app.post("/api/skills/<i>/<a>")
+def sk_act(i, a):
+    if a == "remove": skills.remove(i); return jsonify(ok=True)
+    if a in ("on", "off"): return jsonify(skills.toggle(i, a == "on"))
+    return jsonify(error="غير موجود"), 404
+
+
+@app.post("/api/files")
+def up(): f = request.files["file"]; return jsonify(inputs.add(f.filename or "x", f.stream, 0))
+@app.post("/api/logo")
+def logo():
+    from PIL import Image
+    im = Image.open(request.files["file"].stream).convert("RGBA"); im.thumbnail((1200, 1200)); im.save(config.DATA / "logo.png"); return jsonify(ok=True)
+@app.get("/api/files/<i>")
+def file_(i):
+    m = inputs.get(i)
+    if not m: return jsonify(error="غير موجود"), 404
+    p = pathlib.Path(m["path"]); t = p.with_name(m["id"] + ".thumb.jpg"); return send_file(t if m["kind"] == "video" and t.exists() else p, conditional=True, mimetype="text/plain" if m["kind"] == "text" else None)
+
+
+@app.get("/api/projects")
+def projects(): return jsonify(pl.listing())
+@app.post("/api/projects")
+def new(): return jsonify(pl.create(request.get_json() or {}))
+@app.get("/api/projects/<i>")
+def one(i): return jsonify(pl.load(i))
+@app.put("/api/projects/<i>/board")
+def put(i): return jsonify(pl.edit(i, request.get_json()))
+@app.post("/api/projects/<i>/<a>")
+def act(i, a):
+    b = request.get_json(silent=True) or {}
+    if a in ("make", "plan"): return jsonify(pl.go(i, a, **b))
+    if a == "stop": pl.stop(i); return jsonify(ok=True)
+    if a == "delete": pl.delete(i); return jsonify(ok=True)
+    if a == "concept":
+        p = pl.load(i); c = p["concepts"]["concepts"][int(b["n"])]; p["brief"]["topic"] = f"{c['title']}. {c['angle'] if 'angle' in c else ''}"; p["brief"]["notes"] = (p["brief"]["notes"] + f" التزم بهذه الفكرة: {c.get('hook', '')}").strip()[:1500]; pl.save(p); return jsonify(pl.go(i, "plan"))
+    return jsonify(error="غير موجود"), 404
+@app.get("/api/projects/<i>/preview/<int:n>")
+def preview(i, n):
+    """صورة سريعة لمشهد واحد قبل صناعة الفيديو كله."""
+    from .render import Stage
+    p = pl.load(i); b = p["board"]; s = b["scenes"][n]; V = [dict(zip(("words", "dur"), voice.silent(s["narration"])), file=None)]; f, vx = board.compile({**b, "scenes": [s]}, V, aspect=p["brief"]["aspect"], palette=config.settings()["channel"]["palette"], brand=config.settings()["channel"], quality=540, end=False); f["env"] = pl.env(vx, f["dur"], b)
+    with Stage(f, pl.folder(i)) as st: d = st.shot(f["dur"] * .62, .85)
+    r = make_response(d); r.headers["Content-Type"] = "image/jpeg"; return r
+@app.get("/api/projects/<i>/file/<f>")
+def pfile(i, f):
+    if f not in ("video.mp4", "captions.srt", "publish.txt", "thumb1.jpg", "thumb2.jpg"): return jsonify(error="غير موجود"), 404
+    p = pl.folder(i) / f; t = re.sub(r"[^\w\- ]", "", pl.load(i)["title"])[:60].strip() or "video"
+    return send_file(p, conditional=True, as_attachment="dl" in request.args, download_name=f"{t}{'' if f == 'video.mp4' else ' ' + p.stem}{p.suffix}") if p.exists() else (jsonify(error="غير موجود"), 404)
+
+
+@app.post("/api/ideas")
+def ideas(): t = board.text((request.get_json() or {}).get("topic"), 200); return task("أفكار", lambda log: channel.ideas(t, log))
+@app.post("/api/analytics")
+def analytics(): return jsonify(channel.analyze(request.files["file"].stream.read(8_000_000).decode("utf-8-sig", "ignore")))
+@app.get("/api/channel")
+def ch(): m = channel.memory(); return jsonify(stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
+
+
+def run(host="127.0.0.1", port=7860, open_browser=True):
+    local = host in ("127.0.0.1", "localhost", "::1"); cs = os.environ.get("CODESPACE_NAME"); ACCESS["token"] = os.environ.get("ALF_PASSWORD", "")
+    if cs: ACCESS["hosts"].add(f"{cs}-{port}.{os.environ.get('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN', 'app.github.dev')}".lower())
+    if not local and not ACCESS["token"]: ACCESS["token"] = secrets.token_urlsafe(9)
+    pl.start(); url = f"http://{'127.0.0.1' if local or host == '0.0.0.0' else host}:{port}"; print(f"\n  استوديو ألف {__version__}\n  افتح: {url}")
+    if ACCESS["token"] and not local: print(f"  كلمة الدخول: {ACCESS['token']}")
+    print("  للإيقاف: Ctrl+C\n", flush=True)
+    if open_browser and local and not cs: import webbrowser; threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    try: from waitress import serve; serve(app, host=host, port=port, threads=12, max_request_body_size=1_600_000_000, channel_timeout=900)
+    except ImportError: app.run(host, port, threaded=True, debug=False)

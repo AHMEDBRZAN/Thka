@@ -1,0 +1,218 @@
+"""لوحة الفيديو: المفردات المسموحة، تصحيح ما يكتبه الذكاء، ثم تحويلها إلى فيلم بتوقيت دقيق."""
+from __future__ import annotations
+import datetime, difflib, re
+from .voice import norm, words_of, silent
+from .audio import SFX, MOODS
+
+STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة"}
+SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void".split()
+TIMES = "day dusk night dawn storm".split()
+PROPS = "book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well".split()
+FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh".split()
+ACTIONS = "enter exit walk run flee turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar".split()
+EMOTIONS = "neutral happy sad cry angry scared surprised curious tired determined".split()
+OUTFITS = "shirt suit labcoat space armor thobe robe abaya dress".split()
+HATS = "none hijab ghutra turban tarboosh cap crown helmet warrior".split()
+HAIRS = "short spiky long curly bun bald".split()
+BEARDS = "none short long mustache".split()
+SKINS = "light medium tan brown dark".split()
+KINDS = "human cat dog wolf fox lion horse camel sheep cow elephant dino bird robot".split()
+TYPES = "story title number list compare chart timeline quote image clip physics manim blender".split()
+SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane".split()
+TRANS = "fade cut iris wipe flash".split()
+ASPECT = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
+ALIAS = {"market": "village", "old_city": "village", "baghdad": "village", "beach": "shore", "ocean": "sea", "house": "room", "bedroom": "room", "home": "room", "kitchen": "room", "school": "classroom", "castle": "palace", "jungle": "forest",
+         "street": "city", "planet": "space", "moon": "space", "laboratory": "lab", "sunset": "dusk", "evening": "dusk", "morning": "dawn", "sunrise": "dawn", "noon": "day", "afternoon": "day", "speak": "talk", "say": "talk", "explain": "talk", "stand": "look", "celebrate": "cheer", "crouch": "kneel",
+         "fear": "scared", "shocked": "surprised", "excited": "happy", "worried": "scared", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "deer": "horse", "tiger": "lion", "rabbit": "cat", "bear": "lion"}
+
+SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music":"{'|'.join(MOODS)}",
+"characters":[{{"id":"latin_id","name":"اسم","voice":"m|f","look":{{"kind":"{'|'.join(KINDS)}","skin":"{'|'.join(SKINS)}","hair":"#hex","hairStyle":"{'|'.join(HAIRS)}","outfit":"{'|'.join(OUTFITS)}","top":"#hex","pants":"#hex","hat":"{'|'.join(HATS)}","hatColor":"#hex","beard":"{'|'.join(BEARDS)}","glasses":false,"lashes":false,"scale":1.0,"color":"#hex للحيوان"}}}}],
+"scenes":[{{"type":"story","narration":"النص المنطوق","speaker":"narrator|id","set":{{"name":"{'|'.join(SETS)}","time":"{'|'.join(TIMES)}"}},
+"actors":[{{"id":"latin_id","x":30,"dir":"right|left","emotion":"{'|'.join(EMOTIONS)}","actions":[{{"do":"{'|'.join(ACTIONS)}","on":"كلمة من النص تبدأ عندها الحركة","for":2.0,"to":60,"prop":"اسم أداة","dir":"up|down|left|right|camera","emotion":"..."}}]}}],
+"props":[{{"name":"{'|'.join(PROPS)}","x":70,"y":0,"scale":1,"on":"كلمة يظهر عندها، اختياري"}}],"fx":["{'|'.join(FX)}"],
+"camera":[{{"shot":"{'|'.join(SHOTS)}","target":"latin_id","move":"{'|'.join(MOVES)}","on":"كلمة","cut":false}}],
+"sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة"}}],"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
+{{"type":"title","text":"3 إلى 6 كلمات","sub":"","narration":""}},{{"type":"number","value":14.9,"prefix":"","suffix":" مليون","text":"وصف","year":false,"narration":""}},{{"type":"list","text":"عنوان","items":["..."],"narration":"اذكر البنود بكلماتها"}},
+{{"type":"compare","text":"","right":{{"title":"","text":"","prop":""}},"left":{{"title":"","text":"","prop":""}},"narration":""}},{{"type":"chart","text":"","suffix":"","data":[{{"label":"","value":1}}],"narration":""}},{{"type":"timeline","text":"","events":[{{"year":"1021","text":""}}],"narration":""}},
+{{"type":"quote","text":"","by":"","narration":""}},{{"type":"image","text":"","image":{{"prompt":"","real":true,"query":""}},"narration":""}},{{"type":"physics","text":"","prop":"coin","count":26,"narration":""}},{{"type":"manim","template":"function|circle_wave","expression":"sin(x)","text":"","narration":""}},{{"type":"blender","template":"text3d|planet","text":"","narration":""}}]}}"""
+
+
+def pick(v, allowed, default=None):
+    """أقرب قيمة مسموحة، حتى لا يسقط الفيديو بسبب كلمة غير معروفة."""
+    if not isinstance(v, str): return default
+    k = v.strip().lower().replace(" ", "_"); k = k if k in allowed else ALIAS.get(k, k)
+    if k in allowed: return k
+    m = difflib.get_close_matches(k, list(allowed), 1, .74); return m[0] if m else default
+
+
+def num(v, lo, hi, d):
+    try: v = float(v)
+    except (TypeError, ValueError): return d
+    return d if v != v else max(lo, min(hi, v))
+
+
+def color(v, d): return v if isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v) else d
+def text(v, n=200):
+    if isinstance(v, bool) or not isinstance(v, (str, int, float)): return ""
+    return re.sub(r"\s+", " ", re.sub(r"[<>{}\u202a-\u202e\u2066-\u2069]", "", str(v))).strip()[:n]
+
+
+def L(v): return v if isinstance(v, list) else [] if v in (None, "") else [v]
+def D(v): return v if isinstance(v, dict) else {}
+
+
+def clean(b, *, style=None):
+    """يعيد لوحة صالحة دائماً، مع قائمة بما أُصلح."""
+    if not isinstance(b, dict): raise ValueError("اللوحة يجب أن تكون كائناً")
+    fixes = []; out = {"title": text(b.get("title"), 90) or "فيديو جديد", "style": style or pick(b.get("style"), STYLES, "cartoon"), "music": pick(b.get("music"), MOODS, "mystery"), "characters": [], "scenes": []}
+    ids = {}
+    for i, c in enumerate(L(b.get("characters"))[:12]):
+        c = D(c); k, l = str(c.get("id") or f"c{i}"), D(c.get("look")); cid = re.sub(r"\W+", "_", k)[:24] or f"c{i}"
+        if cid in {x["id"] for x in out["characters"]}: continue
+        ids[k] = cid; ids[text(c.get("name"))] = cid
+        out["characters"].append({"id": cid, "name": text(c.get("name"), 40) or cid, "voice": "f" if c.get("voice") == "f" else "m", "voiceName": text(c.get("voiceName"), 40), "look": {
+            "kind": pick(l.get("kind"), KINDS, "human"), "skin": pick(l.get("skin"), SKINS, "medium"), "hair": color(l.get("hair"), "#4a2b45"), "hairStyle": pick(l.get("hairStyle"), HAIRS, "short"), "outfit": pick(l.get("outfit"), OUTFITS, "shirt"),
+            "top": color(l.get("top"), ["#5fa3c4", "#c7604f", "#5f9a6d", "#8a6fb8"][i % 4]), "pants": color(l.get("pants"), "#3f5f8a"), "shoe": color(l.get("shoe"), "#7a3b3a"), "hat": pick(l.get("hat"), HATS, "none"), "hatColor": color(l.get("hatColor"), "#fff4dc"),
+            "beard": pick(l.get("beard"), BEARDS, "none"), "glasses": l.get("glasses") is True, "lashes": l.get("lashes") is True, "scale": num(l.get("scale"), .5, 1.4, 1), **({"color": l["color"]} if color(l.get("color"), None) else {}), **({"cape": l["cape"]} if color(l.get("cape"), None) else {})}})
+    known = {c["id"] for c in out["characters"]}; who = lambda v: ids.get(str(v), str(v))
+    for i, s in enumerate(L(b.get("scenes"))[:120]):
+        s = D(s); t = pick(s.get("type"), TYPES, "story"); q = {"type": t, "narration": text(s.get("narration"), 900)}
+        sp = who(s.get("speaker")); q["speaker"] = sp if sp in known else "narrator"; st = D(s.get("set")) or {"name": s.get("set")}
+        name = pick(st.get("name"), SETS, None); q["set"] = {"name": name or ("void" if t != "story" else "stage"), "time": pick(st.get("time"), TIMES, "day" if t == "story" else "night")}
+        if t == "story" and not name: fixes.append(f"مشهد {i + 1}: مكان غير معروف «{text(st.get('name'), 20)}»، استعملت مسرحاً")
+        if t == "story":
+            q["actors"] = []
+            for n, a in enumerate(L(s.get("actors"))[:6]):
+                a = D(a); aid = who(a.get("id"))
+                if aid not in known: fixes.append(f"مشهد {i + 1}: شخصية غير معرّفة «{text(a.get('id'), 20)}»"); continue
+                acts = []
+                for z in L(a.get("actions"))[:8]:
+                    z = {"do": z} if isinstance(z, str) else D(z); do = pick(z.get("do"), ACTIONS)
+                    if not do: fixes.append(f"مشهد {i + 1}: حركة غير معروفة «{text(z.get('do'), 20)}»"); continue
+                    y = {"do": do, "on": text(z.get("on"), 40), "at": num(z.get("at"), 0, 1, None), "for": num(z.get("for"), .3, 30, None)}
+                    if do in ("walk", "run", "flee", "enter") and z.get("to") is not None: y["to"] = num(z["to"], -20, 120, 50)
+                    if do in ("walk", "run", "flee") and "to" not in y: y["to"] = 80 if num(a.get("x"), -20, 120, 50) < 50 else 20
+                    if do == "exit": y["side"] = "left" if z.get("dir") == "left" or z.get("side") == "left" else "right"
+                    if do == "enter": y["from"] = "right" if z.get("from") == "right" or z.get("dir") == "left" else "left"
+                    if z.get("dir") in ("up", "down", "left", "right", "camera", "back"): y["dir"] = z["dir"]
+                    if pick(z.get("prop"), PROPS): y["prop"] = pick(z["prop"], PROPS)
+                    if pick(z.get("emotion"), EMOTIONS): y["emotion"] = pick(z["emotion"], EMOTIONS)
+                    acts.append({k: v for k, v in y.items() if v not in (None, "")})
+                x = num(a.get("x"), -20, 120, [50, 72, 28, 88, 12, 60][n])
+                q["actors"].append({"id": aid, "x": x, "y": num(a.get("y"), 0, 600, 0), "dir": "left" if a.get("dir") == "left" else "right", "emotion": pick(a.get("emotion"), EMOTIONS, "neutral"), "actions": acts})
+            xs = sorted(q["actors"], key=lambda a: a["x"])  # لا يقف اثنان في المكان نفسه
+            for a, z in zip(xs, xs[1:]):
+                if z["x"] - a["x"] < 17: z["x"] = min(112, a["x"] + 17)
+            q["props"] = [{"name": pick(D(p).get("name") if isinstance(p, dict) else p, PROPS), "x": num(D(p).get("x"), -10, 110, 78), "y": num(D(p).get("y"), 0, 900, 0), "scale": num(D(p).get("scale"), .3, 3, 1), "on": text(D(p).get("on"), 40)} for p in L(s.get("props"))[:8] if pick(D(p).get("name") if isinstance(p, dict) else p, PROPS)]
+            q["camera"] = [{"shot": pick(D(z).get("shot"), SHOTS, "wide"), "target": who(D(z).get("target")) if who(D(z).get("target")) in {a["id"] for a in q["actors"]} else None, "move": pick(D(z).get("move"), MOVES, "still"), "on": text(D(z).get("on"), 40), "at": num(D(z).get("at"), 0, 1, None), "cut": D(z).get("cut") is True} for z in L(s.get("camera"))[:4]]
+            q["text"] = text(s.get("text"), 60)
+        else: q["text"] = text(s.get("text"), 160); q["sub"] = text(s.get("sub"), 80)
+        if t == "number": q.update(value=num(str(s.get("value", 0)).replace(",", ""), -1e12, 1e12, 0), prefix=text(s.get("prefix"), 8), suffix=(" " if str(s.get("suffix", "")).startswith(" ") else "") + text(s.get("suffix"), 20), year=s.get("year") is True)
+        if t == "list": q["items"] = [text(x, 70) for x in L(s.get("items"))[:6] if text(x)]
+        if t == "compare":
+            for z in ("right", "left"): v = D(s.get(z)); q[z] = {"title": text(v.get("title"), 40), "text": text(v.get("text"), 90), "prop": pick(v.get("prop"), PROPS)}
+        if t == "chart": q["data"] = [{"label": text(D(x).get("label"), 24), "value": num(D(x).get("value"), 0, 1e12, 0)} for x in L(s.get("data"))[:7]]; q["suffix"] = text(s.get("suffix"), 12)
+        if t == "timeline": q["events"] = [{"year": text(D(x).get("year"), 14), "text": text(D(x).get("text"), 90)} for x in L(s.get("events"))[:7]]
+        if t == "quote": q["by"] = text(s.get("by"), 50)
+        if t == "physics": q["prop"] = pick(s.get("prop"), PROPS); q["count"] = int(num(s.get("count"), 4, 60, 26))
+        if t in ("manim", "blender"): q["template"] = text(s.get("template"), 20); q["expression"] = text(s.get("expression"), 80)
+        need = {"list": "items", "chart": "data", "timeline": "events"}.get(t)
+        if (need and not q[need]) or (t in ("title", "quote") and not q["text"]): fixes.append(f"مشهد {i + 1}: {t} ناقص البيانات، صار عنواناً"); q["type"] = "title"; q["text"] = q["text"] or " ".join(words_of(q["narration"])[:5]) or out["title"]
+        im = D(s.get("image"))
+        if text(im.get("prompt"), 500) or text(im.get("query")): q["image"] = {"prompt": text(im.get("prompt"), 500), "query": text(im.get("query"), 90), "real": im.get("real") is True}
+        for z in ("media", "media_start"):
+            if s.get(z) not in (None, ""): q[z] = num(s[z], 0, 36000, 0) if z == "media_start" else re.sub(r"[^\w.\-]", "", str(s[z]))[:80]
+        q["fx"] = [f for f in dict.fromkeys(pick(D(x).get("name") if isinstance(x, dict) else x, FX) for x in L(s.get("fx"))) if f][:3]; q["pixel"] = [re.sub(r"[^a-z0-9/\-]", "", str(x))[:50] for x in L(s.get("pixel"))[:2]]
+        q["sfx"] = [{"name": pick(D(x).get("name") if isinstance(x, dict) else x, SFX), "on": text(D(x).get("on"), 40), "at": num(D(x).get("at"), 0, 1, None)} for x in L(s.get("sfx"))[:5] if pick(D(x).get("name") if isinstance(x, dict) else x, SFX)]
+        q["key"] = [text(k, 40) for k in L(s.get("key"))[:3]]; q["transition"] = pick(s.get("transition"), TRANS, "fade"); q["hold"] = num(s.get("hold"), 0, 12, 0)
+        out["scenes"].append(q)
+    if not out["scenes"]: raise ValueError("لا توجد مشاهد في الرد")
+    for k in ("facts", "youtube", "hook"):
+        if b.get(k): out[k] = b[k]
+    return out, fixes
+
+
+def review(b, seconds=None):
+    """ملاحظات إخراجية تُعاد إلى المخرج ليصلحها."""
+    n, S = [], b["scenes"]; spoken = sum(len(words_of(s["narration"])) for s in S); est = sum(silent(s["narration"])[1] + .8 for s in S)
+    if seconds and not .6 <= est / seconds <= 1.45: n.append(f"المدة المقدّرة {est:.0f} ثانية والمطلوب {seconds}؛ عدّل طول النص")
+    still = [i + 1 for i, s in enumerate(S) if s["type"] == "story" and s["actors"] and not any(a["actions"] for a in s["actors"])]
+    if still: n.append(f"شخصيات بلا أي حركة في المشاهد {still[:8]}")
+    if len(S) > 4 and sum(s["type"] in ("story", "clip") for s in S) < len(S) * .45: n.append("أكثر الفيديو بطاقات؛ حوّل بعضها إلى مشاهد story فيها شخصيات تتحرك")
+    for i in range(len(S) - 3):
+        if len({(s["type"], (s.get("set") or {}).get("name")) for s in S[i:i + 4]}) == 1: n.append(f"أربعة مشاهد متتالية في المكان نفسه بدءاً من {i + 1}؛ نوّع"); break
+    if S and len(words_of(S[0]["narration"])) > 16: n.append("الافتتاحية طويلة؛ اجعل أول جملة أقل من 12 كلمة")
+    long = [i + 1 for i, s in enumerate(S) if len(words_of(s["narration"])) > 34]
+    if long: n.append(f"نص طويل جداً في المشاهد {long[:6]}؛ قسّمها")
+    if not spoken: n.append("لا يوجد أي نص منطوق")
+    return n
+
+
+def find_word(on, ws, start=0):
+    t = [norm(x) for x in words_of(on)]
+    if not t: return None
+    N = [norm(w) for w in ws]; strip = lambda w: re.sub(r"^(و|ف|ب|ل|ك)?(ال)?", "", w) or w
+    for f in (lambda a, b: a == b, lambda a, b: strip(a) == strip(b), lambda a, b: len(a) > 3 and (a in b or b in a and len(b) > 3)):
+        for i in range(start, len(N)):
+            if f(t[0], N[i]): return i
+    return None
+
+
+def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, images=None, quality=1080, beat=None, end=True):
+    """اللوحة + توقيت الكلام = فيلم جاهز للرسم. كل حركة تقع على كلمتها."""
+    W, H = ASPECT[aspect]; k = quality / 1080; W, H = int(W * k) // 2 * 2, int(H * k) // 2 * 2; images = images or {}; t0, scenes, caps, vox = 0., [], [], []
+    for i, (s, v) in enumerate(zip(b["scenes"], voices)):
+        ws, T = words_of(s["narration"]), v["words"]; lead = .35 if T else .1; tail = .45; need = {"title": 2.4, "number": 2.8, "chart": 3.6, "quote": 3, "list": 1 + 1.1 * len(s.get("items", [])), "timeline": 1.2 + 1.5 * len(s.get("events", [])), "compare": 3.6, "physics": 4}.get(s["type"], 2.2)
+        dur = max(lead + v["dur"] + tail, need, s.get("hold", 0), s.get("clip_dur", 0) if not T else 0)
+        if beat: nxt = np_ceil(t0 + dur, beat); dur = nxt - t0 if nxt - t0 - dur < .62 else dur
+        dur = round(dur * fps) / fps; end_w = lead + (T[-1][1] if T else dur * .8); q = {k2: v2 for k2, v2 in s.items() if k2 not in ("narration", "key", "hold", "image", "media", "media_start", "pixel")}; q.update(start=round(t0, 4), dur=round(dur, 4))
+        def when(z, d):
+            j = find_word(z.get("on", ""), ws)
+            if j is not None and T: return max(0, lead + T[j][0] - .08)
+            return z["at"] * dur if z.get("at") is not None else d
+        if s["type"] == "story":
+            q["actors"] = []
+            for a in s["actors"]:
+                acts = []; m = len(a["actions"])
+                for n, z in enumerate(a["actions"]):
+                    A = 0. if z["do"] == "enter" and not z.get("on") else when(z, dur * (.04 + .8 * n / max(1, m))); o = {**z, "a": round(min(A, dur - .3), 3)}
+                    if z["do"] in ("walk", "run", "flee", "enter", "exit"): o["b"] = round(min(dur - .05, A + z["for"]), 3) if z.get("for") else None
+                    else: o["b"] = round(min(dur + .3, A + (z.get("for") or max(1.6, dur - A + .3))), 3)
+                    acts.append({k2: v2 for k2, v2 in o.items() if k2 not in ("on", "at", "for") and v2 is not None})
+                hold = [z for z in acts if z["do"] not in ("walk", "run", "flee", "enter", "exit", "turn", "look", "nod", "talk")]  # وضعية واحدة في كل لحظة
+                for x, y in zip(sorted(hold, key=lambda z: z["a"]), sorted(hold, key=lambda z: z["a"])[1:]): x["b"] = min(x["b"], y["a"] + .15)
+                q["actors"].append({**a, "actions": acts, "speaks": a["id"] == s["speaker"]})
+            cam = s["camera"] or [{"shot": ["wide", "medium", "wide", "close"][i % 4] if s["actors"] else "wide", "target": s["speaker"] if any(a["id"] == s["speaker"] for a in s["actors"]) else None, "move": ["push", "still", "pan_right", "push"][i % 4]}]
+            q["camera"] = [{**{k2: v2 for k2, v2 in z.items() if k2 not in ("on", "at") and v2 is not None}, "a": 0 if n == 0 else round(when(z, dur * n / len(cam)), 3)} for n, z in enumerate(cam)]
+            q["props"] = [{k2: v2 for k2, v2 in p.items() if k2 != "on"} | ({"a": round(when(p, 0), 3)} if p.get("on") else {}) for p in s["props"]]
+        key = {"list": "items", "timeline": "events", "compare": "sides"}.get(s["type"])
+        if key:
+            I = s.get(key) if key != "sides" else [s["right"]["title"], s["left"]["title"]]; cu, st = [], 0
+            for n, x in enumerate(I):
+                w = (x.get("year") + " " + x.get("text", "")) if isinstance(x, dict) else x; j = next((j for c in words_of(w) if len(norm(c)) > 2 and (j := find_word(c, ws, st)) is not None), None); c = lead + T[j][0] - .1 if j is not None and T else .3 + n * max(.5, (end_w - .3) / len(I)); st = j + 1 if j is not None else st; cu.append(round(max(c, cu[-1] + .45 if cu else .15), 3))
+            q["cues"] = [min(c, dur - .5) for c in cu]
+        q["fx"] = [{"name": f} | ({"a": round(when({"on": (s["sfx"] or [{}])[0].get("on", "")}, dur * .3), 3)} if f in ("lightning", "shockwave") else {}) | ({"a": 0, "b": min(dur, 1.6)} if f == "speedlines" and dur > 4 else {}) for f in s["fx"]]
+        q["sfx"] = [{"name": x["name"], "a": round(when(x, .1), 3)} for x in s["sfx"]]; q["shakes"] = [x["a"] for x in q["sfx"] if x["name"] in ("hit", "thunder", "roar")]
+        if i and s["transition"] in ("wipe", "iris"): q["sfx"].append({"name": "whoosh", "a": 0, "gain": .35})
+        if s["type"] in ("list", "compare", "timeline"): q["sfx"] += [{"name": "pop", "a": c, "gain": .35} for c in q["cues"]]
+        if s["type"] == "number": q["sfx"].append({"name": "success", "a": 1.4, "gain": .4})
+        if images.get(i): q["bg"] = f"img{i}"
+        if s.get("frames"): q["frames"] = s["frames"]
+        if s.get("sprites"): q["sprites"] = [{**z, "a": round(when(z, dur * .3), 3)} for z in s["sprites"]]
+        keys = {j for x in s["key"] if (j := find_word(x, ws)) is not None}; n = 0
+        lim = 19 if aspect == "9:16" else 28
+        while n < len(ws):  # مجموعات من 2 إلى 4 كلمات تنتهي عند علامة وقف
+            m = n
+            while m < len(ws) - 1 and m - n < 3 and not re.search(r"[.!؟?،؛:…]$", ws[m]) and len(" ".join(ws[n:m + 2])) <= lim: m += 1
+            if m == len(ws) - 2 and len(" ".join(ws[n:])) <= lim + 3: m += 1
+            a, z = t0 + lead + T[n][0] - .06, t0 + lead + T[m][1] + .22; nx = t0 + lead + T[m + 1][0] - .06 if m + 1 < len(ws) else t0 + dur - .1
+            caps.append({"a": round(max(0, a), 3), "b": round(nx if nx - z < .5 else z, 3), "w": [re.sub(r"[،؛:.]$", "", w) for w in ws[n:m + 1]], "s": [round(t0 + lead + T[j][0], 3) for j in range(n, m + 1)], "k": [j - n for j in range(n, m + 1) if j in keys]}); n = m + 1
+        vox.append({"file": v.get("file"), "start": t0 + lead, "words": [[t0 + lead + a, t0 + lead + z] for a, z in T]}); scenes.append(q); t0 += dur
+    if end: scenes.append({"type": "end", "start": round(t0, 4), "dur": 3.2, "transition": "fade", "sfx": [{"name": "bell", "a": .3, "gain": .35}], "noCaptions": True}); t0 += 3.2
+    assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}
+    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": b["style"], "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
+
+
+def np_ceil(t, beat):
+    import math
+    return next((x for x in beat if x >= t - .02), t) if isinstance(beat, list) else math.ceil((t - .02) / beat) * beat

@@ -1,0 +1,155 @@
+"""الصور: مولّدات مجانية بالتتابع، ثم صور مرخّصة، والرسم بالكود يبقى الضمان الأخير."""
+from __future__ import annotations
+import base64, hashlib, io, pathlib, random, re, time, urllib.parse
+from PIL import Image, ImageOps
+from . import config, net
+from .net import ApiError, COOL
+
+Image.MAX_IMAGE_PIXELS = 60_000_000
+STYLE_PROMPT = {
+    "cartoon": "2D cartoon background painting, bold clean shapes, dark purple ink outlines, warm vivid colors, soft cel shading",
+    "anime": "anime film background art, luminous sky, detailed hand-painted scenery, crisp light and shadow",
+    "cinematic": "cinematic film still, dramatic volumetric light, shallow depth of field, anamorphic, rich color grading",
+    "storybook": "children's storybook illustration, gouache on textured paper, warm muted palette",
+    "silhouette": "layered paper-cut silhouette landscape, glowing gradient backlight",
+    "noir": "black and white film noir still, hard shadows, venetian light, high contrast",
+    "pixel": "detailed 16-bit pixel art background", "chalk": "white chalk drawing on dark green chalkboard"}
+NEGATIVE = "text, letters, watermark, logo, signature, deformed, extra limbs, blurry, low quality"
+
+
+def _size(asp, area):
+    r = {"16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1}[asp]; w = (area * r) ** .5
+    return max(256, int(w // 64 * 64)), max(256, int(w / r // 64 * 64))
+
+
+def _b64(s): return base64.b64decode(s.split(",", 1)[-1])
+
+
+def cloudflare(prompt, asp, seed, ref):
+    acc, tok = config.key("cloudflare_account"), config.key("cloudflare")
+    if not (acc and tok): return None
+    base = f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/"; h = {"Authorization": "Bearer " + tok}
+    w, hh = _size(asp, 1024 * 1024)
+    try:  # FLUX.2 يقبل صورة مرجعية فتبقى الشخصية ثابتة بين المشاهد
+        f = {"prompt": (None, prompt[:2000]), "width": (None, str(w)), "height": (None, str(hh)), "seed": (None, str(seed))}
+        if ref:
+            im = Image.open(ref).convert("RGB"); im.thumbnail((500, 500)); b = io.BytesIO(); im.save(b, "JPEG", quality=92)
+            f["input_image_0"] = ("ref.jpg", b.getvalue(), "image/jpeg")
+        r = net.call("POST", base + "@cf/black-forest-labs/flux-2-klein-4b", "Cloudflare", headers=dict(h), files=f, tries=2, timeout=120).json()
+    except ApiError as e:
+        if e.status in (401, 402, 403, 429): raise
+        r = net.call("POST", base + "@cf/black-forest-labs/flux-1-schnell", "Cloudflare", headers=dict(h), json={"prompt": prompt[:2000], "steps": 6, "seed": seed}, tries=2, timeout=120).json()
+    s = (r.get("result") or r).get("image")
+    if not s: raise ApiError("Cloudflare: لا توجد صورة في الرد")
+    return _b64(s), "FLUX عبر Cloudflare Workers AI", "شروط نموذج FLUX"
+
+
+def pollinations(prompt, asp, seed, ref):
+    k = config.key("pollinations"); w, h = _size(asp, 1024 * 1024 if k else 740 * 740); q = urllib.parse.quote(prompt[:900], safe="")
+    if k:
+        r = net.call("GET", f"https://gen.pollinations.ai/image/{q}", "Pollinations", params={"model": "flux", "width": w, "height": h, "seed": seed}, headers={"Authorization": "Bearer " + k}, timeout=180)
+        return r.content, "FLUX عبر Pollinations", "شروط Pollinations"
+    if not config.settings()["images"]["watermarked"]: return None
+    r = net.call("GET", f"https://image.pollinations.ai/prompt/{q}", "Pollinations المجاني", params={"width": w, "height": h, "seed": seed}, timeout=180, max_wait=60)
+    return r.content, "Pollinations المجاني (بشعار الموقع)", "شروط Pollinations"
+
+
+def huggingface(prompt, asp, seed, ref):
+    k = config.key("huggingface")
+    if not k: return None
+    w, h = _size(asp, 1024 * 1024)
+    r = net.call("POST", "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell", "Hugging Face", timeout=180,
+                 headers={"Authorization": "Bearer " + k, "Accept": "image/png"}, json={"inputs": prompt[:1500], "parameters": {"width": w, "height": h, "seed": seed}})
+    return r.content, "FLUX.1 schnell عبر Hugging Face", "Apache-2.0 (النموذج)"
+
+
+def horde(prompt, asp, seed, ref):
+    base = "https://aihorde.net/api/v2/"; h = {"apikey": config.key("horde") or "0000000000", "Client-Agent": "AlfStudio:1.0:personal"}
+    w, hh = _size(asp, 576 * 576)
+    j = net.call("POST", base + "generate/async", "AI Horde", headers=dict(h), json={"prompt": f"{prompt[:900]} ### {NEGATIVE}", "nsfw": False, "censor_nsfw": True, "r2": True,
+                 "params": {"width": w, "height": hh, "steps": 24, "n": 1, "seed": str(seed), "sampler_name": "k_euler_a"}}).json()
+    i = j.get("id")
+    if not i: raise ApiError("AI Horde: لم يُقبل الطلب")
+    end = time.time() + 300
+    while time.time() < end:
+        time.sleep(6); c = net.call("GET", base + "generate/check/" + i, "AI Horde", headers=dict(h)).json()
+        if c.get("faulted") or c.get("is_possible") is False: raise ApiError("AI Horde: لا يوجد متطوع متاح")
+        if c.get("done"):
+            g = net.call("GET", base + "generate/status/" + i, "AI Horde", headers=dict(h)).json().get("generations") or []
+            if not g or g[0].get("censored"): raise ApiError("AI Horde: لا توجد نتيجة", 400)
+            s = g[0]["img"]
+            return (net.download(s, who="AI Horde") if s.startswith("http") else _b64(s)), f"{g[0].get('model', 'Stable Diffusion')} عبر AI Horde", "رخصة النموذج"
+    try: net.call("DELETE", base + "generate/status/" + i, "AI Horde", headers=dict(h), tries=1)
+    except ApiError: pass
+    raise ApiError("AI Horde: طال الانتظار أكثر من 5 دقائق")
+
+
+def commons(query, asp, seed, ref):
+    """صور حقيقية من ويكيميديا، بشرط رخصة تسمح بالاستخدام التجاري والتعديل."""
+    r = net.call("GET", "https://commons.wikimedia.org/w/api.php", "Wikimedia", params={"action": "query", "format": "json", "generator": "search", "gsrsearch": f"filetype:bitmap {query[:120]}",
+                 "gsrnamespace": 6, "gsrlimit": 12, "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime", "iiurlwidth": 1920}).json()
+    pages = sorted((r.get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
+    for p in pages:
+        i = (p.get("imageinfo") or [{}])[0]; m = i.get("extmetadata", {}); lic = m.get("LicenseShortName", {}).get("value", "")
+        if i.get("mime") not in ("image/jpeg", "image/png") or i.get("width", 0) < 1000: continue
+        if not re.match(r"(?i)^(public domain|pd|cc0|cc[- ]by([- ]sa)?[- ][\d.]+)", lic): continue
+        who = re.sub(r"<[^>]+>", "", m.get("Artist", {}).get("value", "")).strip()[:90] or "ويكيميديا"
+        return net.download(i.get("thumburl") or i["url"], who="Wikimedia", hosts=["wikimedia.org"]), f"{who} — {i.get('descriptionurl', '')}", lic
+    raise ApiError("Wikimedia: لا توجد صورة مناسبة برخصة حرة")
+
+
+def openverse(query, asp, seed, ref):
+    r = net.call("GET", "https://api.openverse.org/v1/images/", "Openverse", params={"q": query[:120], "license_type": "commercial,modification", "page_size": 10,
+                 "aspect_ratio": {"16:9": "wide", "9:16": "tall", "1:1": "square"}[asp]}).json()
+    for x in r.get("results", []):
+        if (x.get("width") or 0) < 900 and (x.get("height") or 0) < 900: continue
+        try: return net.download(x["url"], who="Openverse"), f"{x.get('creator') or 'غير معروف'} — {x.get('foreign_landing_url', '')}", f"CC {x.get('license', '').upper()} {x.get('license_version', '')}"
+        except ApiError: continue
+    raise ApiError("Openverse: لا توجد صورة مناسبة")
+
+
+def local(prompt, asp, seed, ref):
+    """مولّد على جهازك بواجهة Automatic1111/Forge: بلا حدود ولا مفاتيح."""
+    url = config.settings()["images"].get("local_url")
+    if not url: return None
+    w, h = _size(asp, 1024 * 1024)
+    r = net.call("POST", url.rstrip("/") + "/sdapi/v1/txt2img", "المولّد المحلي", json={"prompt": prompt, "negative_prompt": NEGATIVE, "width": w, "height": h, "seed": seed, "steps": 24}, timeout=600).json()
+    return _b64(r["images"][0]), "مولّد محلي", "حسب النموذج المثبت"
+
+
+PROVIDERS = {f.__name__: f for f in (local, cloudflare, pollinations, huggingface, horde, commons, openverse)}
+REAL = {"commons", "openverse"}
+
+
+def judge(data):
+    """يرفض الصورة التالفة أو الفارغة أو أحادية اللون."""
+    try:
+        im = Image.open(io.BytesIO(data)); im.load(); im = ImageOps.exif_transpose(im).convert("RGB")
+    except Exception as e: raise ApiError(f"ملف الصورة تالف ({type(e).__name__})")
+    if min(im.size) < 256: raise ApiError("الصورة صغيرة جداً")
+    st = im.resize((64, 64)).convert("L"); px = list(st.tobytes()); m = sum(px) / len(px); sd = (sum((v - m) ** 2 for v in px) / len(px)) ** .5
+    if sd < 6: raise ApiError("الصورة فارغة أو بلون واحد")
+    return im
+
+
+def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=None, ref=None, log=print):
+    """يعيد وصف المصدر أو None إن فشل الجميع (فيُرسم المشهد بالكود)."""
+    seed = seed if seed is not None else random.randrange(1, 2 ** 31); out = pathlib.Path(out)
+    order = ["local"] + [p for p in config.settings()["images"]["order"] if p in PROVIDERS]
+    order = [p for p in order if p in REAL] + ([] if real == "only" else [p for p in order if p not in REAL]) if real else [p for p in order if p not in REAL]
+    full = f"{prompt}. {STYLE_PROMPT.get(style, '')}. No text, no letters, no watermark."
+    for p in order:
+        if not COOL.ready("img:" + p): continue
+        for attempt in range(2):
+            try:
+                r = PROVIDERS[p]((query or prompt) if p in REAL else full, asp, seed + attempt * 7919, ref)
+                if r is None: break
+                im = judge(r[0]); im.thumbnail((2400, 2400)); out.parent.mkdir(parents=True, exist_ok=True); im.save(out, "JPEG", quality=93)
+                COOL.ok("img:" + p); log(f"صورة من: {r[1][:70]}")
+                return {"source": r[1], "license": r[2], "provider": p, "ai": p not in REAL, "sha": hashlib.sha256(out.read_bytes()).hexdigest()[:12]}
+            except ApiError as e:
+                log(str(e))
+                if e.fatal or e.status == 429 or attempt: COOL.fail("img:" + p, e) if e.status != 400 else None; break
+            except (KeyError, ValueError, TypeError, OSError) as e:
+                log(f"{p}: رد غير متوقع ({type(e).__name__})"); break
+    return None
