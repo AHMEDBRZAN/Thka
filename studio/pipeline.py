@@ -204,7 +204,7 @@ class Job:
         n, d = sum(len(v["words"]) for v in V), sum(v["dur"] for v in V if v["words"]); ks = {v["engine"] for v in V if v["file"]}
         if br["voice"] != "user" and len(ks) == 1 and n > 40 and (e := ks - {"user", "caption", "none"}): f = config.DATA / "pace.json"; config.write_json(f, {**(config.read_json(f) or {}), next(iter(e)): round(n / (d + .5 * len(V)), 3)})
         want = br["seconds"] - .8 * len(V); k = min(1.22, d / want) if want > 5 else 1
-        if br["voice"] == "user" or br["script"] or not n or k < 1.06: return V
+        if br["voice"] == "user" or br["script"] or br.get("tale") or not n or k < 1.06: return V  # القصة المكتوبة تأخذ وقتها
         out = []
         for v in V:
             if not (v["file"] and v["words"]): out.append(v if not v["words"] else {**v, "dur": v["dur"] / k, "words": [[a / k, z / k] for a, z in v["words"]]}); continue
