@@ -94,7 +94,7 @@ if P["template"]=="planet":
 else:
     bpy.ops.object.text_add();o=bpy.context.object;o.data.body=P["text3d"];o.data.align_x="CENTER";o.data.align_y="CENTER";o.data.extrude=.18;o.data.bevel_depth=.02
     if P.get("font"):o.data.font=bpy.data.fonts.load(P["font"])
-    o.rotation_euler=(math.pi/2,0,0);o.data.materials.append(mat(P["accent"],.3));bpy.context.view_layer.update();k=min(5.2/max(.1,o.dimensions.x),5.2*min(1,P["h"]/P["w"])/max(.1,o.dimensions.z)*.8);o.scale=(k,k,k)
+    o.rotation_euler=(math.pi/2,0,0);o.data.materials.append(mat(P["accent"],.3));bpy.context.view_layer.update();k=min(5.2/max(.1,o.dimensions.x),5.2*min(1,P["h"]/P["w"])/max(.1,o.dimensions.y)*.8);o.scale=(k,k,k)
 a=o.rotation_euler[2];o.rotation_euler[2]=a-.35;o.keyframe_insert("rotation_euler",frame=1);o.rotation_euler[2]=a+.35;o.keyframe_insert("rotation_euler",frame=n)
 for loc,en in(((4,-4,5),700),((-5,-3,2),250),((0,5,4),400)):
     l=bpy.data.lights.new("l","AREA");l.energy=en;l.size=4;q=bpy.data.objects.new("l",l);q.location=loc;s.collection.objects.link(q);d=-q.location;q.rotation_euler=d.to_track_quat("-Z","Y").to_euler()
