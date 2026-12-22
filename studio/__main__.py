@@ -60,14 +60,24 @@ def make(a):
     print(pl.folder(p["id"]) / "video.mp4"); return 0
 
 
+def blender():
+    """تجربة صورة واحدة بعنوان عربي، لتتأكد أن Blender يعمل مع الاستوديو."""
+    from .adapters import engines
+    t0 = time.time()
+    try: f = engines.scene("blender", {"template": "text3d", "text": "ألف قصة وفكرة"}, config.DATA / "blender-test", 4, {"bg": "#170d30", "text": "#fff4dc", "accent": "#ffcf57", "spare": "#3fc1b8"}, (1080, 1080), str(config.font_file(True) or ""), still=True)
+    except (ApiError, OSError) as e: print("✗", e); return 1
+    print(f"✓ Blender يعمل مع الاستوديو. الصورة الواحدة أخذت {time.time() - t0:.0f} ثانية:", f); return 0
+
+
 def main():
     ap = argparse.ArgumentParser(prog="studio", description="استوديو ألف لصناعة الفيديو"); sp = ap.add_subparsers(dest="c")
     s = sp.add_parser("serve"); s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=7860); s.add_argument("--no-browser", action="store_true")
-    s = sp.add_parser("setup"); s.add_argument("--no-skills", action="store_true"); sp.add_parser("doctor"); sp.add_parser("browser")
+    s = sp.add_parser("setup"); s.add_argument("--no-skills", action="store_true"); sp.add_parser("doctor"); sp.add_parser("browser"); sp.add_parser("blender")
     s = sp.add_parser("make"); s.add_argument("topic", nargs="?"); s.add_argument("--script"); s.add_argument("--board"); s.add_argument("--style", default=""); s.add_argument("--aspect", default="9:16", choices=["9:16", "16:9", "1:1"]); s.add_argument("--seconds", type=int, default=60); s.add_argument("--voice", default="auto"); s.add_argument("--draft", action="store_true")
     s = sp.add_parser("skill"); s.add_argument("url"); a = ap.parse_args()
     if a.c == "setup": return setup(not a.no_skills)
     if a.c == "browser": return browser()
+    if a.c == "blender": return blender()
     if a.c == "doctor": return doctor()
     if a.c == "make": return make(a)
     if a.c == "skill": from . import skills; print(skills.install(a.url)); return 0

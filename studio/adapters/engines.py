@@ -1,6 +1,6 @@
 """محرّكات خارجية اختيارية: Manim و Blender و pixelfx. القوالب مكتوبة هنا، ولا يُنفَّذ أي كود يكتبه الذكاء."""
 from __future__ import annotations
-import ast, json, os, pathlib, re, shutil, subprocess, sys
+import ast, json, os, pathlib, re, shutil, subprocess, sys, unicodedata
 from .. import config, skills
 from ..net import ApiError
 FN = {"sin", "cos", "tan", "exp", "sqrt", "abs", "log"}
@@ -9,6 +9,43 @@ FN = {"sin", "cos", "tan", "exp", "sqrt", "abs", "log"}
 def safe_env():
     """بيئة بلا مفاتيحك عند تشغيل أداة خارجية."""
     bad = {v[0] for v in config.KEYS.values()}; return {k: v for k, v in os.environ.items() if k not in bad and not re.search(r"(?i)(token|secret|api_?key|password)", k)}
+
+
+def _forms():
+    """أشكال كل حرف عربي (منفصل، أول، وسط، آخر) من جدول Unicode نفسه."""
+    F = {}
+    for c in [*range(0xFB50, 0xFBFF), *range(0xFE80, 0xFEFD)]:
+        d = unicodedata.decomposition(chr(c)).split()
+        if d and d[0] in ("<isolated>", "<initial>", "<medial>", "<final>"): F.setdefault("".join(chr(int(x, 16)) for x in d[1:]), {}).setdefault(d[0][1:-1], chr(c))
+    return F
+FORMS = _forms()
+
+
+def shaped(s):
+    """Blender لا يصل الحروف العربية ولا يعرف اليمين لليسار؛ نعطيه الحروف موصولة وبترتيب العين."""
+    s = "".join(c for c in unicodedata.normalize("NFC", s or "") if unicodedata.category(c) not in ("Mn", "Cf") and c != "ـ")
+    if not re.search(r"[\u0600-\u06ff]", s): return s
+    L = re.findall("ل[اأإآ]|.", s, re.S); out = []
+    joins = lambda i, a: 0 <= i < len(L) and a in FORMS.get(L[i], {})  # initial: يتصل بما بعده، final: يتصل بما قبله
+    for i, c in enumerate(L):
+        f = FORMS.get(c)
+        if not f: out.append(c); continue
+        a, z = joins(i - 1, "initial") and "final" in f, "initial" in f and joins(i + 1, "final")
+        out.append(f.get("medial" if a and z else "final" if a else "initial" if z else "isolated", c))
+    v = "".join(out)[::-1].translate(str.maketrans("()[]{}«»<>", ")(][}{»«><"))
+    return re.sub(r"[A-Za-z0-9\u0660-\u0669](?:[A-Za-z0-9\u0660-\u0669 .,:/%'+-]*[A-Za-z0-9\u0660-\u0669%])?", lambda m: m[0][::-1], v)
+
+
+def font_for(s, first):
+    """أول خط فيه كل الحروف الموصولة؛ بعض الخطوط لا تحوي هذه الأشكال فتظهر مربعات."""
+    from PIL import ImageFont
+    for f in [first, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]:
+        if not f or not os.path.exists(f) or str(f).endswith("woff2"): continue
+        try:
+            t = ImageFont.truetype(str(f), 40); no = bytes(t.getmask("\U0010fffd"))
+            if all(c.isspace() or bytes(t.getmask(c)) != no for c in s): return str(f)
+        except OSError: continue
+    raise ApiError("لا يوجد خط فيه حروف العنوان المجسم")
 
 
 def expression(s):
@@ -63,11 +100,15 @@ for loc,en in(((4,-4,5),700),((-5,-3,2),250),((0,5,4),400)):
     l=bpy.data.lights.new("l","AREA");l.energy=en;l.size=4;q=bpy.data.objects.new("l",l);q.location=loc;s.collection.objects.link(q);d=-q.location;q.rotation_euler=d.to_track_quat("-Z","Y").to_euler()
 w=bpy.data.worlds.new("w");s.world=w;w.use_nodes=True;w.node_tree.nodes["Background"].inputs[0].default_value=rgb(P["bg"])
 c=bpy.data.cameras.new("c");q=bpy.data.objects.new("c",c);q.location=(0,-9,.8);q.rotation_euler=(math.radians(85),0,0);s.collection.objects.link(q);s.camera=q
-s.render.engine="CYCLES";s.cycles.samples=24;s.cycles.use_denoising=True;s.render.resolution_x,s.render.resolution_y=P["w"],P["h"];s.render.fps=24;s.frame_start=1;s.frame_end=n;s.render.image_settings.file_format="PNG";s.render.filepath=P["out"];bpy.ops.render.render(animation=True)
+s.render.engine="CYCLES"
+try:s.cycles.denoiser="OPENIMAGEDENOISE";s.cycles.use_denoising=True;s.cycles.samples=24
+except TypeError:s.cycles.use_denoising=False;s.cycles.samples=64
+if P.get("still"):s.frame_set(max(1,n//2))
+s.render.resolution_x,s.render.resolution_y=P["w"],P["h"];s.render.fps=24;s.frame_start=1;s.frame_end=n;s.render.image_settings.file_format="PNG";s.render.filepath=P["out"];bpy.ops.render.render(animation=not P.get("still"),write_still=True)
 '''
 
 
-def scene(kind, s, folder, dur, pal, wh, font=None):
+def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
     """يعيد ملف فيديو أو تسلسل صور. أي فشل يعالجه المستدعي ببطاقة مرسومة."""
     folder = pathlib.Path(folder); folder.mkdir(parents=True, exist_ok=True); W, H = wh
     if kind == "manim":
@@ -78,9 +119,15 @@ def scene(kind, s, folder, dur, pal, wh, font=None):
         if r.returncode or not f: raise ApiError(f"Manim فشل: {(r.stderr or r.stdout)[-200:]}")
         return f
     if not shutil.which("blender"): raise ApiError("Blender غير مثبت")
-    (folder / "s.py").write_text(BLENDER, "utf8"); config.write_json(folder / "p.json", {"template": s.get("template") or "text3d", "text3d": s.get("text", "")[:40], "dur": min(8, max(2, dur)), "w": W // 2, "h": H // 2, "out": str(folder / "f_"), "font": font, **pal})
+    words = shaped(s.get("text", "")[:40]).strip()
+    if s.get("template") != "planet":
+        if not words: raise ApiError("العنوان المجسم بلا نص")
+        font = font_for(words, font)
+    for old in folder.glob("f_*.png"): old.unlink()
+    (folder / "s.py").write_text(BLENDER, "utf8"); config.write_json(folder / "p.json", {"template": s.get("template") or "text3d", "text3d": words, "still": still, "dur": min(8, max(2, dur)), "w": W // 2, "h": H // 2, "out": str(folder / ("f_0001.png" if still else "f_")), "font": font, **pal})
     r = subprocess.run(["blender", "-b", "--factory-startup", "-P", str(folder / "s.py"), "--", str(folder / "p.json")], env=safe_env(), capture_output=True, text=True, timeout=2400)
     if not list(folder.glob("f_*.png")): raise ApiError(f"Blender فشل: {(r.stderr or r.stdout)[-200:]}")
+    if still: return folder / "f_0001.png"
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-start_number", "1", "-i", str(folder / "f_%04d.png"), "-pix_fmt", "yuv420p", "-crf", "16", str(folder / "out.mp4")], check=True); return folder / "out.mp4"
 
 

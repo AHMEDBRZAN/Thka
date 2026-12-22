@@ -10,6 +10,12 @@ halt() { alive && { kill "$(cat "$PF")"; for _ in $(seq 20); do alive || break; 
 case "$1" in
   stop) halt; echo "توقف الاستوديو"; exit 0;;
   log) exec tail -n 40 -f "$LG";;
+  blender)  # تثبيت Blender مرة واحدة ثم تجربة عنوان عربي مجسم
+    if ! command -v blender >/dev/null; then
+      command -v apt-get >/dev/null || { echo "نزّل Blender من blender.org ثم أعد الأمر"; exit 1; }
+      S=$([ "$(id -u)" = 0 ] || echo sudo); $S apt-get update -qq || true; $S apt-get install -y -qq --no-install-recommends blender fonts-dejavu-core
+    fi
+    exec .venv/bin/python -m studio blender;;
   restart) BG=1; halt; shift;;
 esac
 if [ -n "$BG" ] && alive; then echo "الاستوديو يعمل فعلاً. افتح تبويب Ports ثم رابط 7860"; exit 0; fi

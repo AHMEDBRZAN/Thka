@@ -160,3 +160,15 @@ def test_interrupted_project_resumes_alone(monkeypatch, tmp_path):
     b, _ = board.clean({"title": "x", "scenes": [{"type": "title", "text": "مرحبا", "narration": "مرحبا"}]}); p = pl.create({"topic": "x", "board": b, "voice": "none"}); q = []; monkeypatch.setattr(pl, "Q", type("Q", (), {"put": lambda s, x: q.append(x)})())
     for i in range(4): pl.patch(p["id"], status="working", stage="أرسم"); pl.start()
     assert q == [(p["id"], "make")] * 3 and pl.load(p["id"])["status"] == "stopped"
+
+
+def test_blender_arabic(tmp_path, monkeypatch):
+    """العنوان المجسم: حروف موصولة، بترتيب العين، والأرقام سليمة."""
+    import json, pathlib, shutil, subprocess, types
+    from studio.adapters import engines
+    assert engines.shaped("Hello 3") == "Hello 3" and engines.shaped("سنة 2026").startswith("2026 ")
+    v = engines.shaped("لا بيت"); assert v == "\ufe96\ufef4\ufe91 \ufefb"
+    seen = {}
+    def run(c, **k): seen.update(json.loads(pathlib.Path(c[-1]).read_text("utf8"))); pathlib.Path(seen["out"]).write_bytes(b"x"); return types.SimpleNamespace(stdout="", stderr="", returncode=0)
+    monkeypatch.setattr(shutil, "which", lambda n: "/usr/bin/" + n); monkeypatch.setattr(engines, "font_for", lambda s, f: "f.ttf"); monkeypatch.setattr(subprocess, "run", run)
+    assert engines.scene("blender", {"text": "لا بيت"}, tmp_path, 4, {"bg": "#000000"}, (100, 100), still=True).exists() and seen["text3d"] == v and seen["font"] == "f.ttf"

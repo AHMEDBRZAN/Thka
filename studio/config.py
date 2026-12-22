@@ -144,7 +144,7 @@ def doctor():
     add("librosa (إيقاع الموسيقى)", iu.find_spec("librosa"), "python -m pip install librosa — ويوجد بديل داخلي أبسط", False)
     add("Manim (رسوم رياضية)", iu.find_spec("manim"), "python -m pip install manim — مطلوب لمشاهد manim فقط", False)
     add("Node (مؤثرات pixelfx)", tool("node"), "ثبّت Node 18+ من nodejs.org — مطلوب لمؤثرات البكسل فقط", False)
-    add("Blender (ثلاثي الأبعاد)", tool("blender"), "ثبّت Blender — مطلوب لمشاهد blender فقط", False)
+    add("Blender (ثلاثي الأبعاد)", tool("blender"), "اكتب في الطرفية: bash run.sh blender — مطلوب للمشاهد المجسمة فقط", False)
     free = shutil.disk_usage(DATA).free / 1e9
     add(f"مساحة فارغة ({free:.1f} GB)", free > 1.5, "فرّغ مساحة؛ كل فيديو يحتاج نحو 0.5 GB أثناء العمل")
     return out
