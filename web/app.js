@@ -5,7 +5,13 @@ let ST=null,timer=null,draft={files:[]},gen=0;
 try{Object.assign(draft,JSON.parse(sessionStorage.alf||'{}'))}catch(e){}
 const keep=()=>{try{sessionStorage.alf=JSON.stringify(draft)}catch(e){}};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('show'),4200)};
-async function api(u,o={}){let r;try{r=await fetch('/api/'+u,{method:o.body||o.post?'POST':'GET',...o,headers:{'X-Alf':'1',...(o.body&&!(o.body instanceof FormData)?{'Content-Type':'application/json'}:{})}})}catch(e){throw new Error('انقطع الاتصال بالاستوديو. تأكد أنه ما زال يعمل')}
+/* الجهاز نام: زر يوقظه، ثم تعود الصفحة وحدها حين يرد الاستوديو */
+const CS=/^(.+)-\d+\.app\.github\.dev$/.exec(location.hostname);let slept=false,misses=0;
+function asleep(sure){if(slept||(!sure&&++misses<2))return;slept=true;const d=document.createElement('div');d.className='asleep';d.setAttribute('role','alertdialog');d.setAttribute('aria-label','الاستوديو متوقف');
+ d.innerHTML=`<div><h2>الاستوديو نائم</h2><p>${CS?'يطفئ GitHub الجهاز بعد مدة بلا استعمال. أعمالك محفوظة، والفيديو المنقطع يكمل وحده بعد التشغيل.':'الاستوديو متوقف على جهازك. شغّله من جديد.'}</p>${CS?`<a class="btn main wide" target="_blank" rel="noopener" href="https://${CS[1]}.github.dev/">أيقظ الاستوديو</a><p class="dim">تُفتح صفحة GitHub. انتظر حتى تظهر الطرفية، نحو دقيقة، ثم ارجع إلى هنا.</p>`:''}<p class="dim" id="wk">أنتظر عودته…</p><button class="btn wide" id="wr">أعد فتح الصفحة</button></div>`;
+ document.body.append(d);$('#wr',d).onclick=()=>location.reload();const t=setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/projects',{headers:{'X-Alf':'1'},redirect:'manual',cache:'no-store'});if(r.ok&&/json/.test(r.headers.get('content-type')||'')){clearInterval(t);$('#wk',d).textContent='عاد. أفتح الصفحة…';location.reload()}}catch(e){}},4000)}
+async function api(u,o={}){let r;try{r=await fetch('/api/'+u,{method:o.body||o.post?'POST':'GET',...o,headers:{'X-Alf':'1',...(o.body&&!(o.body instanceof FormData)?{'Content-Type':'application/json'}:{})}})}catch(e){asleep();throw new Error('انقطع الاتصال بالاستوديو. تأكد أنه ما زال يعمل')}
+ if(CS&&!/json/.test(r.headers.get('content-type')||'')){asleep(r.status>=500||r.status==404||r.status==401);throw new Error('الاستوديو لا يرد')}misses=0;
  if(r.status==401){location='/login';throw new Error('سجّل الدخول')}const j=await r.json().catch(()=>({error:'رد غير مفهوم من الخادم'}));if(!r.ok)throw new Error(j.error||'خطأ');return j}
 const post=(u,b)=>api(u,{body:JSON.stringify(b||{})});
 const run=(b,f)=>async e=>{e?.preventDefault();if(b.disabled)return;b.disabled=true;const t=b.textContent;try{await f(e)}catch(x){toast(x.message)}finally{b.disabled=false;if(b.textContent=='لحظة…')b.textContent=t}};
