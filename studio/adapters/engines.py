@@ -101,8 +101,10 @@ for loc,en in(((4,-4,5),700),((-5,-3,2),250),((0,5,4),400)):
 w=bpy.data.worlds.new("w");s.world=w;w.use_nodes=True;w.node_tree.nodes["Background"].inputs[0].default_value=rgb(P["bg"])
 c=bpy.data.cameras.new("c");q=bpy.data.objects.new("c",c);q.location=(0,-9,.8);q.rotation_euler=(math.radians(85),0,0);s.collection.objects.link(q);s.camera=q
 s.render.engine="CYCLES"
-try:s.cycles.denoiser="OPENIMAGEDENOISE";s.cycles.use_denoising=True;s.cycles.samples=24
-except TypeError:s.cycles.use_denoising=False;s.cycles.samples=64
+try:s.cycles.denoiser="OPENIMAGEDENOISE";s.cycles.use_denoising=True;s.cycles.samples=8
+except TypeError:s.cycles.use_denoising=False;s.cycles.samples=32
+s.render.use_persistent_data=True;s.cycles.max_bounces=3;s.cycles.use_adaptive_sampling=True;s.cycles.caustics_reflective=s.cycles.caustics_refractive=False
+print("DENOISE",s.cycles.use_denoising)
 if P.get("still"):s.frame_set(max(1,n//2))
 s.render.resolution_x,s.render.resolution_y=P["w"],P["h"];s.render.fps=24;s.frame_start=1;s.frame_end=n;s.render.image_settings.file_format="PNG";s.render.filepath=P["out"];bpy.ops.render.render(animation=not P.get("still"),write_still=True)
 '''
