@@ -96,7 +96,7 @@ class Stage:
 def _segment(args):
     film, folder, exe, a, b, fps, out, crf, preset, stop = args
     enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", str(fps), "-i", "-", "-c:v", "libx264",
-                            "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p", "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+                            "-preset", preset, "-crf", str(crf), "-maxrate", "10M", "-bufsize", "20M", "-pix_fmt", "yuv420p", "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p",
                             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-g", str(fps * 2), "-r", str(fps), out],
                            stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:

@@ -26,7 +26,7 @@ r7: قالت: حتى أعود. :: r7@42 determined talk ; ~close.r7.push ; =أع
 ر: وفصل بطاريته الأولى، ووصلها بالمصباح. :: r7@40 determined push ; +bulb@66 ; *energy ; -prop:flower ; ~medium.r7.push ; !riser ; =بطاريته
 ر: صار يمشي ببطء. ثم صار لا يمشي. جلس بجانبها، ومدّ لها الماء بيد واحدة. :: r7@34 tired sit ; +flower@62*1.5 ; -prop:bulb ; ~wide.r7.push ; =واحدة
 r7: اليوم أربعة عشر ألفاً. سقيـ... :: r7@36 tired talk ; *glitch ; ~close.r7.push ; =ألفاً
-ر: وانطفأت عيناه. :: r7@36 tired sleep ; ~extreme.r7.pull ; !hit ; =وانطفأت
+ر: وانطفأت عيناه. :: r7@36 tired sleep#عيناه ; ~extreme.r7.pull ; !hit ; =وانطفأت
 @ forest dawn dream | lush green forest growing inside a glass dome space station, stars and sunrise outside
 ر: بعد أيام، فُتح الباب لأول مرة منذ أربعين سنة. :: nora@10 curious walk>34 ; *petals ; ~wide.nora.push ; !door ; =أربعين
 ر: دخلت فتاة، وتوقفت. لم تكن هناك نبتة. كانت هناك غابة. :: nora@36 surprised look.up cheer#غابة ; +tree@82 ; *fireflies ; *petals ; ~wide.nora.crane ; !magic#غابة ; =غابة

@@ -16,13 +16,14 @@ class Story{
   if(q.thumb&&act){const h=(-hd+(b?70:70+95*md().head)*s)*(b?1.45:1),v2=h*1.08*W/H,z2=W/v2;return[act.wx(t)+(K(t,act.dk)>0?1:-1)*v2*.25,-h*.485,z2]}
   if(q.shot=='close'||q.shot=='extreme')y=hd+(P0?.10:q.shot=='extreme'?.0:.05)*H/z;
   else{const g=q.shot=='medium'?(P0?.71:FILM.style=='cinematic'?.90:.945):(P0?.68:.80);y=-(g-.5)*H/z}
-  if(act?.d.y)y-=act.d.y*.8;return[x,y,z]}
+  if(act?.d.y)y-=act.d.y*.8;
+  if(act&&['human','shadow'].includes(act.kind)){const cl=q.shot=='close'||q.shot=='extreme',u=act.acts.reduce((m,a)=>a.do=='sleep'?Math.max(m,winU(t,a.a,a.b,.6,.6)):m,0);if(u){/* وجه النائم قرب الأرض */const d=K(t,act.dk)>0?1:-1;if(cl){x=lerp(x,act.wx(t)+d*headY()*.36*s,u);y=lerp(y,-60*s+(P0?.10:.05)*H/z,u)}else{x=lerp(x,act.wx(t)-d*45*s,u);if(P0)return[x,y,z*lerp(1,.9,u)]}}}return[x,y,z]}
  px(p,t){if(p.to==null)return Xs(p.x);const a=p.m??p.a??0,b=p.mb??this.sc.dur;const u=P(t,a,b);return lerp(Xs(p.x),Xs(p.to),p.name=='train'?u:ES(u))}
  cam(t){let i=0;while(i<this.shots.length-1&&this.shots[i+1].a<=t)i++;const at0=(j,T)=>{const q=this.shots[j],end=this.shots[j+1]?.a??this.sc.dur,u=ES(P(T,q.a,end)),f=this.focus(q,T);let[x,y,z]=f;const m=q.move;
    if(m=='push')z*=1+.13*u;else if(m=='pull')z*=1.15-.15*u;else if(m=='pan_left')x+=lerp(170,-170,u);else if(m=='pan_right')x+=lerp(-170,170,u);else if(m=='crane')y+=lerp(-260,0,u);else if(m=='orbit'){x+=lerp(-260,260,u);y+=S(u*PI)*-26;z*=1.04}else if(m=='dutch'){z*=1+.06*u;this.rl=lerp(.03,.085,u)}else if(m=='crash'){z*=lerp(.72,1.16,EO(P(T,q.a,q.a+.45)))*(1+.03*u)}else if(m=='handheld'){x+=S(T*3.1)*9+S(T*7.3)*4;y+=C(T*2.7)*8+S(T*6.1)*3;z*=1+.05*u}else{z*=1+.05*u;x+=lerp(-26,26,u)*(j%2?-1:1)}return[x,y,z]};
   let v=at0(i,t);if(i>0&&!this.shots[i].cut){const u=e(t,this.shots[i].a,this.shots[i].a+1);if(u<1){const p=at0(i-1,t);v=v.map((q,k)=>lerp(p[k],q,u))}}
   v[0]+=S(t*.6)*4;v[1]+=C(t*.47)*4;for(const q of this.sc.shakes||[])if(t>q&&t<q+.6){v[0]+=S((t-q)*70)*18*(1-(t-q)/.6);v[1]+=C((t-q)*61)*12*(1-(t-q)/.6)}return v}
- draw(t,T,env){this.rl=0;const v=this.cam(t),sc=this.sc;const mood=sc.bg&&IMG[sc.bg]?ambience(IMG[sc.bg]):null;LX=mood?mood.lx:-1;AMB=mood&&FILM.style!='silhouette'&&!LN()?mood.avg:null;RIM=mood?mood.rim:{day:'#fff3d6',dusk:'#ffb27a',night:'#a9c4ff',dawn:'#ffd2c0',storm:'#b9c8e6'}[sc.set?.time]||'#fff3d6';[CAM.x,CAM.y,CAM.z]=v;CAM.gy=.5;LIGHTS=[];TN=sc.set?.time||'day';if(!TIMES[TN])TN='day';TM=TIMES[TN];const name=SETS[sc.set?.name]?sc.set.name:'void';
+ draw(t,T,env){this.rl=0;const v=this.cam(t),sc=this.sc;const mood=sc.bg&&IMG[sc.bg]?ambience(IMG[sc.bg]):null;LX=mood?mood.lx:-1;AMB=mood&&FILM.style!='silhouette'&&!LN()?mood.avg:null;RIM=mood?mood.rim:{day:'#fff3d6',dusk:'#ffb27a',night:'#a9c4ff',dawn:'#ffd2c0',storm:'#b9c8e6'}[sc.set?.time]||'#fff3d6';[CAM.x,CAM.y,CAM.z]=v;CAM.gy=.5;LIGHTS=[];TN=sc.set?.time||'day';if(!TIMES[TN])TN='day';TM=TIMES[TN];const name=SETS[sc.set?.name]?sc.set.name:'void';PLACE=name;
   if(sc.bg&&IMG[sc.bg]){backdrop(IMG[sc.bg],T,{x:(CAM.x-1200)/stageW,z:CAM.z/(W/shotVW().wide)});}
   else SETS[name](T);if(!(sc.bg&&IMG[sc.bg]))stageLight(name,T);
   if(!(sc.bg&&IMG[sc.bg]))defocus(CL((CAM.z/(W/shotVW().wide)-1.7)/1.3));

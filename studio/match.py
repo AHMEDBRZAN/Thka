@@ -77,7 +77,7 @@ def shown(s):
 
 def cast_in(s, chars):
     """الشخصيات التي سمّاها النص في هذه الجملة."""
-    f = set().union(*[forms(w) for w in words_of(s["narration"])] or [set()]); return [c["id"] for c in chars if c["id"] != "narrator" and any(stem(w) in f for w in words_of(c["name"]) if len(stem(w)) > 1)]
+    f = set().union(*[forms(w) for w in words_of(s["narration"])] or [set()]); return [c["id"] for c in chars if c["id"] != "narrator" and any(stem(w) in f for k, w in enumerate(words_of(c["name"])) if len(stem(w)) > 1 and (k == 0 or not w.startswith("ال")))]  # «شيخ الحلم» لا يحضر لأن النص قال «الحلم»
 
 
 def gaps(b):

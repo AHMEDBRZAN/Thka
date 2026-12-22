@@ -102,3 +102,10 @@ def test_crash_resumes_alone(monkeypatch):
     monkeypatch.setattr(pl.Q, "get", get)
     with pytest.raises(Stop): pl.worker()
     q = pl.load(p["id"]); assert len(n) == 4 and q["status"] == "error" and "crashed" in q["error"]
+
+
+def test_name_part_is_not_the_person():
+    from studio import match
+    C = [{"id": "dream", "name": "شيخ الحلم"}, {"id": "salem", "name": "العم سالم"}]
+    assert match.cast_in({"narration": "فهل كان الحلم كذبة؟"}, C) == []
+    assert match.cast_in({"narration": "وقف سالم أمام الشيخ"}, C) == ["dream", "salem"]

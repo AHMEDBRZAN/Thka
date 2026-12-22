@@ -91,4 +91,5 @@ const SETS={
  street(t){SETS.city(t)},
  stage(t){wall('#2a1552','#4b2272',()=>{for(let i=0;i<7;i++){const a=S(t*.7+i)*.18;c.save();c.globalAlpha=.10;at(400+i*280,-1300,a,1,()=>pl([[-20,0],[20,0],[260,1400],[-260,1400]],'#ffe9b0'));c.restore()}for(const s of[-1,1])for(let i=0;i<4;i++)cv([[1200+s*(1060+i*110),-1700],[1200+s*(1000+i*110)+S(t+i)*8,-800],[1200+s*(1080+i*110),30],[1200+s*(1230+i*110),30],[1200+s*(1230+i*110),-1700]],i%2?'#b5313a':'#8f2434',INK,8)});floor('#a8643f','#5a3426',120);lit(1200,-500,900,'#ffe9b0',.9)},
  void(t){const p=FILM.pal;c.fillStyle=(()=>{const g=c.createRadialGradient(W/2,H*.44,10,W/2,H/2,Math.max(W,H)*.8);g.addColorStop(0,mixc(p.bg,'#7a4fb0',.55));g.addColorStop(1,p.bg);return g})();c.fillRect(0,0,W,H);RAW=true;for(let i=0;i<60;i++){c.globalAlpha=.2+.5*Math.abs(S(t*.8+i));el(R(i)*W,(R(i+70)*H-t*10*R(i+4)+H)%H,1.5+R(i+5)*2.5,1.5+R(i+5)*2.5,'#fff')}c.globalAlpha=1;RAW=false}};
+let PLACE='void';const CLOSED=new Set(['room','office','library','classroom','lab','palace','spaceship','stage']);
 const INDOOR=new Set(['room','office','library','classroom','lab','palace','cave','spaceship','stage']);

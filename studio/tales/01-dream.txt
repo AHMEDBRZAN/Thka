@@ -29,7 +29,7 @@ noor: جارتنا أم علي معي. اذهب يا أبي، وعُد، حتى 
 @ desert day warm | vast empty desert dunes under burning sun, long caravan road
 ر: مشى أسابيع في الصحراء. نفد ماؤه، وتمزق حذاؤه، ولم يرجع. :: saad@8 tired walk>58 stumble#وتمزق ; *dust ; ~wide.saad.pan_right ; =يرجع
 @ village night cold | old Cairo street at night with stone walls and arches, moonlight, empty
-ر: ووصل القاهرة أخيراً، بلا مال ولا صديق، فنام عند سور قديم. :: saad@20 tired walk>44 sit#فنام ; ~wide.saad.push ; =القاهرة
+ر: ووصل القاهرة أخيراً، بلا مال ولا صديق، فنام عند سور قديم. :: saad@20 tired walk>44 sleep#فنام ; ~wide.saad.push ; =القاهرة
 ر: وفي منتصف الليل، صاح الناس: لصوص! لصوص! :: saad@44 scared jump#لصوص look.back ; ~close.saad.crash#لصوص ; !hit#لصوص ; =لصوص
 ر: هرب اللصوص، ووجد الحراس رجلاً غريباً نائماً قرب البيت المسروق. :: saad@38 scared shake ; wali@112< angry walk>72 ; ~wide.wali.push ; =غريباً
 wali: أمسكوا به! هذا هو السارق. :: wali@70< angry point talk ; saad@36 scared ; ~medium.wali.push ; !hit#أمسكوا ; =السارق
