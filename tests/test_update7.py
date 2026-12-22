@@ -133,3 +133,31 @@ def test_voice_and_story_routes(monkeypatch):
     assert len(n) == 2 and c.post("/api/voice/test", json={"voice": "../x"}, headers=H).status_code == 400
     assert len(c.get("/api/stories", headers=H).get_json()) >= 40 and c.post("/api/settings", json={"voice": {"name": "gemini:Kore"}}, headers=H).get_json()["voice"]["name"] == "gemini:Kore"
     channel.learn("اجعل النهاية أهدأ من فضلك"); assert c.get("/api/channel", headers=H).get_json()["lessons"]; c.post("/api/lessons/0/forget", headers=H); assert not channel.lessons(); done(c.post("/api/voice/refresh", headers=H))
+
+
+def test_render_resumes_finished_parts(tmp_path, monkeypatch):
+    """انقطاع في منتصف الرسم: ما اكتمل لا يُرسم ثانية، وتغيير الفيلم يبدأ من جديد."""
+    from studio import render
+    monkeypatch.setattr(render, "ensure_browser", lambda: "x"); n = []
+    class Ex:
+        def __init__(s, *a, **k): pass
+        def __enter__(s): return s
+        def __exit__(s, *a): pass
+        def submit(s, f, j):
+            import concurrent.futures as cf
+            q = cf.Future(); n.append(j[3])
+            if len(n) == 3: q.set_exception(RuntimeError("انقطاع"))
+            else: subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-t", "1", "-i", "color=red:s=64x64", j[6]], check=True); pathlib.Path(j[6] + ".ok").touch(); q.set_result(j[6])
+            return q
+    monkeypatch.setattr(render.cf, "ProcessPoolExecutor", Ex); f = {"fps": 30, "dur": 30, "x": 1}
+    with pytest.raises(RuntimeError): render.render(f, tmp_path, tmp_path / "o.mp4", workers=2)
+    assert n == [0, 180, 360, 540, 720]; n.clear(); n += [-1] * 5; render.render(f, tmp_path, tmp_path / "o.mp4", workers=2); assert n[5:] == [360] and (tmp_path / "o.mp4").exists()
+    n[:] = [-1] * 5; assert render._sign(f, tmp_path, False) != render._sign({**f, "x": 2}, tmp_path, False)
+
+
+def test_interrupted_project_resumes_alone(monkeypatch, tmp_path):
+    from studio import pipeline as pl
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "pr"); config.PROJECTS.mkdir(); monkeypatch.setattr(pl.threading, "Thread", lambda **k: type("T", (), {"start": lambda s: 0})())
+    b, _ = board.clean({"title": "x", "scenes": [{"type": "title", "text": "مرحبا", "narration": "مرحبا"}]}); p = pl.create({"topic": "x", "board": b, "voice": "none"}); q = []; monkeypatch.setattr(pl, "Q", type("Q", (), {"put": lambda s, x: q.append(x)})())
+    for i in range(4): pl.patch(p["id"], status="working", stage="أرسم"); pl.start()
+    assert q == [(p["id"], "make")] * 3 and pl.load(p["id"])["status"] == "stopped"

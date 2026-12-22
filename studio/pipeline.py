@@ -50,7 +50,7 @@ def go(pid, step="make", **br):
     if p["status"] in ("working", "queued"): raise ApiError("هذا المشروع يعمل الآن", fatal=True)
     if step == "make" and not p.get("board"): step = "plan"
     if step == "review" and not (p.get("out") and (folder(pid) / "film.json").exists()): raise ApiError("هذا الفيديو صُنع قبل إضافة المدققين. اضغط «اصنع نسخة جديدة» ليدققوها", fatal=True)
-    allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
+    allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0, step=step, resumed=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
 def stop(pid):
     p = load(pid); (folder(pid) / "stop").touch()
     if p["status"] == "queued": patch(pid, status="stopped", stage="أُوقف")
@@ -109,7 +109,7 @@ class Job:
         if (d := llm.spent()): self.log(f"كلفة Claude لهذه الكتابة: نحو {d:.3f} دولار")
         if s > .35: self.log(f"تنبيه: يشبه حلقة «{t}» بنسبة {s:.0%}")
         patch(self.id, board=b, title=b["title"], concepts=cons, status="review", stage="راجع المشاهد ثم اضغط «اصنع الفيديو»", progress=1)
-        if not br["approve"]: self.tick(); patch(self.id, status="working"); self.make()
+        if not br["approve"]: self.tick(); patch(self.id, status="working", step="make"); self.make()
 
     def make(self):
         t0 = time.time(); p = load(self.id); llm.spent(); board.number(p["board"])
@@ -159,7 +159,7 @@ class Job:
         if not br["draft"]: channel.remember(self.id, b, (p.get("concepts") or {}).get("concepts", [{}])[(p.get("concepts") or {}).get("best", 0)].get("world", ""))
         n = sum(r["s"] == "bad" for r in rep); self.log(f"انتهى خلال {(time.time() - t0) / 60:.1f} دقيقة"); v0.unlink(missing_ok=True)
         config.write_json(self.dir / "film.json", {"dur": film["dur"], "captions": film["captions"], "draft": br["draft"], "engines": [v["engine"] for v in V2], "scenes": [{"sid": s["sid"], "start": q["start"], "dur": q["dur"], "talk": v["dur"] if v["words"] else 0} for s, q, v in zip(p["board"]["scenes"], film["scenes"], V2)]})
-        patch(self.id, out={"dur": film["dur"], "size": out.stat().st_size, "thumbs": th, "qa": rep, "publish": pk, "draft": br["draft"], "at": time.time()})
+        patch(self.id, out={"dur": film["dur"], "size": out.stat().st_size, "thumbs": th, "qa": rep, "publish": pk, "draft": br["draft"], "at": time.time()}, step="review")
         self.review(); n = sum(r["s"] == "bad" for r in rep)
         patch(self.id, status="done", stage="جاهز" if not n else f"جاهز مع {n} مشاكل للمراجعة", progress=1)
 
@@ -269,5 +269,9 @@ def worker():
 def start():
     for d in config.PROJECTS.iterdir():  # عمل انقطع بإغلاق الجهاز
         p = config.read_json(d / "project.json")
-        if p and p["status"] in ("working", "queued"): p.update(status="stopped", stage="انقطع العمل؛ اضغط متابعة"); config.write_json(d / "project.json", p)
+        if p and p["status"] in ("working", "queued"):
+            n = p.get("resumed", 0); step = "make" if p.get("board") else "plan"
+            if n < 3 and not (d / "stop").exists():  # يكمل وحده من حيث وقف، ثلاث مرات كحد أقصى
+                p.update(status="queued", stage="انقطع وسيكمل وحده", resumed=n + 1); config.write_json(d / "project.json", p); Q.put((p["id"], p.get("step") or step))
+            else: p.update(status="stopped", stage="انقطع العمل؛ اضغط متابعة"); config.write_json(d / "project.json", p)
     config.cleanup(); threading.Thread(target=worker, daemon=True).start()

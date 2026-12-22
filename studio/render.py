@@ -1,6 +1,6 @@
 """الرسم: يفتح محرّك الرسوم في متصفح مخفي، ويلتقط كل إطار ويضغطه بـ ffmpeg على أكثر من عملية."""
 from __future__ import annotations
-import base64, concurrent.futures as cf, json, mimetypes, multiprocessing as mp, os, pathlib, shutil, subprocess, sys, threading, urllib.parse
+import base64, concurrent.futures as cf, hashlib, json, mimetypes, multiprocessing as mp, os, pathlib, shutil, subprocess, sys, threading, urllib.parse
 from . import config
 
 BASE = "http://alf.local"
@@ -112,21 +112,30 @@ def _segment(args):
         if enc.wait(): raise RuntimeError("ffmpeg: " + err[-300:])
     except BaseException:
         enc.kill(); raise
-    pathlib.Path(out + ".n").write_text(str(b - a))
+    pathlib.Path(out + ".n").write_text(str(b - a)); pathlib.Path(out + ".ok").touch()
     return out
+
+
+def _sign(film, folder, draft):
+    """بصمة الفيلم والمحرّك والصور: تتغير إن تغيّر أي شيء، فلا يُخلط قديم بجديد."""
+    h = hashlib.sha1(json.dumps([film, draft], sort_keys=True, ensure_ascii=False, default=str).encode())
+    for f in sorted((config.ROOT / "engine").glob("*.js")) + sorted((pathlib.Path(folder) / "work").glob("img*.*")): h.update(f.name.encode() + f.read_bytes())
+    return h.hexdigest()
 
 
 def render(film, folder, out, *, progress=None, stop=None, workers=0, draft=False):
     folder, out = pathlib.Path(folder), pathlib.Path(out)
     fps, n = film["fps"], round(film["dur"] * film["fps"])
-    work = folder / "work" / "seg"; shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True)
+    work = folder / "work" / "seg"; sig = _sign(film, folder, draft)
+    if (work / "sig").exists() and (work / "sig").read_text() == sig: print("أكمل الرسم من الأجزاء الجاهزة")
+    else: shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True); (work / "sig").write_text(sig)
     exe = ensure_browser()
     w = workers or max(1, min(4, os.cpu_count() or 2)); w = min(w, max(1, n // 60))
-    step = -(-n // w); stop = str(stop or work / "stop")
+    step = min(-(-n // w), max(150, fps * 6)); stop = str(stop or work / "stop")
     jobs = [(film, str(folder), exe, i, min(n, i + step), fps, str(work / f"{j:03}.mp4"), 23 if draft else 18, "veryfast" if draft else "medium", stop)
             for j, i in enumerate(range(0, n, step))]
     with cf.ProcessPoolExecutor(w, mp_context=mp.get_context("spawn")) as ex:
-        fut = [ex.submit(_segment, j) for j in jobs]
+        fut = [ex.submit(_segment, j) for j in jobs if not pathlib.Path(j[6] + ".ok").exists()]  # جزء قصير كل 6 ثوانٍ: ما اكتمل لا يُعاد بعد الانقطاع
         try:
             while True:
                 done, wait = cf.wait(fut, timeout=1, return_when=cf.FIRST_EXCEPTION)

@@ -2,6 +2,7 @@
   "name": "استوديو ألف",
   "image": "mcr.microsoft.com/devcontainers/python:3.12",
   "features": { "ghcr.io/devcontainers/features/node:1": { "version": "22" } },
+  "postStartCommand": "bash run.sh",
   "forwardPorts": [7860],
   "portsAttributes": { "7860": { "label": "الاستوديو", "onAutoForward": "openBrowser", "visibility": "private" } }
 }

@@ -2,6 +2,17 @@
 # يجهّز كل شيء في أول مرة، ثم يفتح الاستوديو
 set -e
 cd "$(dirname "$0")"
+# في Codespaces يعمل الخادم في الخلفية: إغلاق الصفحة أو فتحها من جديد لا يوقفه.
+# bash run.sh = شغّل إن لم يكن يعمل | restart = أعد التشغيل | stop = أوقف | log = تابع السجل
+BG=""; [ -n "$CODESPACE_NAME" ] && BG=1; PF=data/server.pid; LG=data/server.log
+alive() { [ -f "$PF" ] && kill -0 "$(cat "$PF")" 2>/dev/null && grep -qa "studio" "/proc/$(cat "$PF")/cmdline" 2>/dev/null; }
+halt() { alive && { kill "$(cat "$PF")"; for _ in $(seq 20); do alive || break; sleep .3; done; alive && kill -9 "$(cat "$PF")"; }; rm -f "$PF"; return 0; }
+case "$1" in
+  stop) halt; echo "توقف الاستوديو"; exit 0;;
+  log) exec tail -n 40 -f "$LG";;
+  restart) BG=1; halt; shift;;
+esac
+if [ -n "$BG" ] && alive; then echo "الاستوديو يعمل فعلاً. افتح تبويب Ports ثم رابط 7860"; exit 0; fi
 PY=$(command -v python3 || command -v python) || { echo "ثبّت Python 3.10 أو أحدث أولاً"; exit 1; }
 "$PY" -c 'import sys; sys.exit(sys.version_info < (3,10))' || { echo "إصدار Python قديم؛ المطلوب 3.10 أو أحدث"; exit 1; }
 if ! command -v ffmpeg >/dev/null; then
@@ -18,4 +29,9 @@ if [ ! -f ".venv/.ok-$H" ]; then
 fi
 # المتصفح خارج هذا المجلد، وقد يُمسح وحده؛ نفحصه في كل تشغيل
 .venv/bin/python -m studio browser || true
-exec .venv/bin/python -m studio serve "$@"
+[ -n "$BG" ] || exec .venv/bin/python -m studio serve "$@"
+mkdir -p data
+setsid nohup .venv/bin/python -m studio serve "$@" >"$LG" 2>&1 </dev/null &
+echo $! >"$PF"
+for _ in $(seq 40); do grep -q "Ctrl+C" "$LG" 2>/dev/null && break; alive || { echo "لم يعمل الخادم:"; tail -n 20 "$LG"; exit 1; }; sleep .5; done
+echo "استوديو ألف يعمل في الخلفية. تستطيع إغلاق هذه الصفحة. للسجل: bash run.sh log"
