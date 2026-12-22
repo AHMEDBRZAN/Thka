@@ -31,7 +31,7 @@ fi
 .venv/bin/python -m studio browser || true
 [ -n "$BG" ] || exec .venv/bin/python -m studio serve "$@"
 mkdir -p data
-setsid nohup .venv/bin/python -m studio serve "$@" >"$LG" 2>&1 </dev/null &
+setsid nohup .venv/bin/python -u -m studio serve "$@" >"$LG" 2>&1 </dev/null &
 echo $! >"$PF"
 for _ in $(seq 40); do grep -q "Ctrl+C" "$LG" 2>/dev/null && break; alive || { echo "لم يعمل الخادم:"; tail -n 20 "$LG"; exit 1; }; sleep .5; done
 echo "استوديو ألف يعمل في الخلفية. تستطيع إغلاق هذه الصفحة. للسجل: bash run.sh log"

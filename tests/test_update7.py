@@ -150,9 +150,8 @@ def test_render_resumes_finished_parts(tmp_path, monkeypatch):
             else: subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-t", "1", "-i", "color=red:s=64x64", j[6]], check=True); pathlib.Path(j[6] + ".ok").touch(); q.set_result(j[6])
             return q
     monkeypatch.setattr(render.cf, "ProcessPoolExecutor", Ex); f = {"fps": 30, "dur": 30, "x": 1}
-    with pytest.raises(RuntimeError): render.render(f, tmp_path, tmp_path / "o.mp4", workers=2)
-    assert n == [0, 180, 360, 540, 720]; n.clear(); n += [-1] * 5; render.render(f, tmp_path, tmp_path / "o.mp4", workers=2); assert n[5:] == [360] and (tmp_path / "o.mp4").exists()
-    n[:] = [-1] * 5; assert render._sign(f, tmp_path, False) != render._sign({**f, "x": 2}, tmp_path, False)
+    render.render(f, tmp_path, tmp_path / "o.mp4", workers=2); assert n == [0, 180, 360, 540, 720, 360] and (tmp_path / "o.mp4").exists()  # يعيد الجزء الناقص وحده
+    assert not (tmp_path / "stop").exists() and render._sign(f, tmp_path, False) != render._sign({**f, "x": 2}, tmp_path, False)
 
 
 def test_interrupted_project_resumes_alone(monkeypatch, tmp_path):

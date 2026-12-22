@@ -104,7 +104,7 @@ def _segment(args):
             for i in range(a, b):
                 if i % 15 == 0:
                     pathlib.Path(out + ".n").write_text(str(i - a))
-                    if pathlib.Path(stop).exists(): raise InterruptedError("أُوقف العمل")
+                    if pathlib.Path(stop).exists() or pathlib.Path(out).with_name("abort").exists(): raise InterruptedError("أُوقف العمل")
                 enc.stdin.write(s.shot(i / fps))
             if s.errors: raise RuntimeError("خطأ في الرسم: " + s.errors[0][:300])
         enc.stdin.close()
@@ -123,31 +123,42 @@ def _sign(film, folder, draft):
     return h.hexdigest()
 
 
+def _pool(jobs, w, n, progress, work):
+    with cf.ProcessPoolExecutor(w, mp_context=mp.get_context("spawn")) as ex:
+        fut = [ex.submit(_segment, j) for j in jobs if not pathlib.Path(j[6] + ".ok").exists()]  # جزء قصير كل 6 ثوانٍ: ما اكتمل لا يُعاد
+        try:
+            while True:
+                done, wait = cf.wait(fut, timeout=1, return_when=cf.FIRST_EXCEPTION); got = 0
+                for j in jobs:
+                    try: got += int(pathlib.Path(j[6] + ".n").read_text() or 0)
+                    except (OSError, ValueError): pass
+                if progress: progress(min(1, got / max(1, n)))
+                bad = [f.exception() for f in done if f.exception()]  # الخطأ الأصلي قبل ما نتج عنه
+                if bad: raise next((e for e in bad if not isinstance(e, InterruptedError)), bad[0])
+                if not wait: break
+        except BaseException:
+            (work / "abort").touch(); raise  # يوقف بقية الأجزاء دون أن يُكتب أن صاحب القناة أوقفه
+
+
 def render(film, folder, out, *, progress=None, stop=None, workers=0, draft=False):
     folder, out = pathlib.Path(folder), pathlib.Path(out)
     fps, n = film["fps"], round(film["dur"] * film["fps"])
     work = folder / "work" / "seg"; sig = _sign(film, folder, draft)
     if (work / "sig").exists() and (work / "sig").read_text() == sig: print("أكمل الرسم من الأجزاء الجاهزة")
     else: shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True); (work / "sig").write_text(sig)
-    exe = ensure_browser()
+    (work / "abort").unlink(missing_ok=True); exe = ensure_browser()
     w = workers or max(1, min(4, os.cpu_count() or 2)); w = min(w, max(1, n // 60))
     step = min(-(-n // w), max(150, fps * 6)); stop = str(stop or work / "stop")
     jobs = [(film, str(folder), exe, i, min(n, i + step), fps, str(work / f"{j:03}.mp4"), 23 if draft else 18, "veryfast" if draft else "medium", stop)
             for j, i in enumerate(range(0, n, step))]
-    with cf.ProcessPoolExecutor(w, mp_context=mp.get_context("spawn")) as ex:
-        fut = [ex.submit(_segment, j) for j in jobs if not pathlib.Path(j[6] + ".ok").exists()]  # جزء قصير كل 6 ثوانٍ: ما اكتمل لا يُعاد بعد الانقطاع
-        try:
-            while True:
-                done, wait = cf.wait(fut, timeout=1, return_when=cf.FIRST_EXCEPTION)
-                got = 0
-                for j in jobs:
-                    try: got += int(pathlib.Path(j[6] + ".n").read_text() or 0)
-                    except (OSError, ValueError): pass
-                if progress: progress(min(1, got / max(1, n)))
-                for f in done: f.result()
-                if not wait: break
-        except BaseException:
-            pathlib.Path(stop).touch(); raise
+    for turn in range(3):  # سقوط متصفح أو ضيق ذاكرة لا يُسقط الفيديو: يُعاد الجزء الناقص وحده، وبعملية واحدة
+        try: _pool(jobs, w if turn == 0 else 1, n, progress, work); break
+        except InterruptedError: raise
+        except Exception as e:
+            if pathlib.Path(stop).exists(): raise InterruptedError("أُوقف العمل")
+            print(f"تعثر الرسم ({type(e).__name__}: {str(e)[:300]})" + ("؛ أعيد الجزء الناقص" if turn < 2 else ""), flush=True)
+            if turn == 2: raise
+            (work / "abort").unlink(missing_ok=True)
     lst = work / "list.txt"; lst.write_text("".join(f"file '{pathlib.Path(j[6]).name}'\n" for j in jobs), "utf-8")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out)], check=True)
     shutil.rmtree(work, ignore_errors=True)
