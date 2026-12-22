@@ -1,11 +1,11 @@
-"""المدققون الثلاثة: القصة، والصورة، والصوت. كل واحد يفحص الفيديو النهائي ويقترح إصلاحاً جاهزاً، ولا يُطبَّق شيء إلا بأمر صاحب القناة."""
+"""المدققون الأربعة: القصة، والصورة، والصوت، والحركة. كل واحد يفحص الفيديو النهائي ويقترح إصلاحاً جاهزاً، ولا يُطبَّق شيء إلا بأمر صاحب القناة."""
 from __future__ import annotations
 import copy, json, re, secrets, subprocess
-from . import board, config, llm, match, net, channel
+from . import board, config, llm, match, memory, motion, net, channel
 from .net import ApiError
 from .voice import norm, words_of
 
-WHO = {"story": "مدقق القصة", "picture": "مدقق الصورة", "sound": "مدقق الصوت"}
+WHO = {"story": "مدقق القصة", "picture": "مدقق الصورة", "sound": "مدقق الصوت", "motion": "مدقق الحركة"}
 KEYS = set("type narration speaker set actors props fx camera sfx key transition image text sub hold value prefix suffix year items right left data events by prop count object date".split())
 OPS = """الإصلاح في fix بكلام بسيط يفهمه صاحب القناة، وفي ops أوامر تنفذه. الأوامر المسموحة فقط:
 {"do":"edit","scene":3,"set":{الحقول التي تتغير فقط، وبمفردات اللوحة نفسها. إن غيّرت actors أو props أو camera فأعد القائمة كاملة}}
@@ -48,6 +48,7 @@ def apply(b, ops):
         elif o["do"] == "delete":
             if len(b["scenes"]) < 2: raise ApiError("لا يمكن حذف المشهد الوحيد", fatal=True)
             b["scenes"].pop(i)
+        elif o["do"] == "mend": b = motion.mend(b, [{**o["x"], "scene": i + 1}])[0]
         elif o["do"] == "match": b["scenes"][i] = match.fit({**b, "scenes": [s]})[0]["scenes"][0]
         elif o["do"] == "redraw": s["reroll"] = s.get("reroll", 0) + 1
         elif o["do"] == "voice": s["take"] = s.get("take", 0) + 1
@@ -87,6 +88,7 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4):
 العنوان: {b['title']}. الأسلوب: {board.STYLES[b['style']]}. المدة: {film['dur']:.0f} ثانية.
 الشخصيات: {json.dumps([{'id': c['id'], 'name': c['name'], 'kind': c['look']['kind']} for c in b['characters']], ensure_ascii=False)}
 {'التعليق مسجل بصوت صاحب القناة: لا تغيّر narration ولا عدد المشاهد.' if locked else ''}
+{('أخطاء سبق إصلاحها في فيديوهات سابقة، تأكد أنها لم تعد: ' + ' | '.join(memory.rules(8))) if memory.rules(8) else ''}
 {('ملاحظات تجاهلها صاحب القناة، لا تكررها: ' + ' | '.join(past)) if past else ''}
 لوحة المشاهد:
 {_sheet(b, film)}
@@ -132,6 +134,11 @@ def measured(b, film, qa, who):
         for i, s in enumerate(S, 1):
             q = F.get(s["sid"])
             if q and s["type"] == "story" and s["actors"] and q["dur"] > 11 and len(s["camera"]) < 2: add(i, f"لقطة واحدة لا تتغير طوال {q['dur']:.0f} ثانية", "سأقسمها إلى لقطة واسعة ثم قريبة", "warn", [{"do": "edit", "sid": s["sid"], "set": {"camera": [{"shot": "wide", "move": "push"}, {"shot": "close", "target": s["actors"][0]["id"], "at": .55}]}}])
+    if who == "motion":
+        for x in (film.get("motion") or {}).get("left", []):
+            if x["scene"] <= len(S): add(x["scene"], x["text"], "سأضبط المشهد: " + memory.CODES[x["code"]][2], "bad", [{"do": "mend", "sid": sid(x["scene"]), "x": x}])
+        for t in film.get("jerks", [])[:4]:
+            if (n := at(t)) and not motion._hot(S[n - 1]): add(n, f"الصورة ترتجف عند الثانية {t:.0f}", "سأجعل الكاميرا أهدأ", "bad", [{"do": "mend", "sid": sid(n), "x": {"code": "wobble", "scene": n, "id": None, "text": ""}}])
     if who == "sound":
         E = film["engines"]; miss = [i for i, (s, e) in enumerate(zip(S, E), 1) if e == "caption" and s["narration"]]
         if miss and len(miss) < len(E):
@@ -152,7 +159,8 @@ def measured(b, film, qa, who):
 ROLE = {
  "story": "دقّق النص والقصة: خطأ لغوي أو نحوي، جملة ركيكة أو مترجمة، تكرار، افتتاحية ضعيفة، قفزة غير مفهومة، سؤال البداية بلا جواب، معلومة مشكوك فيها أو بلا مصدر، فعل يذكره النص ولا تنفذه الشخصيات في actions.",
  "picture": "انظر إلى الإطارات، وقارنها بما يقوله النص. أهم خطأ: الجملة تذكر مكاناً أو شيئاً أو فعلاً لا يُرى في الصورة، أو يظهر شيء لا علاقة له بها. ثم: وجه أو رأس مقصوص، نص متداخل أو خارج الشاشة، شخصية فوق شخصية أو تطفو، أداة مكررة أو مفقودة ذكرها النص، مكان يتغير بلا سبب، خلفية بأسلوب مختلف أو فيها شخص غريب، مشهد فارغ أو مظلم لا يُفهم. للخلفية المعيبة استعمل redraw.",
- "sound": "اسمع التسجيل كاملاً: كلمة منطوقة خطأ، تشكيل يغيّر المعنى، موسيقى تغطي الكلام أو لا تناسب المشهد، مؤثر صوتي مزعج أو في غير مكانه، سرعة غير مريحة، قطع مفاجئ. لإصلاح النطق أعد narration كاملاً مع تشكيل الكلمة أو بديل أسهل لها."}
+ "sound": "اسمع التسجيل كاملاً: كلمة منطوقة خطأ، تشكيل يغيّر المعنى، موسيقى تغطي الكلام أو لا تناسب المشهد، مؤثر صوتي مزعج أو في غير مكانه، سرعة غير مريحة، قطع مفاجئ. لإصلاح النطق أعد narration كاملاً مع تشكيل الكلمة أو بديل أسهل لها.",
+ "motion": "كل صورة فيها أربع لحظات متتابعة من مشهد واحد. تتبّع كل شخصية بينها: تنزلق دون أن تحرك ساقيها، تمشي بعكس وجهها، تلتفت بلا سبب، تختفي أو تقفز من مكان إلى آخر، أكبر من الأبواب والبيوت، جسمها ملتوٍ. وتتبّع الكاميرا: تقترب من شيء لا يهم، تقص رأساً، أو تنزلق الأشجار والبيوت بالنسبة إلى الأرض. وهل يظهر وجه المتكلم؟ الإصلاح بتغيير camera أو actors فقط."}
 
 
 def again(job, name, f):
@@ -176,19 +184,21 @@ def preview(b, film, shots, br, log):
         if not ops or any(o.get("set") == {} for o in ops): continue
         try: z = apply(out, ops)
         except (ApiError, ValueError): continue
-        if len(match.gaps(z)) <= len(match.gaps(out)): out = z; n += 1; log(f"قبل الرسم، المشهد {x['scene']}: {x['problem'][:90]} ← {x['fix'][:110]}")
+        if len(match.gaps(z)) <= len(match.gaps(out)): out = z; n += 1; memory.note(x["problem"], x["fix"], "picture"); log(f"قبل الرسم، المشهد {x['scene']}: {x['problem'][:90]} ← {x['fix'][:110]}")
     if not n: log("نظر المدقق إلى المشاهد قبل الرسم: " + (say or "لا ملاحظات")); return None
     return out
 
 
 def run(job, p):
-    """يُشغّل الثلاثة بالتتابع حتى لا يتجاوزوا الحد المجاني."""
+    """يُشغّل الأربعة بالتتابع حتى لا يتجاوزوا الحد المجاني."""
     b, br = board.number(p["board"]), p["brief"]; film = config.read_json(job.dir / "film.json"); path = job.dir / "video.mp4"
     if not film: raise ApiError("هذا الفيديو صُنع قبل إضافة المدققين. اصنع نسخة جديدة ليدققوها", fatal=True)
     old = p.get("review") or {}; past = [x["problem"] for x in old.get("items", []) if x["st"] == "ignored"] + old.get("past", []); past = list(dict.fromkeys(past))[:12]
     out = {"team": [], "items": [], "past": past, "pending": 0}; qa = p["out"]["qa"]; llm.spent(); facts = [f"- {board.text(f.get('claim'), 200)} — {f.get('url') or 'بلا مصدر'}" for f in b.get("facts") or [] if isinstance(f, dict)]
+    try: film["jerks"] = motion.optical(path, film)
+    except Exception as e: film["jerks"] = []; job.log(f"فحص الارتجاف: {e}")
     for k, w in enumerate(WHO):
-        job.tick(f"{WHO[w]} يفحص الفيديو", .97 + .01 * k); own = [x for x in measured(b, {**film, "engines": []} if br.get("voice") == "none" else film, qa, w) if x["problem"] not in past]; say, by, why = "", "", ""
+        job.tick(f"{WHO[w]} يفحص الفيديو", .96 + .01 * k); own = [x for x in measured(b, {**film, "engines": []} if br.get("voice") == "none" else film, qa, w) if x["problem"] not in past]; say, by, why = "", "", ""
         try:
             if not llm.available("review"): raise ApiError("بلا عقل ذكاء؛ قست ما يُقاس بالأرقام فقط")
             if w == "story": got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + ("\nالحقائق ومصادرها:\n" + "\n".join(facts) if facts else ""), b, film, br, job.log, past))
@@ -196,6 +206,10 @@ def run(job, p):
                 im, cap = shots(path, b, film)
                 try: got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + f"\nالإطارات: {cap}.", b, film, br, job.log, past, im, ("claude", "gemini", "cloudflare", "openrouter")))
                 except ApiError as e: got, why = [], "لم أفحص الصورة: الخدمة مشغولة. اضغط «دقّق مجدداً» بعد دقائق"; job.log(f"مدقق الصورة: {e}")
+            elif w == "motion":
+                self_m = film.get("motion") or {}; im, cap = motion.strips(path, film)
+                try: got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + f"\n{cap}.", b, film, br, job.log, past, im, ("claude", "gemini", "cloudflare", "openrouter"), 3))
+                except ApiError as e: got, why = [], f"قست كل المشاهد بالأرقام، وأصلحت {len(self_m.get('mended', []))} قبل الرسم. النظر إلى الصور تأجّل لأن الخدمة مشغولة"; job.log(f"مدقق الحركة: {e}")
             elif not config.key("gemini"): got, why = [], "السماع يحتاج مفتاح Gemini؛ هذه نتائج القياس فقط"
             else:
                 a = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-t", "600", "-vn", "-ac", "1", "-ar", "24000", "-b:a", "48k", "-f", "mp3", "-"], capture_output=True).stdout
@@ -224,12 +238,22 @@ def fix(pid, ids, make=False):
     pl, p = _open(pid); L = [x for x in p["review"]["items"] if x["st"] == "open" and x["ops"] and (ids == "all" or x["id"] in ids)]; done = 0
     if L: _keep(p)
     for x in L:
-        try: p["board"] = apply(p["board"], x["ops"]); x["st"] = "fixed"; done += 1
+        old9 = p["board"]
+        try: p["board"] = apply(p["board"], x["ops"]); x["st"] = "fixed"; done += 1; remember(x, old9, p["board"])
         except (ApiError, ValueError) as e: x["st"] = "failed"; x["why"] = str(e)[:160]
     if not L and not (make and p["review"]["pending"]): raise ApiError("لا يوجد إصلاح جاهز للتنفيذ", fatal=True)
     p["review"]["pending"] += done; p["title"] = p["board"]["title"]; pl.save(p)
     if make and p["review"]["pending"]: pl.go(pid, "make", draft=bool((p.get("out") or {}).get("draft")))
     return {"done": done, "failed": [x["why"] for x in L if x["st"] == "failed"]}
+
+
+def remember(x, old, new):
+    """ما أُصلح مرة لا يعود: الحركة برمزها، والنطق بتشكيله، والباقي قاعدة للمخرج."""
+    codes = [o["x"]["code"] for o in x["ops"] if o["do"] == "mend"]; memory.seen(codes, new["title"]); said = {}
+    N = {s.get("sid"): s["narration"] for s in new["scenes"]}
+    for s in old["scenes"]:
+        if s.get("sid") in N and N[s["sid"]] != s["narration"]: said |= memory.spell(s["narration"], N[s["sid"]])
+    if not codes and not said: memory.note(x["problem"], x["fix"], x["who"])
 
 
 def ignore(pid, i):

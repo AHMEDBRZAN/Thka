@@ -30,10 +30,26 @@ WHEN = {"day": "bright daylight", "dusk": "sunset", "night": "deep blue moonlit 
 PEOPLE = r"(?i)\b(girls?|boys?|m[ae]n|wom[ae]n|child(ren)?|kids?|person|people|crowd|faces?|portraits?|eyes?|hands?|close-?up|characters?|figures?|silhouettes? of|elders?|sheikh|old man|villagers?|she|he|her|his|reflection|cats?|dogs?)\b"
 
 
+INDOOR = {"room", "library", "office", "palace", "classroom", "lab", "cave", "spaceship"}
+
+
 def backdrop_prompt(prompt, place, when, props=()):
     """وصف خلفية خالية: يحذف كل جملة فيها شخص أو أداة سترسمها الشخصيات فوقها."""
     ban = [re.escape(p) for p in props] + (["trains?", "locomotives?", "tunnels?", "rail(road|way)?s?", "tracks?"] if {"train", "tunnel", "rails"} & set(props) else []) + (["clocks?", "clock faces?"] if "clock" in props else []); ok = [c.strip() for c in re.split(r"[,.;]| with | and ", prompt or "") if c.strip() and not re.search(PEOPLE, c) and not (ban and re.search(r"(?i)\b(" + "|".join(ban) + r")s?\b", c))]
-    return f"empty background scenery: {', '.join(ok[:4]) or PLACE.get(place, place)}, {'' if ok and place == 'city' else PLACE.get(place, place)}, {WHEN.get(when, '')}, eye-level wide view, large empty flat ground across the lower third, deserted, nobody"
+    return f"empty background scenery: {', '.join(ok[:4]) or PLACE.get(place, place)}, {'' if ok and place == 'city' else PLACE.get(place, place)}, {WHEN.get(when, '')}, wide shot from adult eye level, horizon exactly at mid height, doors and furniture at human scale{'' if place in INDOOR else ', buildings and trees rise far above eye level'}, clear empty flat ground in front, deserted, nobody"
+
+
+def horizon(path):
+    """أين خط الأفق في الخلفية؟ (0 أعلى الصورة، 1 أسفلها). عليه تُضبط أحجام الناس."""
+    from . import llm
+    if not config.key("gemini"): return .5
+    def chk(j):
+        v = float(j["y"]); v = v / 100 if v > 1 else v
+        if not 0 < v < 1: raise ValueError("y بين 0 و 1")
+        return v
+    try: v = llm.ask("You measure perspective in pictures. JSON only.", 'Find the eye-level horizon of this picture: where receding parallel lines (roofs, walls, road edges, floor) converge, even if hidden behind buildings. Return {"y": fraction from the top edge, 0 to 1}', js=True, light=True, images=[("image/jpeg", pathlib.Path(path).read_bytes())], temp=0, check=chk)
+    except (ApiError, KeyError, TypeError, ValueError): return .5
+    return round(min(.64, max(.38, v)), 3)
 
 
 def look(path, props=()):

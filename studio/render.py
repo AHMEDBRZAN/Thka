@@ -91,6 +91,7 @@ class Stage:
 
     def shot(self, t, q=.92): return base64.b64decode(self.pg.evaluate("([t,q])=>shot(t,q)", [t, q]))
     def steps(self): return self.pg.evaluate("steps()")
+    def probe(self, fps=6): return self.pg.evaluate("f=>probe(f)", fps)
 
 
 def _segment(args):

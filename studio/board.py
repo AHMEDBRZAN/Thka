@@ -130,7 +130,7 @@ def clean(b, *, style=None):
             if s.get(z) not in (None, ""): q[z] = num(s[z], 0, 36000, 0) if z == "media_start" else re.sub(r"[^\w.\-]", "", str(s[z]))[:80]
         q["fx"] = [f for f in dict.fromkeys(pick(D(x).get("name") if isinstance(x, dict) else x, FX) for x in L(s.get("fx"))) if f][:3]; q["pixel"] = [re.sub(r"[^a-z0-9/\-]", "", str(x))[:50] for x in L(s.get("pixel"))[:2]]
         q["sfx"] = [{"name": pick(D(x).get("name") if isinstance(x, dict) else x, SFX), "on": text(D(x).get("on"), 40), "at": num(D(x).get("at"), 0, 1, None)} for x in L(s.get("sfx"))[:5] if pick(D(x).get("name") if isinstance(x, dict) else x, SFX)]
-        q["key"] = [text(k, 40) for k in L(s.get("key"))[:3]]; q["transition"] = pick(s.get("transition"), TRANS, "fade"); q["hold"] = num(s.get("hold"), 0, 12, 0)
+        q["key"] = [text(k, 40) for k in L(s.get("key"))[:3]]; q["transition"] = pick(s.get("transition"), TRANS, "fade"); q["hold"] = num(s.get("hold"), 0, 12, 0); s.get("calm") is True and q.update(calm=True)
         if out["style"] == "documentary" and t == "image" and i and q["transition"] in ("fade", "iris", "wipe"): q["transition"] = "flash"  # وميض قبل الصورة الأرشيفية
         if pick(s.get("tone"), TONES): q["tone"] = pick(s["tone"], TONES)
         if s.get("wet") is True: q["wet"] = True
@@ -194,7 +194,7 @@ def sense(b):
     return F
 
 
-IDLE = [{"do": "look", "dir": "up"}, {"do": "nod"}, {"do": "look", "dir": "back"}, {"do": "look", "dir": "camera"}, {"do": "shake"}, {"do": "look", "dir": "down"}]
+IDLE = [{"do": "nod"}, {"do": "look", "dir": "down"}, {"do": "nod"}, {"do": "look", "dir": "up"}]  # حركة هادئة لمن ينتظر، بلا التفات
 
 
 def review(b, seconds=None):
@@ -224,9 +224,12 @@ def find_word(on, ws, start=0):
     r = root(t[0]); return next((i for i in range(start, len(N)) if len(r) > 2 and root(N[i]) == r), None)
 
 
+WHO_COL = ["#ffd166", "#7fd8ff", "#ff9f8f", "#a5e887", "#d9b0ff", "#ffc2e2"]  # لون اسم كل شخصية وكلامها
+
+
 def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, images=None, quality=1080, beat=None, end=True):
     """اللوحة + توقيت الكلام = فيلم جاهز للرسم. كل حركة تقع على كلمتها."""
-    W, H = ASPECT[aspect]; k = quality / 1080; W, H = int(W * k) // 2 * 2, int(H * k) // 2 * 2; images = images or {}; t0, scenes, caps, vox = 0., [], [], []
+    W, H = ASPECT[aspect]; k = quality / 1080; W, H = int(W * k) // 2 * 2, int(H * k) // 2 * 2; images = images or {}; t0, scenes, caps, vox = 0., [], [], []; cols = {}; names = {c["id"]: (c["name"], cols.setdefault(c["name"], WHO_COL[len(cols) % len(WHO_COL)])) for c in b["characters"] if c["id"] != "narrator"}
     for i, (s, v) in enumerate(zip(b["scenes"], voices)):
         ws, T = words_of(s["narration"]), v["words"]; lead = .35 if T else .1; tail = .45; need = {"title": 2.4, "number": 2.8, "chart": 3.6, "quote": 3, "list": 1 + 1.1 * len(s.get("items", [])), "timeline": 1.2 + 1.5 * len(s.get("events", [])), "compare": 3.6, "physics": 4, "newspaper": 3.4, "closeup": 2.4}.get(s["type"], 2.2)
         dur = max(lead + v["dur"] + tail, need, s.get("hold", 0), s.get("clip_dur", 0) if not T else 0)
@@ -239,20 +242,23 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
         if s["type"] == "story":
             q["actors"] = []
             for a in s["actors"]:
-                acts = []; m = len(a["actions"])
-                for n, z in enumerate(a["actions"]):
+                acts = []; mine = [z for z in a["actions"] if z["do"] != "talk" or a["id"] == s["speaker"] or not s["narration"]]; m = len(mine)  # لا تتحرك شفتا أحد بصوت غيره
+                for n, z in enumerate(mine):
                     A = 0. if z["do"] == "enter" and not z.get("on") else when(z, dur * (.04 + .8 * n / max(1, m))); o = {**z, "a": round(min(A, dur - .3), 3)}
                     if z["do"] in ("walk", "run", "flee", "dash", "sneak", "enter", "exit"): o["b"] = round(min(dur - .05, A + z["for"]), 3) if z.get("for") else None
                     else: o["b"] = round(min(dur + .3, A + (z.get("for") or max(1.6, dur - A + .3))), 3)
                     acts.append({k2: v2 for k2, v2 in o.items() if k2 not in ("on", "at", "for") and v2 is not None})
+                pv = scenes[-1] if scenes and scenes[-1].get("actors") and scenes[-1]["set"] == s["set"] else None; pa = next((x for x in pv["actors"] if x["id"] == a["id"]), None) if pv else None; low = next((z["do"] for z in (pa or {}).get("actions", []) if z["do"] in ("sit", "sleep", "kneel") and z["b"] >= pv["dur"] - .3), None)
+                for z in acts:  # من كان جالساً يبقى جالساً، ولا يجلس من جديد في كل جملة
+                    if low and z["do"] == low: z["a"] = -1.5; break
                 hold = [z for z in acts if z["do"] not in ("walk", "run", "flee", "dash", "sneak", "enter", "exit", "turn", "look", "nod", "talk", "wink", "spin")]  # وضعية واحدة في كل لحظة
                 for x, y in zip(sorted(hold, key=lambda z: z["a"]), sorted(hold, key=lambda z: z["a"])[1:]): x["b"] = min(x["b"], y["a"] + .15)
                 busy, k = sorted((z["a"], min(dur, z.get("b") or z["a"] + 1.6)) for z in acts), i + len(q["actors"]); cur = .5
                 for A, B in busy + [(dur, dur)]:
-                    while A - cur > 2.2: acts.append({**IDLE[k % len(IDLE)], "a": round(cur + .5, 3), "b": round(cur + 1.7, 3)}); cur += 2.6; k += 1
+                    while A - cur > 3: acts.append({**IDLE[k % len(IDLE)], "a": round(cur + 1, 3), "b": round(cur + 2.2, 3)}); cur += 4; k += 1
                     cur = max(cur, B)
                 q["actors"].append({**a, "actions": acts, "speaks": a["id"] == s["speaker"]})
-            cam = s["camera"] or [{"shot": ["wide", "medium", "wide", "close"][i % 4] if s["actors"] else "wide", "target": s["speaker"] if any(a["id"] == s["speaker"] for a in s["actors"]) else None, "move": ["push", "still", "pan_right", "push"][i % 4]}]
+            cam = s["camera"] or [{"shot": ("medium" if any(a["id"] == s["speaker"] for a in s["actors"]) else ["wide", "medium", "wide", "medium"][i % 4]) if s["actors"] else "wide", "target": s["speaker"] if any(a["id"] == s["speaker"] for a in s["actors"]) else None, "move": "push"}]
             q["camera"] = [{**{k2: v2 for k2, v2 in z.items() if k2 not in ("on", "at") and v2 is not None}, "a": 0 if n == 0 else round(when(z, dur * n / len(cam)), 3)} for n, z in enumerate(cam)]
             q["props"] = [{k2: v2 for k2, v2 in p.items() if k2 not in ("on", "off", "fade")} | ({"fade": round(when({"on": p["fade"]}, dur * .4), 3)} if p.get("fade") else {}) | ({"off": round(when({"on": p["off"]}, dur * .5), 3)} if p.get("off") else {}) | ({"m": round(when(p, .2), 3), "mb": round(min(dur, when(p, .2) + max(3.2, dur * .8)), 3)} if "to" in p else {}) | ({} if "to" in p else {}) | ({"a": round(max(0, when(p, 0) - (.3 if p.get("drop") else 0)), 3)} if p.get("on") and "to" not in p else {}) for p in s["props"]]
             q["camera"] = match.cuts({**s, "actors": q["actors"], "props": q["props"], "camera": q["camera"]}, dur, [lead + T[j][1] + .08 for j in range(len(ws) - 1) if re.search(r"[.!؟?،؛:…]$", ws[j])] if T else [])
@@ -295,13 +301,13 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
         if s.get("sprites"): q["sprites"] = [{**z, "a": round(when(z, dur * .3), 3)} for z in s["sprites"]]
         keys = {j for x in s["key"] if (j := find_word(x, ws)) is not None}; n = 0
         lim = 19 if aspect == "9:16" else 28
-        first = len(caps)
+        first = len(caps); tag = {"who": names[s["speaker"]][0], "c": names[s["speaker"]][1]} if s["speaker"] in names else {}
         while n < len(ws):  # مجموعات من 2 إلى 4 كلمات تنتهي عند علامة وقف
             m = n
             while m < len(ws) - 1 and m - n < 3 and not re.search(r"[.!؟?،؛:…]$", ws[m]) and len(" ".join(ws[n:m + 2])) <= lim: m += 1
             if m == len(ws) - 2 and len(" ".join(ws[n:])) <= lim + 3: m += 1
             a, z = t0 + lead + T[n][0] - .06, t0 + lead + T[m][1] + .22; nx = t0 + lead + T[m + 1][0] - .06 if m + 1 < len(ws) else t0 + dur - .1
-            caps.append({"a": round(max(0, a), 3), "b": round(nx if nx - z < .5 else z, 3), "w": [re.sub(r"[،؛:.]$", "", w) for w in ws[n:m + 1]], "s": [round(t0 + lead + T[j][0], 3) for j in range(n, m + 1)], "k": [j - n for j in range(n, m + 1) if j in keys]}); n = m + 1
+            caps.append({"a": round(max(0, a), 3), "b": round(nx if nx - z < .5 else z, 3), "w": [re.sub(r"[،؛:.]$", "", w) for w in ws[n:m + 1]], "s": [round(t0 + lead + T[j][0], 3) for j in range(n, m + 1)], "k": [j - n for j in range(n, m + 1) if j in keys], **tag}); n = m + 1
         for x, y in zip(caps[first:], caps[first + 1:]):  # لا كلمة يتيمة وحدها
             if len(y["w"]) == 1 and len(x["w"]) >= 3 and y["a"] - x["b"] < .15 and not re.search(r"[.!؟?]$", x["w"][-1]):
                 y["w"].insert(0, x["w"].pop()); t9 = x["s"].pop(); y["s"].insert(0, t9); m9 = len(x["w"]); y["k"] = [k + 1 for k in y["k"]] + ([0] if m9 in x["k"] else []); x["k"] = [k for k in x["k"] if k != m9]; x["b"] = y["a"] = round(t9 - .06, 3)

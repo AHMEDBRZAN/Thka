@@ -1,6 +1,6 @@
 """التعليق الصوتي ومزامنة الكلمات: صوتك أنت، أو صوت آلي مجاني، أو نص على الشاشة فقط."""
 from __future__ import annotations
-import asyncio, base64, difflib, hashlib, io, json, pathlib, re, subprocess, tempfile, wave
+import asyncio, base64, difflib, hashlib, io, json, pathlib, re, subprocess, tempfile, time, wave
 import numpy as np
 from . import config, net, voices
 from .net import ApiError, COOL
@@ -140,10 +140,19 @@ def pieces(text, n=190):
     return [x for x in out + [cur] if x]
 
 
+BEAT = {"at": 0.}
+def paced(gap=6.2):
+    """عشرة طلبات في الدقيقة هو الحد: ننتظر بدل أن نُرفض."""
+    w = BEAT["at"] + gap - time.monotonic()
+    if w > 0: net.nap(w)
+    BEAT["at"] = time.monotonic()
+
+
 def orpheus(text, name="sultan", style=""):
     if not config.key("groq"): raise ApiError("لا يوجد مفتاح Groq", fatal=True)
     X = []
     for t in pieces(text):
+        paced()
         try: r = net.call("POST", "https://api.groq.com/openai/v1/audio/speech", "صوت Orpheus", headers={"Authorization": "Bearer " + config.key("groq")}, timeout=120, max_wait=40, json={"model": "canopylabs/orpheus-arabic-saudi", "input": t, "voice": name, "response_format": "wav"})
         except ApiError as e:
             if "terms" in str(e).lower(): raise ApiError("صوت Orpheus يحتاج موافقتك مرة واحدة: افتح console.groq.com/playground?model=canopylabs/orpheus-arabic-saudi ووافق على الشروط", fatal=True)
@@ -234,13 +243,14 @@ def speak(text, out, *, engine="auto", name="auto", rate="+0%", gender=None, pit
 
 def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dialect="msa", mood=None, log=print, tick=None):
     """كل أسطر الفيديو بخدمة واحدة من أوله إلى آخره. إن نفد حدها في المنتصف أعيد الفيديو كله بالتالية، فلا يتبدل صوت الراوي."""
+    from . import memory
     folder = pathlib.Path(folder); C = {c["id"]: c for c in chars}; best = []
     for e in voices.chain(want, engine):
         if not COOL.ready("tts:" + e): continue
         nar = voices.narrator(e, want); who = voices.cast(e, chars, nar); ton = voices.tints(who, nar, chars); out = []
         for i, l in enumerate(lines):
             if tick: tick(i, e)
-            t = l["text"]
+            t = memory.voiced(l["text"])  # ما صُحح نطقه مرة يُنطق صحيحاً دائماً
             if not words_of(t): out.append(caption(t)); continue
             c = C.get(l.get("speaker")); nm = who[c["id"]] if c else nar; look = c["look"] if c else None
             st = voices.style(dialect, emotion=l.get("emotion"), mood=mood, look=look, narrator=not c, first=i == 0); sm = ton[c["id"]] if c else 0; rt = voices.pace(rate, l.get("emotion")) if c and e != "gemini" else rate

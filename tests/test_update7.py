@@ -31,7 +31,7 @@ def test_cast_is_distinct_and_stable():
 
 def test_order_prefers_real_voices_over_edge():
     assert voices.chain() == ["edge"]; config.save_keys({"gemini": "g" * 20, "groq": "q" * 20, "eleven": "e" * 20}); config.write_json(voices.FILE(), {"eleven": {"eleven:abc": ["m", "x"]}})
-    assert voices.chain() == ["gemini", "orpheus", "edge"] and voices.chain("orpheus:noura")[0] == "orpheus" and voices.chain("eleven:abc")[0] == "eleven" and voices.chain("auto", "none") == []
+    assert voices.chain() == ["orpheus", "gemini", "edge"] and voices.chain("orpheus:noura")[0] == "orpheus" and voices.chain("eleven:abc")[0] == "eleven" and voices.chain("auto", "none") == []
 
 
 def test_one_voice_for_whole_film(monkeypatch, tmp_path):
@@ -43,8 +43,8 @@ def test_one_voice_for_whole_film(monkeypatch, tmp_path):
         if "audio/speech" in u: n["o"].append(k["json"]); return R(200, b=W)
         return R(400, {})
     monkeypatch.setattr(net.requests, "request", req); monkeypatch.setattr(net, "nap", lambda s: None); L = [{"text": f"جملة رقم {i} من القصة", "speaker": "man" if i == 1 else "narrator"} for i in range(5)]; log = []
-    V = voice.film(L, tmp_path, chars=CH, log=log.append); assert [v["engine"] for v in V] == ["orpheus"] * 5 and V[1]["voice"] != V[0]["voice"] == V[4]["voice"] and any("لا يتبدل" in x for x in log)
-    assert all(len(v["words"]) == 5 for v in V); k = len(n["o"]); net.COOL.fail("tts:gemini", net.ApiError("x", 429)); voice.film(L, tmp_path, chars=CH, log=log.append); assert len(n["o"]) == k  # محفوظة
+    V = voice.film(L, tmp_path, want="gemini:Charon", chars=CH, log=log.append); assert [v["engine"] for v in V] == ["orpheus"] * 5 and V[1]["voice"] != V[0]["voice"] == V[4]["voice"] and any("لا يتبدل" in x for x in log)
+    assert all(len(v["words"]) == 5 for v in V); k = len(n["o"]); net.COOL.fail("tts:gemini", net.ApiError("x", 429)); voice.film(L, tmp_path, want="gemini:Charon", chars=CH, log=log.append); assert len(n["o"]) == k  # محفوظة
 
 
 def test_gemini_second_way_and_style(monkeypatch):
@@ -168,3 +168,52 @@ def test_blender_arabic(tmp_path, monkeypatch):
     assert engines.scene("blender", {"text": "لا بيت"}, tmp_path, 4, {"bg": "#000000"}, (100, 100), still=True).exists() and seen["text3d"] == v and seen["font"] == "f.ttf"
     engines.scene("blender", {"text": "ألف قصة وفكرة"}, tmp_path, 4, {"bg": "#000000"}, (1080, 1920), still=True); assert seen["text3d"] == engines.shaped("ألف قصة") + "\n" + engines.shaped("وفكرة")
     engines.scene("blender", {"text": "ألف قصة وفكرة"}, tmp_path, 4, {"bg": "#000000"}, (1920, 1080), still=True); assert "\n" not in seen["text3d"]
+
+
+# ---- التحديث 1.9: الحركة والذاكرة والأصوات
+from studio import memory, motion, render
+
+
+def _pr(cams=None, act=None, shots=None, hz=.5, n=24, dur=4.):
+    at = [{"t": i * dur / n, "cam": cams(i) if cams else [1200, 0, 1], "hz": hz, "act": [act(i)] if act else []} for i in range(n)]
+    return [{"i": 0, "dur": dur, "at": at, "shots": shots or [{"a": 0, "shot": "wide", "target": None, "move": "push", "cut": False, "prop": None}]}]
+
+
+def _bd(**k):
+    a = {"id": "a", "x": 50, "actions": []}; return board.clean({"title": "ت", "characters": [{"id": "a", "name": "سعد"}], "scenes": [{"type": "story", "narration": "سار سعد", "speaker": k.pop("speaker", "narrator"), "set": {"name": "village", "time": "day"}, "actors": [a], "camera": [{"shot": "wide", "move": "push"}], **k}]})[0]
+
+
+def _ac(i, **k): return {"id": "a", "x": 1200, "pc": 50, "sx": .5, "top": .4, "face": .48, "foot": .68, "fw": .1, "turn": 1, "v": 0, "low": 0, "kind": "human", **k}
+
+
+def test_motion_reviewer_catches_each_fault():
+    code = lambda pr, b=None: {x["code"] for x in motion.audit(pr, b or _bd())}
+    assert code(_pr(act=lambda i: _ac(i))) == set()
+    assert "giant" in code(_pr(act=lambda i: _ac(i, face=.2)))
+    assert "shaky" in code(_pr(cams=lambda i: [1200 + 60 * (i % 2), 0, 1]))
+    assert "fast" in code(_pr(cams=lambda i: [1200 + 200 * i, 0, 1]))
+    assert "backward" in code(_pr(act=lambda i: _ac(i, v=-300)))
+    assert "dizzy" in code(_pr(act=lambda i: _ac(i, turn=(-1) ** (i // 4))))
+    assert "unseen" in code(_pr(act=lambda i: _ac(i, sx=1.2)), _bd(speaker="a"))
+    q = {"shot": "medium", "target": "a", "move": "push", "prop": None}; assert "jump" in code(_pr(shots=[{**q, "a": 0, "cut": False}, {**q, "a": 2, "cut": True}]))
+    b, ok = motion.mend(_bd(speaker="a"), [{"code": "unseen", "scene": 1, "id": "a", "text": ""}]); assert ok and b["scenes"][0]["camera"][0]["target"] == "a" and board.clean(b)[0]["scenes"][0]["calm"]
+
+
+def test_picture_stays_glued_to_people(tmp_path):
+    from PIL import Image
+    Image.new("RGB", (576, 1024), "#caa").save(tmp_path / "bg.jpg"); b = _bd(camera=[{"shot": "wide", "move": "push"}, {"shot": "medium", "target": "a", "move": "push", "at": .5}]); f, _ = board.compile(b, [{"file": None, "dur": 6., "words": [[0, 1], [1, 2]], "engine": "x"}], aspect="9:16", images={0: "/p/bg.jpg"}, quality=540)
+    with render.Stage(f, tmp_path) as st: P = st.probe()[0]["at"]
+    r = [(a["hz"] - a["act"][0]["foot"]) / a["cam"][2] for a in P]; assert max(r) - min(r) < 1e-6 and not motion.audit([{"dur": 6.5, "shots": [], "at": P} | {"shots": [{"a": 0, "shot": "wide", "target": None, "move": "push", "cut": False, "prop": None}]}], b)
+
+
+def test_memory_is_permanent(monkeypatch, tmp_path):
+    memory.seen(["shaky"], "أ"); memory.seen(["shaky"], "ب"); L = memory.listing(); assert next(x for x in L if x["k"] == "codes:shaky")["n"] == 2 and memory.CODES["shaky"][1] in director.lessons()
+    assert memory.spell("شاب شعر الرجل", "شابَ شَعْرُ الرجل") and "شَعْرُ" in memory.voiced("كان شعر جميل") and memory.voiced("بلا تغيير") == "بلا تغيير"
+    memory.note("خلفية فيها سيارات حديثة في قصة قديمة", "أعدت رسمها"); memory.note("خلفية فيها سيارات حديثة في قصة قديمة", ""); assert [x["n"] for x in memory.book()["notes"]][-1] == 2
+    for x in memory.listing()[::-1]: memory.forget(x["k"])
+    assert memory.listing() == []
+
+
+def test_each_character_has_own_orpheus_voice_and_name_tag():
+    C = [{"id": i, "name": n, "voice": g, "look": {}} for i, n, g in (("a", "سعد", "m"), ("b", "علي", "m"), ("c", "ليلى", "f"), ("d", "نور", "f"))]; w = voices.cast("orpheus", C, "orpheus:sultan"); assert len({*w.values(), "orpheus:sultan"}) == 5
+    f, _ = board.compile(_bd(speaker="a"), [voice.caption("سار سعد")], aspect="9:16"); assert f["captions"][0]["who"] == "سعد"

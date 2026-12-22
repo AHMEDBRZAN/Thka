@@ -186,36 +186,51 @@ def fit(b):
     b["matched"] = 2; return b, F
 
 
+TRAVEL = ("run", "flee", "dash", "walk", "sneak", "enter", "exit")
+
+
 def cuts(s, dur, stops, wide=False):
-    """لقطة جديدة كل 2 إلى 4 ثوانٍ، تبدأ عند وقفة في الكلام، وتنظر إلى من يفعل أو إلى الشيء المذكور."""
-    cam = s["camera"]; times = [c["a"] for c in cam]
+    """قواعد المونتاج: كل قطع له سبب. المتكلم أولاً، ثم من يسمعه، ثم الشيء المذكور. لا لقطة خاطفة ولا قفزة بين لقطتين متشابهتين."""
+    cam = s["camera"]
     if s["type"] != "story": return cam
-    edge = sorted(times) + [dur]; new = []; look = [n for n, _, _ in things(s) if n in {p["name"] for p in s["props"]} and n not in ("rails", "lake", "bridge")]; ids = [a["id"] for a in s["actors"]]; seq = []
-    for n in look[:2]: seq.append({"shot": "close", "prop": n, "move": "push"})
-    for i, a in enumerate(ids[:2]): seq[i * 2:i * 2] = [{"shot": "close" if i else "medium", "target": a, "move": "push"}]
-    if ids: seq.append({"shot": "close", "target": ids[0], "move": "still"})
-    seq.append({"shot": "wide", "move": "pan_right"})
-    if len(seq) == 1: seq.append({"shot": "wide", "move": "push"})
-    far = [(z["a"], z.get("b") or z["a"] + 2) for a in s["actors"] for z in a["actions"] if z["do"] in ("run", "flee", "dash", "walk", "sneak", "enter", "exit")] + [(p.get("m", 0), p.get("mb", dur)) for p in s["props"] if "to" in p]
-    k = 0
+    ids = [a["id"] for a in s["actors"]]; sp = s.get("speaker") if s.get("speaker") in ids else None
+    look = [n for n, _, _ in things(s) if n in {p["name"] for p in s["props"]} and n not in ("rails", "lake", "bridge")]
     blow = next(((a, z) for a in s["actors"] for z in a["actions"] if z["do"] in ("punch", "kick", "power")), None)
     if blow and len(cam) < 3 and dur > 2.6 and (hit := blow[1]["a"] + (.4 if blow[1]["do"] != "power" else .9)) < dur - .5:  # هدوء، وجه، قبضة، ضربة، ثم أثرها
-        me = blow[0]["id"]; other = next((i for i in ids if i != me), me); q = [{"a": 0, "shot": "wide", "move": "orbit"}]
+        me = blow[0]["id"]; other = next((i for i in ids if i != me), me); q = [{"a": 0, "shot": "wide", "move": "push"}]
         if hit > 1.7: q += [{"a": round(hit - 1.05, 3), "shot": "close", "target": other, "move": "push", "cut": True}]
         if hit > .9: q += [{"a": round(hit - .5, 3), "shot": "extreme", "target": me, "move": "crash", "cut": True}]
         q += [{"a": round(hit - .08, 3), "shot": "medium", "target": me, "move": "dutch", "cut": True}]
         if dur - hit > 1.4: q += [{"a": round(hit + .85, 3), "shot": "close", "target": other, "move": "handheld", "cut": True}]
         if dur - hit > 2.8: q += [{"a": round(hit + 1.75, 3), "shot": "wide", "move": "pull", "cut": True}]
         q[0]["a"] = 0; return q
-    drift = ["push", "orbit", "pan_left", "pull", "pan_right", "crane"]
-    for j, c in enumerate(cam):  # لا لقطة ثابتة: أقلها انجراف بطيء
-        if c.get("move", "still") == "still": c["move"] = drift[(j + len(ids) + int(dur * 10)) % 6]
-    for j, (a, z) in enumerate(zip(edge, edge[1:])):
-        cur = a
-        while z - cur > 4.1:
-            c = min([t for t in stops if cur + 1.8 <= t <= min(cur + 3.9, z - 1.4)] or [cur + min(3, (z - cur) / 2)], key=lambda t: abs(t - cur - 2.7)); last = (new or [cam[j]])[-1] if new and new[-1]["a"] > a else cam[j]; q = None
+    hot = any(z["do"] in ("punch", "kick", "power", "dodge") for a in s["actors"] for z in a["actions"]) or bool({"impact", "shockwave", "debris"} & {f if isinstance(f, str) else f["name"] for f in s.get("fx") or []})
+    going = {a["id"]: [(z["a"], z.get("b") or z["a"] + 2) for z in a["actions"] if z["do"] in TRAVEL] for a in s["actors"]}; moving = any(going.values()) or any("to" in p for p in s["props"]); shock = {a["id"] for a in s["actors"] if a.get("emotion") in ("surprised", "scared", "angry")}
+    key = lambda c: (c.get("shot"), c.get("target"), c.get("prop")); C = []
+    for c in sorted(cam, key=lambda c: c["a"]):
+        m = c.get("move", "still"); c = dict(c)
+        if m == "still" or (not hot and (m in ("orbit", "dutch", "handheld") or (m == "crash" and c.get("target") not in shock) or (m in ("pan_left", "pan_right") and not (moving or not ids)))): m = "pull" if len(C) % 3 == 2 else "push"
+        c["move"] = m
+        if C and (c["a"] - C[-1]["a"] < 1.5 and not hot or key(c) == key(C[-1])): continue
+        if C: c["cut"] = True
+        C.append(c)
+    while len(C) > 1 and dur - C[-1]["a"] < 1.4 and not hot: C.pop()
+    C[0]["a"] = 0
+    if s.get("calm"): return C
+    who = sp or max(s["actors"], key=lambda a: len(a["actions"]))["id"] if ids else None; other = next((i for i in ids if i != who), None); seq = []
+    if sp: seq = [{"shot": "medium", "target": sp}, {"shot": "close", "target": sp}] + ([{"shot": "close", "target": other}] if other and dur > 7 else [])
+    else:
+        seq = ([{"shot": "medium", "target": who}] if who else []) + [{"shot": "close", "prop": n} for n in look[:1]] + ([{"shot": "close", "target": who}] if who else []) + ([{"shot": "medium", "target": other}] if other else []) + [{"shot": "wide", "target": None}]
+        if len(seq) == 1: seq = [{"shot": "medium", "target": None}, {"shot": "wide", "target": None}]
+    out, k = [], 0; edge = [c["a"] for c in C] + [dur]
+    for j, c in enumerate(C):
+        out.append(c); cur, z = c["a"], edge[j + 1]
+        while z - cur > 5.6:
+            x = min([t for t in stops if cur + 2.4 <= t <= min(cur + 5, z - 2)] or [cur + min(4.2, (z - cur) / 2)], key=lambda t: abs(t - cur - 3.8)); q = None
             for _ in seq:
                 q = seq[k % len(seq)]; k += 1
-                if (q.get("target"), q.get("prop"), q["shot"]) != (last.get("target"), last.get("prop"), last["shot"]) and not (q["shot"] == "close" and any(x <= c + .4 < y for x, y in far)): break
-            new.append({**q, "a": round(c, 3), "cut": True}); cur = c
-    return sorted(cam + new, key=lambda c: c["a"])
+                if key({"target": None, **q}) != key({"target": None, **out[-1]}) and not (q["shot"] != "wide" and any(u <= x + .4 < v for u, v in going.get(q.get("target"), []))): break
+            else: q = {"shot": "wide", "target": None}
+            if key({"target": None, **q}) == key({"target": None, **out[-1]}): break
+            out.append({**q, "move": "pull" if q["shot"] == "wide" else "push", "a": round(x, 3), "cut": True}); cur = x
+    return out

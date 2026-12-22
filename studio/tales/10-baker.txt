@@ -12,31 +12,34 @@ cast: ali|علي|m|outfit=shirt,top=#6a7a4a,hairStyle=spiky,hair=#2a1a20,skin=ta
 cast: man|علي|m|outfit=coat,top=#6a7a4a,hairStyle=short,hair=#2a1a20,beard=short,skin=tan
 cast: um|أم جاسم|f|outfit=abaya,top=#2a2a33,hat=hijab,hatColor=#2a2a33,lashes=true
 == القصة كاملة
-@ village dawn warm | old Baghdad alley bakery with clay tannur oven glow at dawn
-ر: كل فجر، كان رغيف واحد يختفي من فرن أبي جاسم. :: jasim@40 curious look.back ; +oven@82 ; +bread@58*.6 ; ~wide.jasim.push ; =يختفي
-um: أمسك هذا اللص، وسلّمه للشرطة! :: um@70< angry talk crossarms ; jasim@36 smug ; -prop:bread ; ~medium.um.push ; =اللص
-ر: لكنه كان قد رآه. طفل حافي القدمين، يأخذ رغيفاً واحداً، ولا يأخذ الثاني. :: -um ; -jasim ; ali@78< worried sneak>46 ; -prop:oven ; +bread@22*.6 ; ~wide.ali.push ; =واحداً
-jasim: اللص يأخذ ما يستطيع. هذا يأخذ ما يحتاج. :: jasim@36 sad talk ; um@70< curious ; -ali ; -prop:bread ; ~close.jasim.push ; =يحتاج
-@ village dawn cold | old Baghdad alley bakery at blue dawn, empty table outside
-ر: في الفجر التالي، وضع الرغيف خارج الفرن، وبجانبه قطعة جبن، وأغلق الباب. :: -um ; jasim@28 happy give=bread ; +door@84 ; ~wide.jasim.push ; !door#الباب ; =جبن
-ر: ومن خلف الشباك، رأى الطفل يجلس، ويقسم الرغيف نصفين، ويخبئ نصفاً. :: -jasim ; ali@36 sad carry=bread sit ; ~medium.ali.push ; =نصفين
-ر: كان عنده من ينتظره. :: ali@36 determined run>112 ; ~wide.ali.pan_right ; =ينتظره
-ر: فصار أبو جاسم يضع رغيفين. ثم صار يترك الباب مفتوحاً، ليدفأ الطفل. :: jasim@66< happy ; ali@30 shy carry=none sit ; -prop:door ; +oven@90 ; ~wide.ali.push ; =رغيفين
-ر: لم يتكلما أبداً. كان الطفل يراقب يديه كيف تعجنان، ثم يذهب. :: jasim@64< neutral push ; ali@32 curious ; ~medium.ali.push ; =يراقب
-ر: وفي يوم، لم يأت. ولا في اليوم الذي بعده. :: -ali ; jasim@50 sad look.back sigh ; +table@24 ; ~wide.jasim.pull ; =يأت
-@ village dusk cold | old Baghdad alley with a closed worn bakery, evening
-ر: مرّت خمس عشرة سنة. شاب شعر أبي جاسم، وضعف بصره. :: -jasim ; old@44 tired walk>50 sigh ; -prop:table ; ~medium.old.push ; =بصره
+@ village dawn warm | narrow old Baghdad alley, tall brick houses with wooden shanasheel balconies, dawn light
+ر: كل فجر، كان رغيف واحد يختفي من فرن أبي جاسم. :: jasim@40 curious look.down ; +oven@82 ; +bread@58*.6 ; ~wide.jasim.push ; =يختفي
+um: نقص الرغيف مرة أخرى! أمسك هذا اللص، وسلّمه للشرطة! :: um@70< angry talk point ; jasim@36 neutral ; -prop:bread ; ~medium.um.push ; =اللص
+jasim: رأيته يا أم جاسم. طفل حافي القدمين. :: jasim@36 sad talk ; um@70< surprised ; ~medium.jasim.push ; =حافي
+um: وتركته يهرب؟ :: um@70< surprised talk ; jasim@36 sad ; ~close.um.push ; =يهرب
+jasim: كان أمامه عشرون رغيفاً، ولم يأخذ إلا واحداً. اللص يأخذ ما يستطيع. هذا يأخذ ما يحتاج. :: jasim@36 sad talk ; um@70< curious ; ~medium.jasim.push ; =يحتاج
+@ village dawn cold | narrow old Baghdad alley, tall brick houses with wooden shanasheel balconies, blue dawn
+ر: في الفجر التالي، وضع الرغيف خارج الفرن، وبجانبه قطعة جبن. :: -um ; -prop:oven ; jasim@28 happy give=bread ; +door@84 ; ~wide.jasim.push ; =جبن
+jasim: كُل يا بني. أنا لم أرَ شيئاً. :: jasim@28 happy talk ; ~medium.jasim.push ; !door#شيئاً ; =شيئاً
+ر: وجاء الطفل. قسم الرغيف نصفين، وخبّأ نصفاً في ثوبه. :: -jasim ; ali@36 sad carry=bread sit ; ~medium.ali.push ; =نصفين
+ali: هذا لي، وهذا لأختي. :: ali@36 happy talk carry=bread sit ; ~close.ali.push ; =لأختي
+ر: فصار أبو جاسم يضع رغيفين. ثم صار يترك الباب مفتوحاً، ليدفأ الطفل. :: ali@30 shy carry=none sit ; jasim@66< happy ; -prop:door ; +oven@90 ; ~wide.ali.push ; =رغيفين
+jasim: ما اسمك يا بني؟ :: jasim@66< happy talk ; ali@30 shy sit ; ~medium.jasim.push ; =اسمك
+ali: علي. :: ali@30 shy talk sit ; jasim@66< happy ; ~close.ali.push ; =علي
+ر: وفي يوم، لم يأت علي. ولا في اليوم الذي بعده. :: -ali ; jasim@60< sad sigh ; +table@24 ; ~wide.jasim.pull ; =يأت
+@ village dusk cold | narrow old Baghdad alley, tall brick houses with wooden shanasheel balconies, evening
+ر: مرّت خمس عشرة سنة. شاب شعر أبي جاسم، وضعف بصره. :: -jasim ; old@38 tired sigh ; -prop:table ; ~medium.old.push ; =بصره
 um: احترقت يدك اليوم مرتين. حان وقت أن تغلق الفرن. :: um@70< sad talk ; old@38 sad ; ~medium.um.push ; =تغلق
-old: من يخبز للناس إن أغلقته؟ :: old@38 sad talk ; um@70< cry ; ~close.old.push ; =للناس
-ر: تلك الليلة، وضع المفتاح تحت الباب، ونام حزيناً. :: -um ; old@40 sad give=key ; +door@84 ; ~close.old.pull ; =المفتاح
-@ village dawn warm | old Baghdad alley bakery with clay tannur oven glow at dawn, bread
-ر: وفي الفجر، أيقظته رائحة خبز ساخن! :: -prop:oven ; old@34 surprised jump#خبز ; ~close.old.crash#خبز ; =رائحة
-ر: ركض إلى الفرن. النار مشتعلة، والخبز مرتّب كما كان يرتّبه هو تماماً. :: old@10 surprised walk>30 ; +oven@80 ; +bread@54*.6 ; *embers ; ~wide.old.push ; =تماماً
-old: من هنا؟ :: old@36 scared talk ; ~medium.old.still
-ر: خرج شاب، وعلى ثوبه طحين. ووضع أمامه رغيفاً، وقطعة جبن. :: man@112< happy walk>66 give=bread#ووضع ; old@32 curious ; -prop:bread ; ~medium.man.push ; !heartbeat#جبن ; =جبن
-man: كنت أسرق منك رغيفاً كل فجر، لي ولأختي. :: man@64< cry talk ; old@34 surprised ; ~close.man.push ; =ولأختي
-man: ثم صرت تتركه لي، كأنك لا تعرف. وكنت أعرف أنك تعرف. :: man@62< cry talk ; old@36 cry ; ~close.man.push ; =تعرف
-old: وأين تعلمت هذا الخبز؟ :: old@36 cry talk ; man@62< happy ; ~medium.old.still ; =تعلمت
-man: من هنا. من ذلك المكان الدافئ، قرب الباب. :: man@62< happy talk point ; old@36 happy ; ~medium.man.push ; =الدافئ
-ر: ومنذ ذلك اليوم، لم يُغلق الفرن. وكل فجر، يوضع في الخارج رغيفان، لمن يحتاج. :: old@36 happy sit ; man@64< happy push ; +oven@92 ; +bread@50*.6 ; *embers ; ~wide.man.crane ; =رغيفان
-ر: الخير الذي تفعله بصمت، يعرف طريق العودة. :: old@40 happy look.camera ; man@64< happy ; ~medium.old.pull ; =العودة
+old: ومن يخبز للناس إن أغلقته؟ :: old@38 sad talk ; um@70< sad ; ~close.old.push ; =للناس
+ر: تلك الليلة، وضع المفتاح تحت الباب، ونام حزيناً. :: -um ; old@38 sad give=key ; +door@84 ; ~medium.old.pull ; =المفتاح
+@ village dawn warm | narrow old Baghdad alley, tall brick houses with wooden shanasheel balconies, dawn light
+ر: وفي الفجر، أيقظته رائحة خبز ساخن! :: -prop:oven ; old@34 surprised ; ~close.old.push ; =رائحة
+old: من أشعل فرني؟ :: old@34 scared talk ; +oven@84 ; +bread@58*.6 ; *embers ; ~wide.old.push ; =فرني
+ر: خرج شاب، وعلى ثوبه طحين. ووضع أمامه رغيفاً، وقطعة جبن. :: man@112< happy walk>66 give=bread#ووضع ; old@34 curious ; -prop:bread ; ~wide.man.push ; !heartbeat#جبن ; =جبن
+old: من أنت يا بني؟ :: old@34 curious talk ; man@66< happy ; ~medium.old.push ; =أنت
+man: كنت أسرق منك رغيفاً كل فجر، لي ولأختي. :: man@66< sad talk ; old@34 surprised ; ~medium.man.push ; =ولأختي
+man: ثم صرت تتركه لي، كأنك لا تعرف. وكنت أعرف أنك تعرف. :: man@66< cry talk ; old@34 cry ; ~close.man.push ; =تعرف
+old: علي! وأين تعلمت هذا الخبز؟ :: old@34 happy talk ; man@66< happy ; ~close.old.push ; =علي
+man: هنا، يا عم. من ذلك المكان الدافئ، قرب الباب. :: man@66< happy talk ; old@34 happy ; ~medium.man.push ; =الدافئ
+ر: ومنذ ذلك اليوم، لم يُغلق الفرن. وكل فجر، يوضع في الخارج رغيفان، لمن يحتاج. :: old@34 happy ; man@62< happy ; +oven@92 ; +bread@48*.6 ; *embers ; ~wide.man.push ; =رغيفان
+ر: الخير الذي تفعله بصمت، يعرف طريق العودة. :: old@34 happy ; man@62< happy ; ~medium.old.pull ; =العودة

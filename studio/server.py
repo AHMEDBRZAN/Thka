@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, channel, config, director, inputs, llm, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
+from . import board, channel, config, director, inputs, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -208,6 +208,8 @@ def pfile(i, f):
     return send_file(p, conditional=True, as_attachment="dl" in request.args, download_name=f"{t}{'' if f == 'video.mp4' else ' ' + p.stem}{p.suffix}") if p.exists() else (jsonify(error="غير موجود"), 404)
 
 
+@app.post("/api/memory/forget")
+def mem_forget(): from_ = str((request.get_json(silent=True) or {}).get("k", "")); memory.forget(from_); return jsonify(ok=True)
 @app.post("/api/lessons/<int:i>/forget")
 def lesson_forget(i): channel.forget(i); return jsonify(ok=True)
 @app.get("/api/stories")
@@ -221,7 +223,7 @@ def ideas(): t = board.text((request.get_json() or {}).get("topic"), 200); retur
 @app.post("/api/analytics")
 def analytics(): return jsonify(channel.analyze(request.files["file"].stream.read(8_000_000).decode("utf-8-sig", "ignore")))
 @app.get("/api/channel")
-def ch(): m = channel.memory(); return jsonify(lessons=[x["t"] for x in m.get("lessons", [])], stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
+def ch(): m = channel.memory(); return jsonify(memory=memory.listing(), lessons=[x["t"] for x in m.get("lessons", [])], stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
 
 
 def run(host="127.0.0.1", port=7860, open_browser=True):

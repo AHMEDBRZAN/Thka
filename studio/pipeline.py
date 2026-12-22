@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, channel, config, director, images, inputs, llm, match, net, publish, qa, render, review, skills, tales, voice, voices
+from . import audio, board, channel, config, director, images, inputs, llm, match, memory, motion, net, publish, qa, render, review, skills, tales, voice, voices
 from .adapters import engines
 from .net import ApiError
 
@@ -168,21 +168,27 @@ class Job:
         if track: beat, how = audio.beats(track); self.log(f"إيقاع موسيقاك: {len(beat)} نبضة ({how})")
         elif mood != "none": beat = 60 / audio.MOODS[mood][0]
         # 2) الصور، ثم نظرة على كل مشهد قبل رسم الفيديو كاملاً
-        orig = b; seen = False
+        orig = b; seen = False; mended = []; tries = 0; left = []
         while True:
             b = copy.deepcopy(orig); S = b["scenes"]; V2 = list(V); imgs, cr = self.art(b, br, V2, w, conf, W, H, pal)
-            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")} | ({"next": "الجزء القادم: " + n9} if (n9 := (br.get("tale") or br.get("saga") or {}).get("next")) else {}), palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b)
+            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")} | ({"next": "الجزء القادم: " + n9} if (n9 := (br.get("tale") or br.get("saga") or {}).get("next")) else {}), palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b); film["horizon"] = {f"img{i}": c["hz"] for i, c in cr.items() if c.get("hz")}
             with render.Stage(film, self.dir) as st:
                 st.shot(min(1, film["dur"] / 2)); steps = st.steps()
                 if st.errors: raise RuntimeError("خطأ في الرسم: " + st.errors[0])
                 shots = [] if seen or orig.get("previewed") else [st.shot(q["start"] + q["dur"] * .55) for q in film["scenes"][:-1]]
                 for x in st.warnings: self.log(x)
+                left = motion.audit(st.probe(), b)
+            if left and tries < 4:  # المدقق الرابع: يقيس ويصلح قبل أن يُرسم إطار واحد
+                self.tick("مدقق الحركة يفحص الشخصيات والكاميرا", .3); tries += 1; b9, ok = motion.mend(orig, left)
+                if ok:
+                    for x in ok: self.log(f"مدقق الحركة، المشهد {x['scene']}: {x['text']} ← أصلحته")
+                    mended += ok; orig = b9; patch(self.id, board=orig); continue
             if not shots or not llm.available("review"): break
             self.tick("المدقق ينظر إلى المشاهد قبل الرسم", .31); seen = True; b9 = review.preview(orig, film, shots, br, self.log)
             if b9 is not False: orig["previewed"] = 1; patch(self.id, board=orig)
             if not b9: break
             orig = b9; orig["previewed"] = 1; patch(self.id, board=orig, undo=([{"board": p["board"], "review": p.get("review") or {"team": [], "items": [], "past": [], "pending": 0}}] + (p.get("undo") or []))[:5])
-        p["board"] = orig
+        p["board"] = orig; memory.seen(sorted({x["code"] for x in mended}), b["title"]); self.log(f"مدقق الحركة: فحص {len(S)} مشهداً، أصلح {len(mended)}، وبقي {len(left)}")
         self.tick(f"أرسم {film['dur']:.0f} ثانية", .32); v0 = w / "video.mp4"; last = [0]
         def pr(x):
             self.tick(None, .32 + .52 * x if x - last[0] > .01 else None); last[0] = x if x - last[0] > .01 else last[0]
@@ -194,7 +200,7 @@ class Job:
         self.tick("أفحص الفيديو", .92); rep = qa.check(out, film); self.tick("أجهّز حزمة النشر", .96); pk = b.get("youtube") or director.simple_pack(b); th = publish.thumbs(film, b, self.dir, pk.get("thumb_text") or [b["title"]], pk.get("thumb_scene", 0)); pk = publish.write(b, film, self.dir, pk, cr.values(), channel.similarity(b, self.id), br, kind)
         if not br["draft"]: channel.remember(self.id, b, (p.get("concepts") or {}).get("concepts", [{}])[(p.get("concepts") or {}).get("best", 0)].get("world", ""))
         n = sum(r["s"] == "bad" for r in rep); self.log(f"انتهى خلال {(time.time() - t0) / 60:.1f} دقيقة"); v0.unlink(missing_ok=True)
-        config.write_json(self.dir / "film.json", {"dur": film["dur"], "captions": film["captions"], "draft": br["draft"], "engines": [v["engine"] for v in V2], "scenes": [{"sid": s["sid"], "start": q["start"], "dur": q["dur"], "talk": v["dur"] if v["words"] else 0} for s, q, v in zip(p["board"]["scenes"], film["scenes"], V2)]})
+        config.write_json(self.dir / "film.json", {"dur": film["dur"], "tall": film["h"] > film["w"], "motion": {"left": left, "mended": mended}, "captions": film["captions"], "draft": br["draft"], "engines": [v["engine"] for v in V2], "scenes": [{"sid": s["sid"], "start": q["start"], "dur": q["dur"], "talk": v["dur"] if v["words"] else 0} for s, q, v in zip(p["board"]["scenes"], film["scenes"], V2)]})
         patch(self.id, out={"dur": film["dur"], "size": out.stat().st_size, "thumbs": th, "qa": rep, "publish": pk, "draft": br["draft"], "at": time.time()}, step="review")
         self.review(); n = sum(r["s"] == "bad" for r in rep)
         patch(self.id, status="done", stage="جاهز" if not n else f"جاهز مع {n} مشاكل للمراجعة", progress=1)
@@ -280,6 +286,8 @@ class Job:
                 if sp not in got and (z := [x for x in kin if x[0] == sp]):  # انتهت الحصة: أقرب مكان شبيه من القصة نفسها
                     D = set(desc.split()); borrow(sp, max(z, key=lambda x: len(D & set(x[1].split()))), k0); self.log("لا صورة جديدة الآن؛ استعملت خلفية شبيهة من جزء آخر")
                 if sp in got: ref = ref or got[sp][0]
+            for f, c in got.values():  # خط الأفق يُقاس مرة ويُحفظ مع الخلفية
+                if "hz" not in c: c["hz"] = images.horizon(f); config.write_json(f.with_suffix(".json"), c)
             done = sum(len(spots[k]) for k in got); total = sum(map(len, spots.values()))
             if done * 2 >= total:
                 for sp in got:
@@ -289,7 +297,7 @@ class Job:
         return imgs, cr
 
     def review(self):
-        """المدققون الثلاثة يفحصون الملف النهائي. تعثّرهم لا يضيّع الفيديو."""
+        """المدققون الأربعة يفحصون الملف النهائي. تعثّرهم لا يضيّع الفيديو."""
         p = load(self.id); alone = p["progress"] < .9
         if not p.get("out"): raise ApiError("اصنع الفيديو أولاً", fatal=True)
         try: r = review.run(self, p); patch(self.id, review=r)

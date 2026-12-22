@@ -149,7 +149,8 @@ def _used(stage, used, log):
 
 def lessons():
     """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
-    L = channel.lessons(); return "\n\n# دروس من طلبات صاحب القناة السابقة، التزم بها حين تنطبق\n" + "\n".join("- " + x for x in L) if L else ""
+    from . import memory
+    L = list(dict.fromkeys(memory.rules() + channel.lessons())); return "\n\n# أخطاء سبق اكتشافها وإصلاحها، ودروس من صاحب القناة: لا تكررها\n" + "\n".join("- " + x for x in L) if L else ""
 
 
 def guide(name): f = skills.BUILTIN / f"{name}.md"; return f.read_text("utf8") if f.exists() else ""

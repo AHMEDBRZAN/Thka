@@ -314,7 +314,7 @@ def test_three_reviewers_and_fix(monkeypatch):
         if "صاحب القناة على لوحة" in sys: return k["check"]({"say": "صار ليلاً", "ops": [{"do": "edit", "scene": 3, "set": {"set": {"time": "night"}}}]})
         k["log"]("العقل: gemini / test"); return k["check"]({"summary": "جيد", "issues": [{"scene": 2, "problem": "القفل غير واضح " + str(len(asked)), "fix": "سأغيّره", "ops": [{"do": "edit", "scene": 2, "set": {"object": "watch"}}]}]})
     monkeypatch.setattr(llm, "ask", ask); job.make(); q = pl.load(i)
-    assert q["status"] == "done" and len(q["review"]["team"]) == 3 and all(t["seen"] for t in q["review"]["team"]) and asked[1][1] == ["image/jpeg"] * 3 and asked[2][1] == ["audio/mpeg"]
+    assert q["status"] == "done" and len(q["review"]["team"]) == 4 and all(t["seen"] for t in q["review"]["team"]) and asked[1][1] == ["image/jpeg"] * 3 and asked[2][1] == ["audio/mpeg"]
     x = next(x for x in q["review"]["items"] if x["ops"] and x["scene"] == 2); r = c.post(f"/api/projects/{i}/fix", json={"ids": [x["id"]]}, headers=H).get_json(); assert r == {"done": 1, "failed": []}
     q = pl.load(i); assert q["board"]["scenes"][1]["object"] == "watch" and q["review"]["pending"] == 1 and q["status"] == "done"
     y = next(x for x in q["review"]["items"] if x["st"] == "open"); c.post(f"/api/projects/{i}/ignore", json={"id": y["id"]}, headers=H)
@@ -331,7 +331,7 @@ def test_review_failure_keeps_video(monkeypatch):
 
 def test_reviewers_without_brain():
     b = _doc(); p = pl.create({"topic": "x", "board": b, "voice": "none"}); pl.patch(p["id"], brief={**p["brief"], "draft": True}); pl.Job(p["id"]).make(); q = pl.load(p["id"])
-    assert q["status"] == "done" and len(q["review"]["team"]) == 3 and not any(t["seen"] for t in q["review"]["team"])
+    assert q["status"] == "done" and len(q["review"]["team"]) == 4 and not any(t["seen"] for t in q["review"]["team"])
 
 
 # ---------- المطابقة: لوحتان حقيقيتان فشلتا سابقاً
@@ -385,7 +385,7 @@ def test_preview_fixes_picture_before_render(monkeypatch):
         return k["check"]({"summary": "ملاحظة", "issues": [{"scene": 3, "problem": "المشهد نهار", "fix": "ليل", "ops": [{"do": "edit", "scene": 3, "set": {"set": {"time": "night"}, "narration": "نص آخر"}}, {"do": "delete", "scene": 1}]}] if pre else []})
     monkeypatch.setattr(llm, "ask", ask); pl.Job(p["id"]).make(); q = pl.load(p["id"]); s = q["board"]["scenes"]
     assert n[0] == 3 and len(s) == 3 and s[2]["set"]["time"] == "night" and s[2]["narration"] == "وقف الحارس حائراً" and q["undo"] and q["board"]["previewed"]
-    k = len(n); pl.Job(p["id"]).make(); assert len(n) == k + 3  # لا يعيد النظرة على اللوحة نفسها
+    k = len(n); pl.Job(p["id"]).make(); assert len(n) == k + 4  # لا يعيد النظرة على اللوحة نفسها
 
 
 def test_busy_reviewer_retries_and_says_so(monkeypatch):

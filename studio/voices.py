@@ -13,9 +13,9 @@ Kore f راوية حازمة|Sulafat f دافئة للقصص|Gacrux f ناضجة
 GEMINI = {n: (g, d) for n, g, d in (x.split(" ", 2) for x in _G.replace("\n", "|").split("|"))}
 ORPHEUS = {"sultan": ("m", "سلطان"), "fahad": ("m", "فهد"), "abdullah": ("m", "عبدالله"), "noura": ("f", "نورة"), "lulwa": ("f", "لولوة"), "aisha": ("f", "عائشة")}
 HAMSA = {"Lyali": ("f", "ليالي، عراقية"), "Fatma": ("f", "فاطمة، عراقية")}
-ORDER = ["gemini", "orpheus", "hamsa", "eleven", "edge"]
-INFO = {"gemini": ("Gemini", "gemini", "الأفضل مجاناً. ثلاثون صوتاً يفهم النبرة واللهجة. حده اليومي محدود، وGoogle قد تراجع نصوص الخطة المجانية"),
-        "orpheus": ("Orpheus سعودي عبر Groq", "groq", "ستة أصوات سعودية طبيعية مجانية بحد يومي. يلزم مرة واحدة أن توافق على شروط النموذج في موقع Groq"),
+ORDER = ["orpheus", "gemini", "hamsa", "eleven", "edge"]
+INFO = {"gemini": ("Gemini", "gemini", "ثلاثون صوتاً يفهم النبرة واللهجة. حده اليومي محدود، وGoogle قد تراجع نصوص الخطة المجانية"),
+        "orpheus": ("Orpheus سعودي عبر Groq", "groq", "الأول في الترتيب: ستة أصوات سعودية طبيعية مجانية، صوت لكل شخصية، بحد يومي نحو مئة جملة. يلزم مرة واحدة أن توافق على شروط النموذج في موقع Groq"),
         "hamsa": ("همسة — أصوات عراقية", "hamsa", "أصوات عراقية حقيقية. تحتاج مفتاحاً من tryhamsa.com، وله رصيد بداية ثم يصير مدفوعاً"),
         "eleven": ("ElevenLabs", "eleven", "الأقوى تمثيلاً. الخطة المجانية لا تسمح بالاستعمال التجاري؛ لقناة تربح تحتاج الخطة المدفوعة"),
         "edge": ("Edge — باسل ورنا وكل العرب", None, "32 صوتاً عربياً بلا مفتاح، أولها باسل ورنا. يعمل وحده حين ينتهي الحد المجاني لغيره. نبرته أبسط، وشروط استعماله التجاري غير واضحة")}
@@ -92,6 +92,7 @@ def cast(e, chars, nar):
             if l.get("scale", 1) < .85: pref = ["gemini:Leda", "gemini:Zephyr"] if g == "f" else ["gemini:Puck", "gemini:Sadachbia"]
             elif l.get("beard") == "long" or l.get("hair", "").lower() in ("#d8d4cc", "#ffffff", "#e8e4da"): pref = ["gemini:Gacrux"] if g == "f" else ["gemini:Algenib", "gemini:Schedar"]
             else: pref = ["gemini:Aoede", "gemini:Despina", "gemini:Erinome", "gemini:Kore"] if g == "f" else ["gemini:Orus", "gemini:Achird", "gemini:Iapetus", "gemini:Fenrir"]
+        elif e == "orpheus": pref = ["orpheus:aisha", "orpheus:lulwa", "orpheus:noura"] if g == "f" else (["orpheus:abdullah", "orpheus:fahad"] if l.get("scale", 1) < .85 or l.get("beard", "none") in ("none", "", "short") else ["orpheus:fahad", "orpheus:abdullah"]) + ["orpheus:sultan"]
         elif e == "edge": pref = [k for k in pool if k[:5] == nar[:5]] + pool
         free = [k for k in pref + pool if k not in used]; k = next((k for k in pref if k not in used), None) or (free[zlib.crc32(c["id"].encode()) % len(free)] if free else min([k for k in pool if k != nar] or pool, key=lambda k: list(out.values()).count(k))); out[c["id"]] = k; used.add(k)
     return out
