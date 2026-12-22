@@ -117,3 +117,18 @@ def test_parts_of_one_story_are_not_repetition(monkeypatch):
     a["title"] = "كنز الحلم — الجزء 1: أ"; b["title"] = "كنز الحلم — الجزء 2: ب"
     monkeypatch.setattr(channel, "memory", lambda: {"episodes": [{"id": "x", "title": a["title"], "sig": list(channel.sig(a))}]})
     assert channel.similarity(b, "y")[0] == 0 and match.gaps(b) == []
+
+
+def test_parts_share_their_places(tmp_path, monkeypatch):
+    """البيت في الجزء الثالث هو بيت الجزء الأول، حتى لو انتهت حصة الصور."""
+    from studio import config, images, pipeline as pl
+    monkeypatch.setattr(config, "PROJECTS", tmp_path); monkeypatch.setattr(config, "key", lambda n: "x"); N = []
+    def fake(pr, f, **k): N.append(pr); f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b"jpg"); return {"source": "s", "license": "l"}
+    monkeypatch.setattr(images, "get", fake); monkeypatch.setattr(images, "look", lambda *a: True)
+    def art(n):
+        p = pl.tale({"tale": {"id": "dream", "n": n}}); w = tmp_path / p["id"] / "work"; w.mkdir(exist_ok=True)
+        return p, pl.Job(p["id"]).art(p["board"], p["brief"], [{"dur": 3, "words": []}] * 40, w, config.settings(), 1080, 1920, {})
+    p1, (im, _) = art(1); assert len(im) == len(p1["board"]["scenes"]); a = len(N); assert a == 4
+    monkeypatch.setattr(images, "get", lambda *a, **k: N.append(1))
+    p3, (im, _) = art(3); S = p3["board"]["scenes"]
+    assert {(s["set"]["name"], s["set"]["time"]) for i, s in enumerate(S) if i in im} >= {("village", "dusk"), ("village", "night"), ("desert", "day")}

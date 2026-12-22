@@ -99,7 +99,7 @@ def horde(prompt, asp, seed, ref):
                  "params": {"width": w, "height": hh, "steps": 24, "n": 1, "seed": str(seed), "sampler_name": "k_euler_a"}}).json()
     i = j.get("id")
     if not i: raise ApiError("AI Horde: لم يُقبل الطلب")
-    end = time.time() + 300
+    end = time.time() + 120  # متطوعون: إن طال الدور فالبديل المرسوم أسرع
     while time.time() < end:
         net.nap(6); c = net.call("GET", base + "generate/check/" + i, "AI Horde", headers=dict(h)).json()
         if c.get("faulted") or c.get("is_possible") is False: raise ApiError("AI Horde: لا يوجد متطوع متاح")
@@ -110,7 +110,7 @@ def horde(prompt, asp, seed, ref):
             return (net.download(s, who="AI Horde") if s.startswith("http") else _b64(s)), f"{g[0].get('model', 'Stable Diffusion')} عبر AI Horde", "رخصة النموذج"
     try: net.call("DELETE", base + "generate/status/" + i, "AI Horde", headers=dict(h), tries=1)
     except ApiError: pass
-    raise ApiError("AI Horde: طال الانتظار أكثر من 5 دقائق")
+    raise ApiError("AI Horde: طال الانتظار أكثر من دقيقتين")
 
 
 def commons(query, asp, seed, ref):

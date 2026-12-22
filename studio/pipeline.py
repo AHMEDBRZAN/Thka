@@ -213,6 +213,33 @@ class Job:
             out.append({**v, "file": str(g), "dur": v["dur"] / k, "words": [[a / k, z / k] for a, z in v["words"]]})
         self.log(f"سرّعت التعليق {k - 1:.0%} ليقترب من {br['seconds']} ثانية"); return out
 
+    @staticmethod
+    def spots(S, skip=()):
+        out = {}
+        for i, s in enumerate(S):
+            if s["type"] == "story" and i not in skip: out.setdefault((s["set"]["name"], s["set"]["time"]), []).append(i)
+        return out
+
+    @staticmethod
+    def spot(S, ix, sp, t9, br, style):
+        """وصف خلفية المكان وبصمتها. (الوصف، ملف الخلفية بلا امتداد، الأدوات)"""
+        pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix)
+        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else [])).encode()).hexdigest()[:14], pr9, desc, rr
+
+    def kin(self, br, style):
+        """خلفيات جاهزة من أجزاء القصة نفسها: البيت يبقى البيت نفسه، ولا تُصرف حصة الصور مرتين."""
+        me = br.get("tale") or br.get("saga"); out = []
+        if not me: return out
+        for d in sorted(config.PROJECTS.iterdir()):
+            q = config.read_json(d / "project.json") if d.name != self.id else None; o = q and (q["brief"].get("tale") or q["brief"].get("saga"))
+            if not (o and o["id"] == me["id"] and q.get("board") and q["brief"]["aspect"] == br["aspect"] and q["board"]["style"] == style): continue
+            S = q["board"]["scenes"]
+            for sp, ix in self.spots(S).items():
+                for t9 in range(4):
+                    _, k, _, desc, _ = self.spot(S, ix, sp, t9, q["brief"], style); f = d / "work" / f"{k}.jpg"; c = config.read_json(f.with_suffix(".json"))
+                    if c and c.get("ok") and f.exists(): out.append((sp, desc, f, c)); break
+        return out
+
     def art(self, b, br, V, w, conf, W, H, pal):
         """صور ومقاطع وخلفيات المشاهد. كلها محفوظة، فإعادة النداء سريعة."""
         S = b["scenes"]; cr = {}; imgs = {}; keyed = bool((config.key("cloudflare") and config.key("cloudflare_account")) or config.key("pollinations") or config.key("huggingface") or conf["images"]["local_url"]); ref = None; mode = br["images"]
@@ -234,22 +261,24 @@ class Job:
                 try: f = w / f"fx{i}_{n}.png"; me = engines.pixel(eid, f); s.setdefault("sprites", []).append({"sheet": f"fx{i}_{n}", "url": f"/p/work/{f.name}", "meta": me, "x": 50, "y": 72, "scale": 5})
                 except (ApiError, OSError, KeyError, subprocess.SubprocessError) as e: self.log(str(e))
         # خلفية واحدة لكل مكان. المرفوضة تُعاد وحدها بوصف أبسط، والمقبولة تبقى
-        spots = {}
-        for i, s in enumerate(S):
-            if s["type"] == "story" and i not in imgs: spots.setdefault((s["set"]["name"], s["set"]["time"]), []).append(i)
+        spots = self.spots(S, imgs)
         if spots and (mode == "ai" or (mode == "auto" and keyed)) and b["style"] not in board.PLAIN:
-            got = {}
+            got = {}; kin = self.kin(br, b["style"])
+            def borrow(sp, x, k): f = w / f"{k}.jpg"; shutil.copy(x[2], f); config.write_json(f.with_suffix(".json"), x[3]); got[sp] = (f, x[3])
             for n, (sp, ix) in enumerate(spots.items()):
-                self.tick(f"أرسم خلفية المكان {n + 1}/{len(spots)}", .28); pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix); dup = None
+                self.tick(f"أرسم خلفية المكان {n + 1}/{len(spots)}", .28); dup = None; k0, desc, rr = (z := self.spot(S, ix, sp, 0, br, b["style"]))[1], z[3], z[4]
+                if not rr and not (w / f"{k0}.json").exists() and (x := next((x for x in kin if desc and x[0] == sp and x[1] == desc), None)): borrow(sp, x, k0); ref = ref or got[sp][0]; self.log("خلفية المكان نفسها من جزء سابق"); continue
                 for t9 in range(4):
-                    pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9); k = hashlib.sha1(json.dumps([pr, br["aspect"], b["style"], t9] + ([rr] if rr else [])).encode()).hexdigest()[:14]; f = w / f"b_{k}.jpg"; c = config.read_json(w / f"b_{k}.json")
-                    if not (c and f.exists()): c = images.get(pr, f, asp=br["aspect"], style=b["style"], ref=ref, seed=zlib.crc32(k.encode()) % 2 ** 31, log=self.log)
+                    pr, k, pr9, _, _ = self.spot(S, ix, sp, t9, br, b["style"]); f = w / f"{k}.jpg"; c = config.read_json(w / f"{k}.json")
+                    if not (c and f.exists()): c = images.get(pr, f, asp=br["aspect"], style=b["style"], ref=ref, seed=zlib.crc32(k[2:].encode()) % 2 ** 31, log=self.log)
                     if not c: break
                     ok = True if c.get("ok") else images.look(f, pr9)
-                    if ok is True: c["ok"] = True; config.write_json(w / f"b_{k}.json", c); got[sp] = (f, c); break
+                    if ok is True: c["ok"] = True; config.write_json(w / f"{k}.json", c); got[sp] = (f, c); break
                     if ok == "dup": dup = dup or (f, c)
                     self.log("خلفية فيها " + ("أداة مكررة" if ok == "dup" else "شخص") + "؛ أعيد توليدها وحدها" if t9 < 3 else "تعذّرت خلفية هذا المكان")
                 if sp not in got and dup: got[sp] = dup; self.log("قبلت الخلفية الأقرب؛ لا شخص فيها")
+                if sp not in got and (z := [x for x in kin if x[0] == sp]):  # انتهت الحصة: أقرب مكان شبيه من القصة نفسها
+                    D = set(desc.split()); borrow(sp, max(z, key=lambda x: len(D & set(x[1].split()))), k0); self.log("لا صورة جديدة الآن؛ استعملت خلفية شبيهة من جزء آخر")
                 if sp in got: ref = ref or got[sp][0]
             done = sum(len(spots[k]) for k in got); total = sum(map(len, spots.values()))
             if done * 2 >= total:
