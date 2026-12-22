@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, channel, config, inputs, llm, net, review, pipeline as pl, skills, voice, voices, audio, __version__
+from . import board, channel, config, director, inputs, llm, net, review, pipeline as pl, skills, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False

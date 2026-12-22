@@ -115,3 +115,21 @@ def test_engine_draws_update7(tmp_path):
         with render.Stage(g, tmp_path) as st:
             for t in (.4, h + .02, h + .06, h + .2, h + 1): assert len(st.shot(t)) > 3000
             assert not st.errors, st.errors
+
+
+def test_voice_and_story_routes(monkeypatch):
+    """أزرار «استمع» و«القصص» و«الدروس» من الخادم نفسه، لا من الدوال وحدها."""
+    import time
+    from studio import server
+    c = server.app.test_client(); H = {"X-Alf": "1"}; config.save_keys({"gemini": "g" * 20}); W, n = tone(), []
+    monkeypatch.setattr(net.requests, "request", lambda m, u, **k: n.append(u) or R(200, {"candidates": [{"content": {"parts": [{"inlineData": {"data": base64.b64encode(W).decode()}}]}}]}))
+    def done(r):
+        t = r.get_json(); assert r.status_code == 200, t
+        for _ in range(100):
+            if t["status"] != "working" and t["status"] in ("ok", "error"): break
+            time.sleep(.05); t = c.get("/api/task/" + t["id"], headers=H).get_json()
+        assert t["status"] == "ok", t; return t["result"]
+    for v in ("gemini:Algieba", "auto", "gemini:Algieba"): u = done(c.post("/api/voice/test", json={"voice": v, "dialect": "iraqi"}, headers=H)); assert c.get(u, headers=H).data[:4] == b"RIFF"
+    assert len(n) == 2 and c.post("/api/voice/test", json={"voice": "../x"}, headers=H).status_code == 400
+    assert len(c.get("/api/stories", headers=H).get_json()) >= 40 and c.post("/api/settings", json={"voice": {"name": "gemini:Kore"}}, headers=H).get_json()["voice"]["name"] == "gemini:Kore"
+    channel.learn("اجعل النهاية أهدأ من فضلك"); assert c.get("/api/channel", headers=H).get_json()["lessons"]; c.post("/api/lessons/0/forget", headers=H); assert not channel.lessons(); done(c.post("/api/voice/refresh", headers=H))
