@@ -84,7 +84,7 @@ class Alf(Scene):
 '''
 BLENDER = r'''
 import bpy,sys,json,math
-P=json.load(open(sys.argv[sys.argv.index("--")+1],encoding="utf8"));bpy.ops.wm.read_factory_settings(use_empty=True);s=bpy.context.scene;n=int(P["dur"]*24)
+P=json.load(open(sys.argv[sys.argv.index("--")+1],encoding="utf8"));bpy.ops.wm.read_factory_settings(use_empty=True);s=bpy.context.scene;n=int(P["dur"]*12)
 rgb=lambda h:[((int(h[i:i+2],16)/255)**2.2) for i in(1,3,5)]+[1]
 def mat(c,r=.4,e=0):
     m=bpy.data.materials.new("m");m.use_nodes=True;b=m.node_tree.nodes.get("Principled BSDF");b.inputs["Base Color"].default_value=rgb(c);b.inputs["Roughness"].default_value=r
@@ -103,10 +103,9 @@ c=bpy.data.cameras.new("c");q=bpy.data.objects.new("c",c);q.location=(0,-9,.8);q
 s.render.engine="CYCLES"
 try:s.cycles.denoiser="OPENIMAGEDENOISE";s.cycles.use_denoising=True;s.cycles.samples=8
 except TypeError:s.cycles.use_denoising=False;s.cycles.samples=32
-s.render.use_persistent_data=True;s.cycles.max_bounces=3;s.cycles.use_adaptive_sampling=True;s.cycles.caustics_reflective=s.cycles.caustics_refractive=False
-print("DENOISE",s.cycles.use_denoising)
+s.render.use_persistent_data=True;s.cycles.max_bounces=3;s.cycles.use_adaptive_sampling=True;s.cycles.adaptive_threshold=.05;s.cycles.adaptive_min_samples=4;s.cycles.caustics_reflective=s.cycles.caustics_refractive=False
 if P.get("still"):s.frame_set(max(1,n//2))
-s.render.resolution_x,s.render.resolution_y=P["w"],P["h"];s.render.fps=24;s.frame_start=1;s.frame_end=n;s.render.image_settings.file_format="PNG";s.render.filepath=P["out"];bpy.ops.render.render(animation=not P.get("still"),write_still=True)
+s.render.resolution_x,s.render.resolution_y=P["w"],P["h"];s.render.fps=12;s.frame_start=1;s.frame_end=n;s.render.image_settings.file_format="PNG";s.render.filepath=P["out"];bpy.ops.render.render(animation=not P.get("still"),write_still=True)
 '''
 
 
@@ -130,7 +129,7 @@ def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
     r = subprocess.run(["blender", "-b", "--factory-startup", "-P", str(folder / "s.py"), "--", str(folder / "p.json")], env=safe_env(), capture_output=True, text=True, timeout=2400)
     if not list(folder.glob("f_*.png")): raise ApiError(f"Blender فشل: {(r.stderr or r.stdout)[-200:]}")
     if still: return folder / "f_0001.png"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-start_number", "1", "-i", str(folder / "f_%04d.png"), "-pix_fmt", "yuv420p", "-crf", "16", str(folder / "out.mp4")], check=True); return folder / "out.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "12", "-start_number", "1", "-i", str(folder / "f_%04d.png"), "-vf", "tpad=stop_mode=clone:stop=4,hqdn3d=2:1:3:3,minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1", "-t", str(min(8, max(2, dur))), "-pix_fmt", "yuv420p", "-crf", "16", str(folder / "out.mp4")], check=True); return folder / "out.mp4"
 
 
 def pixel(eid, out):
