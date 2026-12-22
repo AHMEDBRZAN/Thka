@@ -217,3 +217,10 @@ def test_memory_is_permanent(monkeypatch, tmp_path):
 def test_each_character_has_own_orpheus_voice_and_name_tag():
     C = [{"id": i, "name": n, "voice": g, "look": {}} for i, n, g in (("a", "سعد", "m"), ("b", "علي", "m"), ("c", "ليلى", "f"), ("d", "نور", "f"))]; w = voices.cast("orpheus", C, "orpheus:sultan"); assert len({*w.values(), "orpheus:sultan"}) == 5
     f, _ = board.compile(_bd(speaker="a"), [voice.caption("سار سعد")], aspect="9:16"); assert f["captions"][0]["who"] == "سعد"
+
+
+def test_old_backgrounds_survive_new_prompt(monkeypatch):
+    from studio import pipeline as pl, images
+    from PIL import Image
+    p = pl.create({"topic": "x", "board": _bd(), "voice": "none"}); job = pl.Job(p["id"]); w = job.dir / "work"; w.mkdir(); b = pl.load(p["id"])["board"]; k = job.spot(b["scenes"], [0], ("village", "day"), 0, p["brief"], b["style"], True)[1]; assert k != job.spot(b["scenes"], [0], ("village", "day"), 0, p["brief"], b["style"])[1]
+    Image.new("RGB", (90, 160)).save(w / f"{k}.jpg"); config.write_json(w / f"{k}.json", {"ok": True}); monkeypatch.setattr(images, "get", lambda *a, **q: 1 / 0); im, cr = job.art(b, {**p["brief"], "images": "ai"}, [{"dur": 2}], w, config.settings(), 1080, 1920, []); assert im[0].endswith(k + ".jpg") and cr[0]["hz"] == .5

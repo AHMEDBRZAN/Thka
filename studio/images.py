@@ -33,10 +33,10 @@ PEOPLE = r"(?i)\b(girls?|boys?|m[ae]n|wom[ae]n|child(ren)?|kids?|person|people|c
 INDOOR = {"room", "library", "office", "palace", "classroom", "lab", "cave", "spaceship"}
 
 
-def backdrop_prompt(prompt, place, when, props=()):
+def backdrop_prompt(prompt, place, when, props=(), old=False):
     """وصف خلفية خالية: يحذف كل جملة فيها شخص أو أداة سترسمها الشخصيات فوقها."""
     ban = [re.escape(p) for p in props] + (["trains?", "locomotives?", "tunnels?", "rail(road|way)?s?", "tracks?"] if {"train", "tunnel", "rails"} & set(props) else []) + (["clocks?", "clock faces?"] if "clock" in props else []); ok = [c.strip() for c in re.split(r"[,.;]| with | and ", prompt or "") if c.strip() and not re.search(PEOPLE, c) and not (ban and re.search(r"(?i)\b(" + "|".join(ban) + r")s?\b", c))]
-    return f"empty background scenery: {', '.join(ok[:4]) or PLACE.get(place, place)}, {'' if ok and place == 'city' else PLACE.get(place, place)}, {WHEN.get(when, '')}, wide shot from adult eye level, horizon exactly at mid height, doors and furniture at human scale{'' if place in INDOOR else ', buildings and trees rise far above eye level'}, clear empty flat ground in front, deserted, nobody"
+    return f"empty background scenery: {', '.join(ok[:4]) or PLACE.get(place, place)}, {'' if ok and place == 'city' else PLACE.get(place, place)}, {WHEN.get(when, '')}, " + ("eye-level wide view, large empty flat ground across the lower third, deserted, nobody" if old else f"wide shot from adult eye level, horizon exactly at mid height, doors and furniture at human scale{'' if place in INDOOR else ', buildings and trees rise far above eye level'}, clear empty flat ground in front, deserted, nobody")
 
 
 def horizon(path):

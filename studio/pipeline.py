@@ -227,10 +227,10 @@ class Job:
         return out
 
     @staticmethod
-    def spot(S, ix, sp, t9, br, style):
+    def spot(S, ix, sp, t9, br, style, old=False):
         """وصف خلفية المكان وبصمتها. (الوصف، ملف الخلفية بلا امتداد، الأدوات)"""
         pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix)
-        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else [])).encode()).hexdigest()[:14], pr9, desc, rr
+        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9, old); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else [])).encode()).hexdigest()[:14], pr9, desc, rr
 
     def kin(self, br, style):
         """خلفيات جاهزة من أجزاء القصة نفسها: البيت يبقى البيت نفسه، ولا تُصرف حصة الصور مرتين."""
@@ -241,8 +241,8 @@ class Job:
             if not (o and o["id"] == me["id"] and q.get("board") and q["brief"]["aspect"] == br["aspect"] and q["board"]["style"] == style): continue
             S = q["board"]["scenes"]
             for sp, ix in self.spots(S).items():
-                for t9 in range(4):
-                    _, k, _, desc, _ = self.spot(S, ix, sp, t9, q["brief"], style); f = d / "work" / f"{k}.jpg"; c = config.read_json(f.with_suffix(".json"))
+                for t9, old in [(t, o) for o in (False, True) for t in range(4)]:
+                    _, k, _, desc, _ = self.spot(S, ix, sp, t9, q["brief"], style, old); f = d / "work" / f"{k}.jpg"; c = config.read_json(f.with_suffix(".json"))
                     if c and c.get("ok") and f.exists(): out.append((sp, desc, f, c)); break
         return out
 
@@ -273,6 +273,8 @@ class Job:
             def borrow(sp, x, k): f = w / f"{k}.jpg"; shutil.copy(x[2], f); config.write_json(f.with_suffix(".json"), x[3]); got[sp] = (f, x[3])
             for n, (sp, ix) in enumerate(spots.items()):
                 self.tick(f"أرسم خلفية المكان {n + 1}/{len(spots)}", .28); dup = None; k0, desc, rr = (z := self.spot(S, ix, sp, 0, br, b["style"]))[1], z[3], z[4]
+                was = next((f9 for t in range(4) if (c9 := config.read_json((f9 := w / f"{self.spot(S, ix, sp, t, br, b['style'], True)[1]}.jpg").with_suffix(".json"))) and c9.get("ok") and f9.exists()), None)
+                if was and not (config.read_json(w / f"{k0}.json") or {}).get("ok"): got[sp] = (was, config.read_json(was.with_suffix(".json"))); ref = ref or was; continue  # خلفية قُبلت بوصف إصدار أقدم تبقى
                 if not rr and not (w / f"{k0}.json").exists() and (x := next((x for x in sorted(kin, key=lambda x: x[0] != sp) if desc and x[0][0] == sp[0] and x[1] == desc), None)): borrow(sp, x, k0); ref = ref or got[sp][0]; self.log("خلفية المكان نفسها من جزء سابق"); continue
                 for t9 in range(4):
                     pr, k, pr9, _, _ = self.spot(S, ix, sp, t9, br, b["style"]); f = w / f"{k}.jpg"; c = config.read_json(w / f"{k}.json")
