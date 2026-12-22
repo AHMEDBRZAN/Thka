@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, channel, config, director, images, inputs, llm, match, net, publish, qa, render, review, skills, voice, voices
+from . import audio, board, channel, config, director, images, inputs, llm, match, net, publish, qa, render, review, skills, tales, voice, voices
 from .adapters import engines
 from .net import ApiError
 
@@ -25,16 +25,40 @@ def listing():
     out = [p for d in config.PROJECTS.iterdir() if (p := config.read_json(d / "project.json"))]; return [{k: p.get(k) for k in ("id", "title", "status", "stage", "progress", "created", "error")} | {"thumb": bool(p.get("out", {}).get("thumbs")), "aspect": p["brief"]["aspect"], "style": p["brief"].get("style")} for p in sorted(out, key=lambda p: -p["created"])]
 
 
-def create(b):
+def SAGA(i):
+    folder(i); return config.DATA / "sagas" / f"{i}.json"  # folder يتحقق من سلامة الرقم
+
+
+def tale(b):
+    """قصة من المكتبة: مشاهدها مكتوبة وجاهزة، فتذهب مباشرة إلى المراجعة أو الصنع."""
+    t = b["tale"] if isinstance(b.get("tale"), dict) else {}; T = tales.every().get(str(t.get("id")))
+    if not T: raise ApiError("هذه القصة غير موجودة", fatal=True)
+    N = len(T["parts"]); k = int(board.num(t.get("n"), 1, N, 1)); L, _ = tales.build(T, k - 1, style=b.get("style")); p = create({"board": L, "topic": f"{T['title']}\n{T['about']}", "aspect": b.get("aspect"), "style": L["style"], "voiceName": b.get("voiceName"), "voice": b.get("voice"), "images": b.get("images"), "music": T["music"], "dialect": "msa", "seconds": tales.secs(T["parts"][k - 1]), "script": ""})
+    br = {**p["brief"], "tale": {"id": T["id"], "n": k, "of": N, "next": T["parts"][k]["title"] if k < N else ""}}; p["board"]["previewed"] = 1; p = patch(p["id"], brief=br, board=p["board"])
+    return go(p["id"]) if b.get("make") is True else p
+
+
+def next_part(pid):
+    """الجزء التالي: بالشخصيات والأصوات والأسلوب نفسها."""
+    p = load(pid); br = p["brief"]; t = br.get("tale"); s = br.get("saga")
+    if t and t["n"] < t["of"]: return tale({**{k: br[k] for k in ("aspect", "style", "voiceName", "voice", "images")}, "tale": {"id": t["id"], "n": t["n"] + 1}})
+    if not s or s["n"] >= s["of"]: raise ApiError("هذا آخر جزء", fatal=True)
+    S = config.read_json(SAGA(s["id"]))
+    if not S: raise ApiError("خطة الأجزاء غير موجودة", fatal=True)
+    return create({**br, "script": "", "title": f"{S['title']} — الجزء {s['n'] + 1}: {S['parts'][s['n']]['title']}"[:90], "parts": s["of"]}, saga={**s, "n": s["n"] + 1, "next": S["parts"][s["n"] + 1]["title"] if s["n"] + 1 < s["of"] else ""})
+
+
+def create(b, saga=None):
     script = re.sub(r"[<>]", "", str(b.get("script") or "")).strip()[:20000]; br = {"topic": board.text(b.get("topic"), 1500), "script": script, "notes": board.text(b.get("notes"), 1500), "style": b.get("style") if b.get("style") in board.STYLES else "", "aspect": b.get("aspect") if b.get("aspect") in board.ASPECT else "9:16",
           "seconds": int(board.num(b.get("seconds"), 20, 900, 60)), "dialect": b.get("dialect") if b.get("dialect") in director.DIALECT else config.settings()["channel"]["dialect"], "approve": b.get("approve", True) is not False, "images": b.get("images") if b.get("images") in ("auto", "code", "ai") else "auto",
           "voice": b.get("voice") if b.get("voice") in ("auto", *voices.ORDER, "none", "user") else "auto", "voiceName": b.get("voiceName") if b.get("voiceName") in voices.every() else config.settings()["voice"]["name"], "music": b.get("music") if b.get("music") in (*audio.MOODS, "none") else "",
-          "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "title": board.text(b.get("title"), 90)}
+          "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "parts": int(board.num(b.get("parts"), 1, 6, 1)), "title": board.text(b.get("title"), 90)}
     if not br["topic"] and not script and not b.get("board"): raise ApiError("اكتب فكرة أو ألصق نصاً", fatal=True)
     br["topic"] = br["topic"] or script[:300]; pid = time.strftime("%y%m%d") + secrets.token_hex(4); (config.PROJECTS / pid).mkdir(parents=True); p = {"id": pid, "board": board.clean(b["board"])[0] if isinstance(b.get("board"), dict) else None, "title": br["title"] or br["topic"][:60], "created": time.time(), "status": "queued", "stage": "في الطابور", "progress": 0, "brief": br, "log": []}; 
     if p["board"]:
         if b["board"].get("youtube"): p["board"]["youtube"] = b["board"]["youtube"]
         p.update(title=p["board"]["title"], status="review", stage="راجع المشاهد ثم اضغط «اصنع الفيديو»"); save(p); return p
+    if saga: br["saga"] = saga
     save(p); Q.put((pid, "plan")); return p
 
 
@@ -49,6 +73,8 @@ def go(pid, step="make", **br):
     p = load(pid)
     if p["status"] in ("working", "queued"): raise ApiError("هذا المشروع يعمل الآن", fatal=True)
     if step == "make" and not p.get("board"): step = "plan"
+    if step == "plan" and (t := p["brief"].get("tale")) and t["id"] in tales.every():  # «من الصفر» لقصة المكتبة يعني نصها الأصلي
+        L = tales.build(tales.every()[t["id"]], t["n"] - 1, style=p["brief"].get("style"))[0]; return patch(pid, board=L, title=L["title"], status="review", stage="رجع نص القصة الأصلي", error="", progress=0)
     if step == "review" and not (p.get("out") and (folder(pid) / "film.json").exists()): raise ApiError("هذا الفيديو صُنع قبل إضافة المدققين. اضغط «اصنع نسخة جديدة» ليدققوها", fatal=True)
     allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0, step=step, resumed=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
 def stop(pid):
@@ -92,14 +118,19 @@ class Job:
         else:
             llm.spent(); self.log("العقول المتاحة: " + "، ".join(brain)); mats = self.mats(br)
             if br["script"]:
-                sent = [s.strip() for s in re.split(r"(?<=[.!؟?…])\s+|\n+", br["script"]) if s.strip()]; scr = {"title": br.get("title") or "", "lines": [{"speaker": "narrator", "say": s} for s in sent]}; con = {"title": br.get("title") or " ".join(sent[0].split()[:6]), "world": "اختر عالماً واحداً مناسباً", "style": br["style"]}; cons = None
+                lines, who = director.dialogue(br["script"]); sent = [x["say"] for x in lines]; scr = {"title": br.get("title") or "", "lines": lines, "characters": who}; who and self.log("أصوات في النص: " + "، ".join(c["name"] for c in who)); con = {"title": br.get("title") or " ".join(sent[0].split()[:6]), "world": "اختر عالماً واحداً مناسباً", "style": br["style"]}; cons = None
+            elif br.get("saga") and br["saga"]["n"] > 1:
+                S9 = config.read_json(SAGA(br["saga"]["id"])); br["_saga"] = S9; con = {**S9["con"], "title": S9["parts"][br["saga"]["n"] - 1]["title"]}; cons = None; self.tick("أكتب الجزء التالي من حيث توقفنا", .38); scr = director.script(br, con, src, mats, self.log)
             elif not p.get("board") and (p.get("cache") or {}).get("for") == br["topic"] + br["notes"]:
                 c0 = p["cache"]; src, cons, scr = c0["src"], c0["cons"], c0["scr"]; con = cons["concepts"][cons["best"]]; self.log("أكمل من السيناريو المحفوظ")
             else:
-                self.tick("أبحث عن المصادر", .08); src = director.research(br, self.log); self.tick("أفكر في ثلاث أفكار", .2); cons = director.concept(br, src, mats, self.log); con = cons["concepts"][cons["best"]]; self.log("اخترت: " + board.text(con["title"])); self.tick("أكتب السيناريو وأنقده", .38); scr = director.script(br, con, src, mats, self.log); patch(self.id, cache={"for": br["topic"] + br["notes"], "src": src, "cons": cons, "scr": scr})
+                br.pop("saga", None); self.tick("أبحث عن المصادر", .08); src = director.research(br, self.log); self.tick("أفكر في ثلاث أفكار", .2); cons = director.concept(br, src, mats, self.log); con = cons["concepts"][cons["best"]]; self.log("اخترت: " + board.text(con["title"])); self.saga_plan(br, con); self.tick("أكتب السيناريو وأنقده", .38); scr = director.script(br, con, src, mats, self.log); patch(self.id, cache={"for": br["topic"] + br["notes"], "src": src, "cons": cons, "scr": scr})
+            if br.get("saga") and not br.get("_saga"): br["_saga"] = config.read_json(SAGA(br["saga"]["id"]))
             self.tick("أوزّع المشاهد والحركة", .62)
             try: b = director.storyboard(br, con, scr, mats, self.log, self.tick)
             except ApiError as e: self.log(f"{e} — أكمل بالمخرج الداخلي"); b = director.offline({**br, "script": " ".join(x["say"] for x in scr["lines"]), "title": con["title"]})
+            if br.get("_saga"):
+                S9, g9 = br["_saga"], br["saga"]; b["title"] = f"{S9['title']} — الجزء {g9['n']}: {S9['parts'][g9['n'] - 1]['title']}"; S9["cast"] = S9.get("cast") or b["characters"]; b["characters"] = S9["cast"] + [c for c in b["characters"] if c["id"] not in {x["id"] for x in S9["cast"]}]; S9.setdefault("scripts", {})[str(g9["n"])] = scr["lines"]; config.write_json(SAGA(g9["id"]), S9)
             for f in b.get("facts") or []:
                 if isinstance(f, dict):
                     n = f.get("source"); f["url"] = src[n - 1]["url"] if isinstance(n, int) and 0 < n <= len(src) else ""
@@ -110,6 +141,11 @@ class Job:
         if s > .35: self.log(f"تنبيه: يشبه حلقة «{t}» بنسبة {s:.0%}")
         patch(self.id, board=b, title=b["title"], concepts=cons, status="review", stage="راجع المشاهد ثم اضغط «اصنع الفيديو»", progress=1)
         if not br["approve"]: self.tick(); patch(self.id, status="working", step="make"); self.make()
+
+    def saga_plan(self, br, con):
+        if br.get("parts", 1) < 2 or br.get("saga"): return
+        self.tick("أخطط أجزاء القصة", .3); S = director.saga(br, con, self.log); (config.DATA / "sagas").mkdir(exist_ok=True); S.update(title=board.text(con["title"], 70), con=con); config.write_json(SAGA(self.id), S); br["saga"] = {"id": self.id, "n": 1, "of": len(S["parts"]), "next": S["parts"][1]["title"]}; br["_saga"] = S; patch(self.id, brief={k: v for k, v in br.items() if k != "_saga"})
+        for i, x in enumerate(S["parts"], 1): self.log(f"الجزء {i}: {x['title']}" + (f" — ينتهي بسؤال: {x['cliff']}" if x["cliff"] else " — النهاية"))
 
     def make(self):
         t0 = time.time(); p = load(self.id); llm.spent(); board.number(p["board"])
@@ -135,7 +171,7 @@ class Job:
         orig = b; seen = False
         while True:
             b = copy.deepcopy(orig); S = b["scenes"]; V2 = list(V); imgs, cr = self.art(b, br, V2, w, conf, W, H, pal)
-            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")}, palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b)
+            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")} | ({"next": "الجزء القادم: " + n9} if (n9 := (br.get("tale") or br.get("saga") or {}).get("next")) else {}), palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b)
             with render.Stage(film, self.dir) as st:
                 st.shot(min(1, film["dur"] / 2)); steps = st.steps()
                 if st.errors: raise RuntimeError("خطأ في الرسم: " + st.errors[0])

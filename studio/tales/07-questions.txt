@@ -1,0 +1,41 @@
+id: questions
+title: ثلاثة أسئلة والملك
+cat: حكايات بعبرة
+style: storybook
+music: wonder
+from: عن حكاية لتولستوي (1885) في الملك العام، بإعادة كتابة أصلية
+about: ملك يبحث عن ثلاثة أجوبة لا يعرفها أحد، فينقذ بيده رجلاً جاء ليقتله.
+lesson: أهم وقت هو الآن، وأهم إنسان من هو أمامك.
+cast: king|الملك|m|outfit=robe,top=#6a2f6a,hat=crown,beard=short,hair=#2a1a20
+cast: hermit|الحكيم|m|outfit=robe,top=#7a6a4a,beard=long,hair=#ffffff,hat=none,scale=0.95
+cast: enemy|الجريح|m|outfit=coat,top=#4a2a2a,beard=short,hair=#1f1418,hairStyle=wavy
+== القصة كاملة
+@ palace day warm | grand throne hall with banners, empty
+ر: وعد الملك بنصف كنوزه، لمن يجيب عن ثلاثة أسئلة. :: king@46 determined point ; +chest@78 ; ~wide.king.push ; =ثلاثة
+king: ما أهم وقت؟ ومن أهم إنسان؟ وما أهم عمل؟ :: king@44 curious talk think ; ~medium.king.push ; =أهم
+ر: جاء العلماء من كل مكان، ولم يتفق اثنان على جواب واحد. :: king@44 tired facepalm ; ~close.king.pull ; =يتفق
+ر: فخلع تاجه، ومشى وحده إلى حكيم يعيش في الغابة. :: king@14 determined walk>112 ; ~wide.king.pan_right ; =وحده
+@ forest day warm | quiet forest clearing with a small wooden hut and a garden bed
+ر: وجده عجوزاً ضعيفاً، يحفر الأرض، ويتنفس بصعوبة. :: hermit@66< tired carry=shovel dig ; king@10 curious walk>32 ; +tree@92 ; ~wide.hermit.push ; =عجوزاً
+king: عندي ثلاثة أسئلة أيها الحكيم. :: king@34 neutral talk ; hermit@66< tired carry=shovel ; ~medium.king.still ; =أسئلة
+ر: سمعه الحكيم، ولم يجب. وعاد يحفر. :: hermit@64< neutral carry=shovel dig ; king@34 surprised ; ~medium.hermit.push ; =يجب
+king: أنت متعب. أعطني المجرفة. :: king@36 worried talk ; hermit@64< tired carry=none sit ; ~medium.king.still ; =متعب
+@ forest dusk warm | quiet forest clearing with a small wooden hut at sunset
+ر: حفر الملك ساعة، ثم ساعتين، حتى مالت الشمس. :: king@42 tired carry=shovel dig ; hermit@74< neutral sit ; ~wide.king.push ; =ساعتين
+king: إن لم يكن عندك جواب، فقل لي، وسأعود إلى قصري. :: king@40 tired carry=shovel talk ; hermit@72< curious ; ~medium.king.push ; =جواب
+hermit: انظر. هناك من يركض نحونا. :: hermit@70< curious talk point ; king@40 surprised ; ~medium.hermit.crash ; =يركض
+ر: خرج رجل من بين الأشجار، يمسك بطنه، ثم سقط عند قدمي الملك. :: enemy@112< scared run>66 fall#سقط ; king@34 scared carry=none ; -hermit ; ~wide.enemy.crash#سقط ; !hit#سقط ; =سقط
+@ room night warm | small wooden hut interior at night, candlelight and a simple bed
+ر: غسل الملك جرحه بيديه، وربطه بعمامته، وسهر عليه حتى الفجر. :: king@36 worried kneel ; enemy@66< tired sleep ; +candle@90 ; ~medium.king.push ; =بيديه
+@ room dawn warm | small wooden hut interior at sunrise, soft light
+ر: وفي الصباح، فتح الرجل عينيه، ونظر إليه طويلاً. :: enemy@66< tired sit ; king@34 tired sit ; -prop:candle ; ~close.enemy.push ; =عينيه
+enemy: سامحني. :: enemy@66< cry talk ; king@34 surprised ; ~close.enemy.still ; =سامحني
+king: على ماذا؟ أنا لا أعرفك. :: king@34 curious talk ; enemy@66< cry ; ~medium.king.still ; =أعرفك
+enemy: أما أنا فأعرفك. جئت الليلة لأقتلك. فجرحني حراسك، وأنقذتني أنت. :: enemy@64< cry talk bow ; king@34 surprised ; ~close.enemy.push ; !heartbeat#لأقتلك ; =لأقتلك
+ر: سكت الملك. ثم مدّ يده، وصافح عدوّه. :: king@42 happy hug ; enemy@62< cry ; ~medium.king.push ; =عدوّه
+@ forest dawn warm | quiet forest clearing with a garden bed at sunrise, mist
+king: للمرة الأخيرة أيها الحكيم: أين أجوبتي؟ :: -enemy ; king@34 curious talk ; hermit@68< happy ; ~medium.king.still ; =أجوبتي
+hermit: أخذتها كلها. لو لم تساعدني أمس، لرجعت، وقتلك الرجل في الطريق. :: hermit@66< happy talk point ; king@34 surprised ; ~medium.hermit.push ; =لرجعت
+hermit: أهم وقت هو الآن، لأنه الوقت الوحيد الذي تملكه. :: hermit@64< determined talk ; ~close.hermit.push ; =الآن
+hermit: وأهم إنسان هو الذي أمامك. وأهم عمل، أن تفعل له الخير. :: hermit@62< happy talk point ; king@36 happy ; *petals ; ~close.hermit.push ; =أمامك
+ر: عاد الملك إلى قصره بلا كنز ينقص، وبأعداء أقل واحداً. :: king@30 happy walk>112 ; hermit@20 happy wave ; ~wide.king.crane ; =واحداً

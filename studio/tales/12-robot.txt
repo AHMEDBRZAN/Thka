@@ -1,0 +1,40 @@
+id: robot
+title: اسقِها حتى أعود
+cat: خيال علمي
+style: anime
+music: wonder
+from: قصة أصلية
+about: روبوت أوصته عالمة أن يسقي نبتة صغيرة حتى تعود. فانتظر أربعين سنة.
+lesson: الوفاء أن تكمل وعدك حتى حين لا يراك أحد.
+cast: r7|راء سبعة|m|kind=robot,color=#8fb0c4
+cast: salma|سلمى|f|outfit=labcoat,top=#f0f0f0,hairStyle=bun,hair=#2a1a20,lashes=true
+cast: nora|نورة|f|outfit=space,top=#e0734f,hairStyle=ponytail,hair=#2a1a20,lashes=true,scale=0.8
+== القصة كاملة
+@ lab night cold | small space station laboratory with a glass dome and stars outside
+ر: قبل أن تُغلق الباب، قالت له جملة واحدة. :: salma@32 sad ; r7@70< curious ; +flower@52 ; ~wide.salma.push ; =جملة
+salma: اسقِها كل يوم، حتى أعود. :: salma@34 sad talk ; r7@68< curious nod ; ~close.salma.push ; =أعود
+r7: كم يوماً؟ :: r7@66< curious talk ; salma@34 sad ; ~medium.r7.still ; =يوماً
+salma: لن أتأخر. :: salma@34 cry talk ; ~close.salma.still ; =أتأخر
+ر: وغادرت السفينة، وبقي الروبوت وحده، مع نبتة بحجم إصبع. :: -salma ; r7@38 sad look.up ; +flower@64 ; ~wide.r7.pull ; !whoosh ; =وحده
+r7: اليوم الأول. سقيتها. :: r7@40 happy talk give=cup ; ~medium.r7.push ; =الأول
+ر: مر شهر. ثم سنة. ولم يأت أحد. :: %watch ; =سنة
+r7: اليوم أربعة آلاف. سقيتها. :: r7@40 neutral talk ; +flower@64*1.3 ; ~medium.r7.still ; =سقيتها
+ر: وفي السنة العشرين، تعطل نصف المحطة، وبدأ الضوء يموت. :: r7@42 scared look.up shake ; *glitch ; *lightning ; ~wide.r7.crash#تعطل ; !thunder ; =يموت
+ر: النبتة تحتاج إلى الضوء. والروبوت يحتاج إلى البطارية نفسها. :: r7@38 worried think ; +flower@66*1.3 ; ~close.r7.push ; !heartbeat ; =نفسها
+ر: نظر إلى يده، ثم إليها. :: r7@40 sad look.down ; ~extreme.r7.still ; =إليها
+r7: قالت: حتى أعود. :: r7@42 determined talk ; ~close.r7.push ; =أعود
+ر: وفصل بطاريته الأولى، ووصلها بالمصباح. :: r7@40 determined push ; +bulb@66 ; *energy ; -prop:flower ; ~medium.r7.push ; !riser ; =بطاريته
+ر: صار يمشي ببطء. ثم صار لا يمشي. جلس بجانبها، ومدّ لها الماء بيد واحدة. :: r7@34 tired sit ; +flower@62*1.5 ; -prop:bulb ; ~wide.r7.push ; =واحدة
+r7: اليوم أربعة عشر ألفاً. سقيـ... :: r7@36 tired talk ; *glitch ; ~close.r7.push ; =ألفاً
+ر: وانطفأت عيناه. :: r7@36 tired sleep ; ~extreme.r7.pull ; !hit ; =وانطفأت
+@ forest dawn dream | lush green forest growing inside a glass dome space station, stars and sunrise outside
+ر: بعد أيام، فُتح الباب لأول مرة منذ أربعين سنة. :: nora@10 curious walk>34 ; *petals ; ~wide.nora.push ; !door ; =أربعين
+ر: دخلت فتاة، وتوقفت. لم تكن هناك نبتة. كانت هناك غابة. :: nora@36 surprised look.up cheer#غابة ; +tree@82 ; *fireflies ; *petals ; ~wide.nora.crane ; !magic#غابة ; =غابة
+ر: وفي وسطها، روبوت صدئ، يده ممدودة نحو الجذور. :: nora@28 sad ; r7@66< tired sleep ; -prop:tree ; ~medium.r7.push ; =ممدودة
+nora: أنت راء سبعة. جدتي حكت لي عنك كل ليلة. :: nora@34 cry kneel talk ; r7@66< tired sleep ; ~close.nora.push ; =جدتي
+nora: لم يسمحوا لها بالعودة. فأرسلتني أنا. :: nora@36 cry talk ; ~close.nora.still ; =فأرسلتني
+ر: أخرجت بطارية صغيرة، ووضعتها في صدره. :: nora@40 determined give ; r7@64< tired sleep ; *energy ; ~medium.nora.push ; !heartbeat ; =صدره
+r7: هل... عادت؟ :: r7@62< curious sit talk ; nora@36 happy ; *sparkles ; ~close.r7.push ; !magic ; =عادت
+nora: نعم. عادت. :: nora@38 happy hug talk ; r7@60< happy ; ~close.nora.push ; =عادت
+r7: إذن انتهت مهمتي. النبتة بخير. :: r7@60< happy talk ; nora@36 happy laugh ; *petals ; ~medium.r7.push ; =بخير
+ر: الوعد الحقيقي، أن تكمله حتى حين لا يراك أحد. :: r7@58< happy look.up ; nora@38 happy look.up ; +tree@88 ; *petals ; *fireflies ; ~wide.r7.crane ; =الوعد

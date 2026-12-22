@@ -1,0 +1,37 @@
+id: gifts
+title: هديتان لا تُستعملان
+cat: مشاعر
+style: cartoon
+music: happy
+from: عن «هدية المجوس» لأو هنري (1905) في الملك العام، بإعادة كتابة أصلية
+about: زوجان فقيران، يبيع كل منهما أغلى ما يملك ليفرح الآخر.
+lesson: أجمل الهدايا ما دفعت ثمنها من نفسك.
+cast: maryam|مريم|f|outfit=dress,top=#c7604f,pants=#c7604f,hairStyle=long,hair=#5a2f1a,lashes=true
+cast: maryam2|مريم|f|as=maryam,outfit=dress,top=#c7604f,pants=#c7604f,hairStyle=short,hair=#5a2f1a,lashes=true
+cast: yousef|يوسف|m|outfit=coat,top=#3f5f8a,hair=#2a1a20,hairStyle=short,beard=short
+cast: seller|البائعة|f|outfit=coat,top=#5a4a6a,hairStyle=bun,hair=#8a8a8a,glasses=true
+== القصة كاملة
+@ room night warm | tiny cosy apartment with old furniture, snow outside window, warm lamp
+ر: ثلاثة دنانير. هذا كل ما عند مريم، وغداً ذكرى زواجها. :: maryam@44 sad carry=coin look.down ; +window@78.wall ; ~medium.maryam.push ; =ثلاثة
+ر: كانا فقيرين، لكن في بيتهما كنزان. :: maryam@34 happy ; yousef@66< happy ; ~wide ; =كنزان
+ر: الأول ساعة يوسف. ورثها عن أبيه وجده، بلا سلسلة تحملها. :: %watch ; =سلسلة
+ر: والثاني شعر مريم الطويل، الذي يحبه يوسف أكثر من أي شيء. :: maryam@44 happy spin ; *sparkles ; -yousef ; ~close.maryam.push ; =شعر
+maryam: ماذا أشتري له بثلاثة دنانير؟ :: maryam@42 worried talk think ; ~medium.maryam.still ; =ثلاثة
+ر: نظرت في المرآة طويلاً. ثم لبست معطفها، وخرجت تركض. :: maryam@30 determined run>112#تركض ; +mirror@70 ; ~wide.maryam.push ; =المرآة
+@ city dusk cold | small old shop street in winter with warm windows, snow
+ر: دخلت محلاً كُتب عليه: نشتري الشعر. :: maryam@12 determined walk>32 ; seller@74< neutral ; *snow ; ~wide.maryam.push ; =الشعر
+seller: عشرون ديناراً. موافقة؟ :: seller@72< neutral talk ; maryam@34 sad ; ~medium.seller.still ; =عشرون
+maryam: بسرعة، قبل أن أغيّر رأيي. :: maryam@34 cry talk ; seller@72< surprised ; ~close.maryam.push ; =بسرعة
+ر: وبعد ساعتين، وجدت الهدية: سلسلة فضية، كأنها صُنعت لساعته. :: -maryam ; -seller ; maryam2@44 happy give=key ; *snow ; *sparkles ; ~medium.maryam2.push ; =سلسلة
+@ room night warm | tiny cosy apartment with old furniture, snow outside window, warm lamp
+ر: عادت إلى البيت، ولمست شعرها القصير، وارتجفت. :: maryam2@42 worried shy shake#وارتجفت ; +mirror@74 ; ~close.maryam2.push ; =القصير
+maryam2: يا رب، اجعله يراني جميلة. :: maryam2@42 worried pray talk ; ~close.maryam2.still ; =جميلة
+ر: فُتح الباب. دخل يوسف، ونظر إليها، وتجمّد. :: yousef@10 surprised walk>28 ; maryam2@70< shy ; -prop:mirror ; +door@6 ; ~medium.yousef.crash#وتجمّد ; !door ; =وتجمّد
+maryam2: بعت شعري لأشتري لك هدية. سيطول مرة أخرى، أعدك! :: maryam2@68< cry talk ; yousef@32 surprised ; ~medium.maryam2.push ; =هدية
+yousef: ليس هذا. افتحي هديتي، وستفهمين. :: yousef@32 sad talk give=box ; maryam2@66< curious ; ~medium.yousef.still ; =وستفهمين
+ر: كانت أمشاطاً ثمينة، لشعرها الطويل. الشعر الذي لم يعد موجوداً. :: maryam2@50 cry carry=box look.down ; -yousef ; ~close.maryam2.push ; !heartbeat ; =أمشاطاً
+maryam2: وهذه هديتي لك. سلسلة لساعتك! :: maryam2@66< happy talk give ; yousef@34 surprised ; ~medium.maryam2.still ; =لساعتك
+ر: جلس يوسف، وضحك، وعيناه تدمعان. :: yousef@34 happy sit laugh ; maryam2@66< curious ; ~close.yousef.push ; =وضحك
+yousef: بعت الساعة، لأشتري لك الأمشاط. :: yousef@34 happy talk ; maryam2@66< surprised ; ~close.yousef.push ; !heartbeat ; =بعت
+ر: هديتان لا تنفعان الآن في شيء. ومع ذلك، لم يملك أحد في المدينة أغلى منهما. :: yousef@40 happy hug ; maryam2@58< happy hug ; *sparkles ; *snow ; ~medium.yousef.pull ; =أغلى
+ر: لأن كل واحد منهما أعطى أحب ما عنده، ليفرح الآخر. :: yousef@40 happy ; maryam2@60< happy laugh ; ~wide.yousef.crane ; =ليفرح

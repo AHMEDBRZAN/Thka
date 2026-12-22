@@ -1,0 +1,33 @@
+id: juha
+title: مسمار جحا
+cat: كوميديا
+style: rubber
+music: happy
+from: من نوادر جحا الشعبية، بإعادة كتابة أصلية
+about: باع جحا بيته كله، إلا مسماراً واحداً في الجدار. فندم المشتري على كل دينار وفّره.
+lesson: اقرأ الشرط الصغير قبل أن تفرح بالسعر الرخيص.
+cast: juha|جحا|m|outfit=robe,top=#c98a2f,hat=turban,hatColor=#fff4dc,beard=long,hair=#5a4a3a
+cast: buyer|المشتري|m|outfit=suit,top=#3f5a4a,hat=tarboosh,hatColor=#a03030,beard=mustache,hair=#1f1418,scale=1.1
+cast: donkey|الحمار|m|kind=horse,color=#8a8478,scale=0.8
+== القصة كاملة
+@ village day warm | funny cheerful old village street with crooked houses
+ر: باع جحا بيته بنصف ثمنه. وكان في العقد شرط صغير جداً. :: juha@34 smug give=scroll ; buyer@70< happy ; ~wide.juha.push ; =صغير
+juha: البيت كله لك. إلا هذا المسمار. :: juha@34 smug give=nail talk ; buyer@70< curious ; ~medium.juha.push ; =المسمار
+buyer: مسمار؟ خذ عشرة مسامير! هات القلم! :: buyer@68< happy laugh talk ; juha@34 smug wink ; ~medium.buyer.still ; =القلم
+@ room night warm | funny cosy old house room with one big nail in the wall
+ر: في الليلة الأولى، طُرق الباب. :: buyer@66 happy sit ; +door@16 ; ~wide.buyer.push ; !knock ; =طُرق
+juha: جئت أطمئن على مسماري. :: juha@28 happy talk ; buyer@68< surprised ; ~medium.juha.still ; =مسماري
+ر: نظر إليه، ومسحه، وقبّله، وانصرف. :: %nail ; =وقبّله
+ر: وفي اليوم التالي، جاء وقت الغداء. :: juha@30 happy sit ; buyer@72< angry ; -prop:door ; +table@52 ; ~wide ; =الغداء
+juha: مسماري اشتاق إليّ. وأنا اشتقت إلى طبخكم. :: juha@30 smug talk ; buyer@72< angry crossarms ; ~medium.juha.push ; =طبخكم
+ر: ثم علّق جحا عليه عباءته. ثم علّق كيس بصل. :: juha@38 happy raise=box ; buyer@74< surprised facepalm#بصل ; -prop:table ; ~wide.juha.push ; =بصل
+buyer: ما هذا؟! :: buyer@66< angry talk jump ; juha@34 smug ; ~close.buyer.crash ; =هذا
+juha: أليس مسماري؟ أعلّق عليه ما أشاء. مكتوب في العقد! :: juha@34 smug talk raise=scroll ; buyer@68< angry ; ~medium.juha.push ; =العقد
+ر: وفي الأسبوع الثاني، جاء جحا في منتصف الليل، ومعه حماره. :: juha@34 happy ; donkey@10 happy walk>16 ; buyer@74< scared jump ; ~wide.donkey.push ; !knock ; =حماره
+juha: الحمار أيضاً يحب المسمار. أليس كذلك؟ :: juha@40 happy talk laugh ; donkey@14 happy ; buyer@76< angry facepalm ; ~medium.juha.still ; =المسمار
+ر: لم يعد الرجل ينام، ولا يأكل، ولا يعرف متى يُطرق الباب. :: -juha ; -donkey ; buyer@50 tired shake look.back ; ~close.buyer.push ; !knock#الباب ; =ينام
+@ village day warm | funny cheerful old village street with crooked houses
+buyer: خذ البيت! خذ المسمار! لا أريد مالي! أريد أن أنام فقط! :: buyer@60 scared run>115 ; juha@24 surprised ; *dust ; ~wide.buyer.pan_right ; =أنام
+ر: وعاد البيت إلى جحا، والمال ما زال في جيبه. :: -buyer ; juha@44 proud hips laugh ; *confetti ; ~medium.juha.push ; =جيبه
+juha: مسكين. قرأ السعر، ولم يقرأ المسمار. :: juha@44 smug talk wink ; ~close.juha.push ; =المسمار
+ر: ومنذ ذلك اليوم، يسمي الناس كل شرط صغير يفتح باباً كبيراً: مسمار جحا. :: juha@40 happy ; donkey@72< happy ; *confetti ; ~wide.juha.pull ; =مسمار

@@ -1,0 +1,75 @@
+id: lighthouse
+title: حارس الفنار
+cat: مسلسلات
+style: anime
+music: mystery
+from: قصة أصلية
+about: حارس فنار لا ينام منذ عشرين سنة. وفي ليلته الأخيرة، يأتي من البحر ضوء لا يعرفه إلا شخص واحد مات.
+lesson: الذنب الذي نحمله وحدنا، قد لا يكون كما نظنه.
+cast: idris|إدريس|m|outfit=coat,top=#2f4a63,hat=cap,hatColor=#22344a,beard=long,hair=#d8d4cc,skin=tan
+cast: salma|سلمى|f|outfit=hoodie,top=#d08a3f,hairStyle=ponytail,hair=#2a1a20,lashes=true,scale=0.95
+cast: yaman|يمان|m|outfit=shirt,top=#5f9a6d,hairStyle=spiky,hair=#3a2618,scale=0.8
+cast: karim|كريم|m|outfit=coat,top=#6a4a3a,beard=long,hair=#ffffff,hat=none,skin=tan
+== ثلاث ومضات
+@ shore night cold | rocky coast at night with an old lighthouse on a cliff, dark sea, moon
+ر: منذ عشرين سنة، لم ينم إدريس ليلة واحدة. :: idris@44 tired carry=lantern look.back ; +lighthouse@84 ; ~wide.idris.push ; =ينم
+ر: كل ليلة يصعد إلى فناره القديم، ويحرس الضوء بعينيه. :: idris@14 tired carry=lantern walk>56 ; ~wide.idris.pan_right ; =الضوء
+salma: أبي، الميناء أُغلق. لم تعد هناك سفن. لمن تشعل الضوء؟ :: salma@28 worried talk ; idris@66< sad ; -prop:lighthouse ; ~medium.salma.push ; =لمن
+idris: لمن يحتاجه. :: idris@66< sad talk look.back ; salma@30 sad ; ~close.idris.still ; =يحتاجه
+ر: لم يخبرها بالحقيقة أبداً. قبل عشرين سنة، غلبه النوم، فانطفأ الضوء. :: -salma ; idris@46 sad sit ; ~close.idris.push ; =فانطفأ
+@ sea storm danger | violent stormy sea at night, huge waves, no land visible
+ر: وفي تلك الليلة، كان أخوه كريم في البحر. ولم يرجع. :: karim@46 scared ghost wave ; +boat@50 ; *rain ; *lightning ; ~wide.karim.push ; !thunder ; =يرجع
+@ room night cold | round lighthouse keeper room with old lamp and logbooks, sea window at night
+ر: واليوم وصلته رسالة: سيُهدم الفنار غداً. :: idris@42 sad read=scroll ; +lamp@74 ; ~medium.idris.push ; =يُهدم
+salma: إذن هذه ليلتك الأخيرة. دعني أسهر معك. :: salma@28 sad talk ; idris@66< sad ; ~medium.salma.still ; =الأخيرة
+ر: قرب منتصف الليل، هاج البحر، وانقطعت الكهرباء عن القرية كلها. :: idris@62< worried look.up ; salma@28 scared ; *lightning ; ~wide.idris.push ; !thunder#هاج ; =وانقطعت
+salma: أبي! انظر! هناك ضوء في البحر! :: salma@30 surprised point talk ; idris@66< curious ; ~close.salma.crash ; =ضوء
+@ sea storm cold | dark stormy sea at night with one tiny light far away on the water
+ر: ومضة. ثم ومضة. ثم ومضة طويلة. :: +star@50*.6 ; *rain ; ~wide ; !heartbeat ; =طويلة
+@ room night cold | round lighthouse keeper room with old lamp and logbooks, sea window at night
+ر: سقط الفنجان من يد إدريس. :: idris@46 scared shake ; -salma ; +cup@62.drop#سقط ; ~close.idris.crash#سقط ; =إدريس
+idris: هذه إشارتنا. أنا وكريم اخترعناها ونحن صغار. لا يعرفها أحد غيرنا. :: idris@50 scared talk ; salma@24 surprised ; -prop:cup ; ~close.idris.push ; =إشارتنا
+salma: لكن عمي كريم... مات قبل عشرين سنة. :: salma@28 scared talk ; idris@66< scared ; ~medium.salma.push ; =مات
+ر: ومن البحر، جاءت الومضات مرة أخرى. فمن الذي يناديه؟ الجواب في الجزء الثاني. :: idris@50 scared look.back ; -salma ; *lightning ; ~extreme.idris.push ; =يناديه
+== ضوء من ورق
+@ room night cold | round lighthouse keeper room with old lamp and logbooks, sea window at night
+ر: إشارة لا يعرفها إلا أخوه الغارق، تأتي من قلب العاصفة. :: idris@56 scared look.back ; salma@26 scared ; +lamp@84 ; *lightning ; ~wide.idris.push ; !thunder ; =الغارق
+idris: سأنزل إليه. :: idris@60< determined talk ; salma@28 scared ; ~close.idris.push ; =سأنزل
+salma: قاربك قديم، والبحر سيبتلعك! :: salma@30 scared talk ; idris@66< determined ; ~medium.salma.push ; =سيبتلعك
+idris: تركته مرة في الظلام. لن أتركه مرتين. :: idris@64< determined talk ; salma@30 sad ; ~close.idris.still ; =مرتين
+ر: ثم وضع يدها على مصباح الفنار. :: idris@60< determined point ; salma@36 worried ; ~medium.idris.push ; =يدها
+idris: لا تدعيه ينطفئ. مهما حدث. :: idris@60< worried talk ; salma@34 determined nod ; ~close.idris.push ; =ينطفئ
+@ sea storm danger | violent stormy sea at night, huge waves, distant lighthouse beam
+ر: دفع إدريس قاربه في الموج، ولا يرى أمامه إلا خيط الضوء. :: idris@48 determined push ; +boat@50 ; *rain ; *lightning ; ~wide.idris.handheld ; !thunder ; =خيط
+@ room night danger | round lighthouse keeper room, dark, storm outside window
+ر: وفي الأعلى، بدأ المصباح يرتجف. الوقود ينفد. :: -idris ; salma@40 scared shake ; +lamp@68 ; ~medium.salma.crash#الوقود ; !heartbeat ; =ينفد
+ر: بحثت سلمى حولها. لا زيت، ولا خشب جاف. فقط دفاتر أبيها، عشرون سنة من الكتابة. :: salma@16 scared run>50 ; +book@82*1.4 ; ~wide.salma.push ; =دفاتر
+ر: فتحت أول دفتر، وقرأت سطراً واحداً، يتكرر في كل صفحة. :: salma@44 curious read=book ; ~medium.salma.push ; =يتكرر
+salma: «سامحني يا كريم. أنا الذي نمت.» :: salma@44 cry read=book talk ; ~close.salma.push ; =نمت
+ر: الآن فهمت لماذا لا ينام أبوها. :: salma@46 cry look.up ; ~extreme.salma.still ; =فهمت
+ر: ضمّت الدفتر إلى صدرها، ثم رمته في النار. :: salma@34 cry carry=none push#رمته ; +fire@66 ; *embers ; -prop:book ; ~wide.salma.push ; =النار
+salma: كفى يا أبي. احترق هذا الذنب بما يكفي! :: salma@34 determined talk ; ~close.salma.push ; *embers ; =كفى
+ر: وعاد الضوء أقوى مما كان. :: salma@34 determined raise ; *godrays ; *embers ; ~wide.salma.pull ; !riser ; =أقوى
+@ sea storm cold | stormy sea at night lit by a strong lighthouse beam
+ر: وفي وسط الموج، رأى إدريس قارباً صغيراً، وفيه يدٌ ترفع مصباحاً. :: idris@24 surprised point ; yaman@76< scared carry=lantern wave ; *rain ; ~wide.idris.push ; =يدٌ
+ر: اقترب منه، ورفع الضوء إلى وجهه. لم يكن كريم. كان طفلاً! فمن علّمه الإشارة؟ الجواب في الجزء الأخير. :: idris@34 surprised ; yaman@68< scared ; *rain ; ~close.yaman.crash#طفلاً ; =طفلاً
+== الليلة التي نام فيها
+@ sea storm cold | stormy sea at night lit by a strong lighthouse beam
+ر: طفل وحيد في العاصفة، يرسل إشارة رجل غرق قبل عشرين سنة. :: idris@30 surprised ; yaman@70< scared carry=lantern ; *rain ; ~wide.yaman.push ; =إشارة
+idris: من علّمك هذه الإشارة؟! :: idris@34 determined talk ; yaman@68< scared ; ~close.idris.push ; =علّمك
+yaman: جدي. قال: إن ضعت في البحر، فأرسلها. هناك رجل لا ينام، سيأتي. :: yaman@66< scared talk ; idris@34 surprised ; ~close.yaman.push ; =ينام
+@ shore dawn warm | calm rocky coast at sunrise with old lighthouse on a cliff, golden sea
+ر: عند الفجر، هدأ البحر، ووصل القارب إلى الشاطئ. :: idris@34 tired walk>44 ; yaman@62< tired ; salma@112< cry run>78 ; ~wide.salma.push ; =الفجر
+salma: أبي! :: salma@66< cry hug ; idris@40 happy ; yaman@16 happy ; ~medium.salma.crash
+ر: ثم ظهر على الطريق رجل عجوز، يستند إلى عصاه، وينادي حفيده. :: -salma ; idris@30 curious ; yaman@14 happy wave ; karim@112< worried walk>74 ; ~wide.karim.push ; =حفيده
+ر: توقف الرجلان. عشرون سنة وقفت بينهما. :: -yaman ; idris@32 surprised ; karim@70< surprised ; ~wide ; !heartbeat ; =عشرون
+idris: كريم؟ أنت... حي؟ :: idris@34 cry talk ; karim@68< cry ; ~close.idris.push ; =حي
+karim: حملني الموج إلى الساحل الآخر. وعدت بعد شهر، فقالوا: إدريس لا يكلم أحداً. ظننتك لا تريد أن تراني. :: karim@66< sad talk ; idris@36 cry ; ~close.karim.push ; =تراني
+idris: أنا الذي أطفأ الضوء يا كريم. نمت. أنا الذي أغرقتك. :: idris@38 cry kneel talk ; karim@66< surprised ; ~medium.idris.push ; =أغرقتك
+karim: الضوء؟ لم ينطفئ الضوء يا أخي. كان الضباب. لم يكن أحد ليراه تلك الليلة. :: karim@62< cry talk ; idris@40 surprised ; ~close.karim.push ; !heartbeat#الضباب ; =الضباب
+ر: عشرون سنة من الذنب، بسبب شيء لم يحدث كما ظنه. :: idris@42 cry hug ; karim@62< cry hug ; *petals ; ~medium.idris.push ; =يحدث
+@ shore dusk warm | calm coast at golden dusk with old lighthouse on a cliff
+ر: وفي المساء، صعد إدريس إلى فناره للمرة الأخيرة، وأطفأ الضوء بيده. :: -karim ; idris@36 happy look.up ; +lighthouse@80 ; ~wide.idris.crane ; =وأطفأ
+@ room night warm | cosy bedroom at night with soft moonlight and sea window
+ر: ثم نام. نام حتى الصباح، لأول مرة منذ عشرين سنة. :: idris@44 happy sleep ; salma@74< happy look.down ; ~medium.idris.pull ; =نام
+ر: لا تحمل ذنبك وحدك. ربما تكفيك كلمة واحدة لتعرف الحقيقة. :: salma@60< happy look.camera ; idris@34 happy sleep ; ~wide.salma.pull ; =كلمة

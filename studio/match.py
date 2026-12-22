@@ -5,7 +5,7 @@ from .voice import norm, words_of
 
 # الاسم في الرسم: الكلمات العربية التي تعنيه
 THINGS = {"train": "قطار قاطرة", "tunnel": "نفق", "rails": "قضبان سكة تحويلة", "mirror": "مرآة مرايا", "candle": "شمعة شموع", "clock": "ساعة ساعات", "bridge": "جسر", "lake": "بحيرة", "clocktower": "برج", "gears": "تروس ترس", "boat": "سفينة قارب زورق", "car": "سيارة", "rocket": "صاروخ",
-          "door": "باب", "chest": "كنز صندوق", "well": "بئر", "tent": "خيمة", "house": "كوخ", "fire": "نار", "telescope": "تلسكوب", "bed": "سرير", "map": "خريطة", "key": "مفتاح", "book": "كتاب", "scroll": "رسالة مخطوطة", "sword": "سيف", "crown": "تاج", "crystal": "بلورة", "phone": "هاتف", "rock": "صخرة صخور انهيار"}
+          "door": "باب", "chest": "كنز صندوق", "well": "بئر", "tent": "خيمة", "house": "كوخ", "fire": "نار", "telescope": "تلسكوب", "bed": "سرير", "map": "خريطة", "key": "مفتاح", "book": "كتاب", "scroll": "رسالة مخطوطة", "sword": "سيف", "crown": "تاج", "crystal": "بلورة", "phone": "هاتف", "rock": "صخرة صخور انهيار", "lighthouse": "فنار فناره", "oven": "فرن تنور", "bread": "رغيف خبز أرغفة", "cradle": "مهد", "snake": "أفعى ثعبان", "nail": "مسمار مسامير", "necklace": "قلادة"}
 PLACES = {"room": "غرفة سرير مرآة نافذة منزل", "station": "محطة رصيف", "alley": "أزقة زقاق حارة"}
 SAME = {"room": "room library office palace classroom", "station": "station", "alley": "alley village"}
 DOES = {"run": "ركض جرى اندفع هرب", "jump": "قفز", "fall": "سقط وقع تعثر", "sleep": "نام غفا", "sit": "جلس", "cry": "بكى", "walk": "مشى سار"}
@@ -15,7 +15,7 @@ VERB = {"run": "ركض يركض تركض جرى يجري اندفع يندفع �
 NEG = {norm(w) for w in "لا لم لن ليس ليست بلا دون بدون".split()}
 HOUR = re.compile(r"(بعد|قبل|كل|منذ|خلال|نصف|لمدة|مدة|ربع|في)\s+(ال)?ساع(ة|ات)")
 FROZE, BACK, LEAVE, GO = re.compile(r"(تجم[ّ]?د|توقف|متوقف|تتوقف|بلا عقارب)"), re.compile(r"(إلى الخلف|للخلف|للوراء|إلى الوراء|بالعكس|بجنون)"), re.compile(r"(غادر|انطلق|مرّ|عبر|انحرف|اتجه|يتجه|وصل|سار|اختفى|ابتلع|دخل|يدخل|خرج)"), re.compile(r"(ابتلع|دخل|يدخل|عبر|اختفى|يختفي)")
-WIDE = {"rails", "lake", "tunnel", "train", "bridge", "mirror", "window", "clocktower", "house", "tent"}  # تقف خلف الشخصيات فلا تُزاح عنها
+WIDE = {"rails", "lake", "tunnel", "train", "bridge", "mirror", "window", "clocktower", "lighthouse", "house", "tent"}  # تقف خلف الشخصيات فلا تُزاح عنها
 INSIDE = set("room office library classroom lab palace cave spaceship".split())
 
 

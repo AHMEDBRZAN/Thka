@@ -1,0 +1,35 @@
+id: basra
+title: موعد في البصرة
+cat: غموض ورعب
+style: noir
+music: tense
+from: عن حكاية شرقية قديمة عن الموت الذي لا يُهرب منه، بإعادة كتابة أصلية
+about: خادم يرى الموت في سوق بغداد، فيهرب إلى البصرة. لكن الموت كان متعجباً.
+lesson: أحياناً نركض نحو الشيء الذي نهرب منه.
+cast: omar|عمر|m|outfit=thobe,top=#b8b0a0,hair=#1f1418,hairStyle=short,beard=none,skin=tan
+cast: master|التاجر|m|outfit=robe,top=#5a4a3a,hat=turban,beard=short,hair=#2a1a20,scale=1.05
+cast: stranger|الغريب|m|kind=shadow,hat=turban,outfit=robe,scale=1.2
+== القصة كاملة
+@ village day cold | crowded old Baghdad market street with cloth awnings, dramatic shadows
+ر: في سوق بغداد، التفت عمر، فرأى الموت ينظر إليه. :: omar@32 neutral look.back scared#الموت ; stranger@78< neutral ; *fog ; ~wide.stranger.push ; !heartbeat#الموت ; =الموت
+ر: كان واقفاً بين الناس، بعباءة سوداء. ثم رفع يده نحوه. :: stranger@62< surprised point#رفع ; -omar ; *fog ; ~close.stranger.push ; !hit#رفع ; =يده
+ر: رمى عمر كل ما في يديه، وركض. :: -stranger ; omar@20 scared run>112 ; *dust ; ~wide.omar.pan_right ; =وركض
+@ palace dusk cold | rich merchant courtyard with arches, long shadows
+omar: سيدي! أعطني حصانك! رأيت الموت، ورفع يده ليأخذني! :: omar@12 scared run>36 talk ; master@72< surprised ; ~medium.omar.handheld ; =حصانك
+master: وأين ستذهب؟ :: master@70< worried talk ; omar@36 scared ; ~medium.master.still ; =ستذهب
+omar: إلى البصرة. لن يجدني هناك أبداً! :: omar@36 scared talk point ; ~close.omar.push ; =البصرة
+ر: أعطاه التاجر أسرع حصان عنده، واختفى عمر في الظلام. :: omar@30 scared run>115 ; master@76< worried wave ; ~wide.omar.pan_right ; =أسرع
+@ desert night cold | empty desert road along a river at night, full moon
+ر: ركض الحصان طوال الليل، بلا ماء ولا راحة. وكان عمر يضحك. :: omar@20 happy run>90 ; *dust ; *speedlines ; ~medium.omar.handheld ; =يضحك
+omar: نجوت! سبقت الموت نفسه! :: omar@40 happy talk cheer ; ~close.omar.push ; =نجوت
+@ village dusk danger | old Baghdad market street nearly empty at dusk, long shadows
+ر: لكن التاجر كان غاضباً. فنزل إلى السوق، ووجد الموت ما زال هناك. :: master@10 angry walk>32 ; stranger@74< neutral ; -omar ; *fog ; ~wide.master.push ; =غاضباً
+master: لماذا أخفت خادمي؟ لماذا رفعت يدك عليه؟ :: master@34 angry talk point ; stranger@72< neutral ; ~medium.master.push ; =أخفت
+stranger: لم أكن أخيفه. كنت متعجباً. :: stranger@70< neutral talk ; master@34 curious ; ~close.stranger.push ; =متعجباً
+master: متعجباً؟ ممَّ؟ :: master@34 worried talk ; ~close.master.still
+stranger: من وجوده هنا، في بغداد. :: stranger@68< neutral talk ; ~extreme.stranger.push ; !heartbeat ; =بغداد
+stranger: لأن موعدي معه الليلة... في البصرة. :: stranger@66< neutral talk ; master@34 scared ; ~extreme.stranger.crash#البصرة ; !hit#البصرة ; =البصرة
+@ village night cold | old Basra canal street at night with moonlight and palms
+ر: وفي تلك اللحظة، وصل عمر إلى البصرة. نزل عن حصانه، وابتسم. :: -master ; -stranger ; omar@12 happy walk>42 sigh ; +palm@88 ; ~wide.omar.push ; =وابتسم
+ر: ثم سمع خلفه صوتاً يقول: جئت في موعدك تماماً. :: omar@40 scared look.back#خلفه ; stranger@74< neutral ; *fog ; ~close.omar.crash#موعدك ; !heartbeat ; =موعدك
+ر: كم مرة ركضنا بكل قوتنا، نحو الشيء الذي نهرب منه؟ :: -omar ; stranger@50 neutral ; *fog ; ~wide.stranger.pull ; =نهرب

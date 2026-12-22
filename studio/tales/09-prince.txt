@@ -1,0 +1,43 @@
+id: prince
+title: الأمير الذي أعطى عينيه
+cat: مشاعر
+style: storybook
+music: sad
+from: عن «الأمير السعيد» لأوسكار وايلد (1888) في الملك العام، بإعادة كتابة أصلية
+about: تمثال ذهبي يرى فقر مدينته من فوق، وعصفورة صغيرة تؤجل سفرها ليلة بعد ليلة.
+lesson: قيمة الإنسان في ما أعطاه، لا في ما كان يلمع عليه.
+cast: prince|الأمير|m|outfit=armor,top=#e0b040,pants=#e0b040,shoe=#b08a2a,hat=crown,hair=#e0b040,eyes=#3a7ad0,scale=1.2,aura=#ffe08a
+cast: grey|الأمير|m|as=prince,outfit=armor,top=#7a7a80,pants=#7a7a80,shoe=#5a5a60,hat=none,hair=#7a7a80,scale=1.2
+cast: bird|العصفورة|f|kind=bird,color=#4a6ab0,scale=0.8
+cast: mother|الأم|f|outfit=dress,top=#6a5a5a,pants=#6a5a5a,hat=hijab,hatColor=#8a7a6a,lashes=true
+cast: boy|الصبي|m|outfit=shirt,top=#8a6a4a,hairStyle=spiky,hair=#3a2618,scale=0.75
+== القصة كاملة
+@ city dusk warm | old european style town square from above rooftops at golden dusk
+ر: فوق المدينة، كان تمثال أمير مغطى بالذهب، وعيناه من الياقوت. :: prince@50 neutral ; *sparkles ; ~wide.prince.crane ; =بالذهب
+ر: وذات مساء، نامت عند قدميه عصفورة مسافرة إلى الدفء. :: prince@42 sad ; bird@100< tired walk>70 ; ~wide.bird.push ; =الدفء
+ر: فسقطت عليها قطرة ماء. ثم أخرى. ولم تكن السماء تمطر. :: bird@68< surprised look.up ; prince@42 cry ; ~close.bird.push ; !splash#قطرة ; =تمطر
+bird: أنت من ذهب، فلماذا تبكي؟ :: bird@66< curious talk ; prince@40 cry ; ~medium.bird.still ; =تبكي
+prince: حين كنت حياً، لم أر إلا قصري. والآن أرى كل البيوت. :: prince@40 sad talk ; bird@68< curious ; ~close.prince.push ; =البيوت
+@ room night cold | very poor small room at night with one candle and a bed
+ر: في بيت بعيد، صبي مريض يطلب برتقالة، وأمه لا تملك إلا الماء. :: mother@34 sad kneel ; boy@66< tired sleep ; +candle@90 ; ~medium.mother.push ; =الماء
+@ city night cold | old town square rooftops at night, first snow
+prince: خذي الياقوتة من سيفي، وأعطيها لهم. :: prince@40 sad talk ; bird@68< worried ; ~medium.prince.still ; *snow ; =الياقوتة
+bird: لكن الشتاء قادم، وأصدقائي ينتظرونني في مصر. :: bird@68< worried talk ; prince@40 sad ; ~medium.bird.push ; =الشتاء
+prince: ليلة واحدة فقط. :: prince@40 sad talk ; ~close.prince.push ; =واحدة
+ر: فحملتها العصفورة. وحين عادت، قالت: غريب، أشعر بالدفء، والجو بارد. :: bird@112< happy walk>66 ; prince@38 happy ; *snow ; ~wide.bird.push ; =بالدفء
+ر: وفي الليلة الثانية، طلب منها عينه الأولى، لكاتب يرتجف بلا نار. :: prince@42 determined ; bird@70< sad ; ~close.prince.push ; *snow ; =عينه
+ر: وفي الثالثة، عينه الأخرى، لبائعة كبريت تبكي في الشارع. :: prince@42 determined bow ; bird@68< cry ; ~close.prince.push ; *snow ; =الأخرى
+bird: الآن أنت أعمى. سأبقى معك، وأرى لك. :: bird@64< determined talk ; prince@42 sad ; ~close.bird.push ; =سأبقى
+ر: صارت تطير فوق المدينة، وتحكي له ما ترى. فيقول: خذي من ذهبي، وأعطيهم. :: bird@20 determined walk>80 ; -prince ; *snow ; ~wide.bird.pan_right ; =ذهبي
+@ city day warm | poor street of the old town in winter sunlight, snow
+ر: ورقة بعد ورقة، ذهب الذهب كله، وضحك الأطفال في الشوارع. :: boy@34 happy cheer ; mother@66< happy laugh ; -bird ; *sparkles ; ~wide.boy.push ; =وضحك
+@ city night cold | old town square rooftops at night, heavy snow
+ر: أما الأمير، فصار رمادياً بلا بريق. وأما العصفورة، فلم تعد تقوى على الطيران. :: -boy ; -mother ; grey@42 sad ; bird@66< tired sit ; *snow ; ~wide.grey.push ; =رمادياً
+bird: وداعاً يا أميري. :: bird@60< tired talk ; grey@42 cry ; *snow ; ~close.bird.push ; =وداعاً
+grey: أخيراً ستسافرين إلى مصر. :: grey@42 happy talk ; bird@60< tired ; ~medium.grey.still ; =مصر
+bird: لا. إلى مكان أبعد. :: bird@58< tired sleep talk ; grey@42 surprised ; ~close.bird.push ; =أبعد
+ر: وفي تلك اللحظة، سُمع داخل التمثال صوت شيء ينكسر. كان قلبه. :: grey@44 cry ; bird@60< tired sleep ; *snow ; ~extreme.grey.push ; !hit#ينكسر ; =قلبه
+@ city dawn warm | old town square rooftops at sunrise after snow, golden light
+ر: في الصباح، أنزلوا التمثال القبيح. لكن قلبه لم يذب في النار. :: -bird ; -grey ; +heart@50*1.4 ; *embers ; ~wide ; =يذب
+ر: ولم يعرف أهل المدينة أن أغلى ما فيها، كان قلباً مكسوراً، وعصفورة صغيرة. :: +heart@40*1.2 ; bird@64< happy ghost ; *sparkles ; ~medium.bird.push ; =أغلى
+ر: نحن نساوي ما أعطينا، لا ما كان يلمع علينا. :: bird@60< happy ghost look.camera ; prince@36 happy ghost ; -prop:heart ; *petals ; ~wide.prince.crane ; =أعطينا

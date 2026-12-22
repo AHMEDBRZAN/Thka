@@ -1,7 +1,7 @@
 /* أنواع المشاهد. كل مشهد: تهيئة مرة واحدة ثم رسم أي لحظة. */
 const IMG={};let stageW=1900;
 const Xs=v=>1200+((v??50)-50)/100*stageW;
-const BIGP=new Set('door opendoor tree palm boat rocket house tent portal well flag bed sign telescope car table chair'.split(' '));
+const BIGP=new Set('oven cradle lighthouse door opendoor tree palm boat rocket house tent portal well flag bed sign telescope car table chair'.split(' '));
 const shotVW=()=>{const h=CL(md().head*1.08,.86,1.35);return W>H*1.2?{wide:1900,medium:1320,close:720*h,extreme:430*h}:W<H*.8?{wide:1180,medium:740,close:400*h,extreme:270*h}:{wide:1420,medium:900,close:560*h,extreme:360*h}};
 class Story{
  constructor(sc,film){this.sc=sc;this.film=film;stageW=W>H?1900:1180;this.actors=(sc.actors||[]).map(a=>new Actor(a,{...(film.characters[a.id]?.look||{}),fem:film.characters[a.id]?.voice=='f'},Xs,sc.dur));

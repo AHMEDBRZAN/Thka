@@ -183,7 +183,7 @@ def silent(text):
     return out, t
 
 
-def one(text, out, name, *, rate="+0%", pitch="+0Hz", style="", dialect="msa", log=print):
+def one(text, out, name, *, rate="+0%", pitch="+0Hz", style="", dialect="msa", semi=0, log=print):
     """سطر واحد بصوت محدد. يرفع خطأ إن فشل، ليقرر من يناديه."""
     ws = words_of(text); e = voices.engine_of(name); n = voices.raw(name)
     if e == "edge": x, heard = edge(text, name, rate, pitch)
@@ -194,6 +194,7 @@ def one(text, out, name, *, rate="+0%", pitch="+0Hz", style="", dialect="msa", l
     y, off = trim(x)
     if e != "edge" and re.fullmatch(r"[+-]\d{1,2}%", rate) and int(rate[:-1]): y = tempo(y, 1 + int(rate[:-1]) / 100)
     for h in heard: h["a"] -= off; h["b"] -= off
+    if semi: y = tune(y, semi)
     d = len(y) / SR
     if d < .15 * len(ws) ** .5 or np.abs(y).max() < .01: raise ApiError(f"{e}: صوت فارغ")
     save(out, y); T = align(ws, heard, d)[0] if heard else None
@@ -208,6 +209,13 @@ def one(text, out, name, *, rate="+0%", pitch="+0Hz", style="", dialect="msa", l
 def tempo(x, k):
     with tempfile.TemporaryDirectory() as d:
         a, b = pathlib.Path(d) / "a.wav", pathlib.Path(d) / "b.wav"; save(a, x); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(a), "-af", f"atempo={k:.3f}", str(b)]); return decode(b) if r.returncode == 0 else x
+
+
+def tune(x, semi):
+    """يغيّر طبقة الصوت دون سرعته، ليختلف صوت شخصيتين يقرؤهما القارئ نفسه."""
+    k = 2 ** (semi / 12)
+    with tempfile.TemporaryDirectory() as d:
+        a, b = pathlib.Path(d) / "a.wav", pathlib.Path(d) / "b.wav"; save(a, x); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(a), "-af", f"asetrate={int(SR * k)},aresample={SR},atempo={1 / k:.4f}", str(b)]); return decode(b) if r.returncode == 0 else x
 
 
 def caption(text): T, d = silent(text); return {"file": None, "dur": d if T else 0, "words": T, "engine": "caption" if T else "none"}
@@ -229,19 +237,19 @@ def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dia
     folder = pathlib.Path(folder); C = {c["id"]: c for c in chars}; best = []
     for e in voices.chain(want, engine):
         if not COOL.ready("tts:" + e): continue
-        nar = voices.narrator(e, want); who = voices.cast(e, chars, nar); out = []
+        nar = voices.narrator(e, want); who = voices.cast(e, chars, nar); ton = voices.tints(who, nar, chars); out = []
         for i, l in enumerate(lines):
             if tick: tick(i, e)
             t = l["text"]
             if not words_of(t): out.append(caption(t)); continue
             c = C.get(l.get("speaker")); nm = who[c["id"]] if c else nar; look = c["look"] if c else None
-            st = voices.style(dialect, emotion=l.get("emotion"), mood=mood, look=look, narrator=not c, first=i == 0); pt = "+0Hz" if not c else "+18Hz" if look.get("scale", 1) < .85 else "-12Hz" if look.get("beard") == "long" else "+0Hz"
-            key = hashlib.sha1(json.dumps([t, nm, rate, st if e == "gemini" else pt if e == "edge" else dialect if e == "hamsa" else ""] + ([l["take"]] if l.get("take") else []), ensure_ascii=False).encode()).hexdigest()[:14]; f = folder / f"v_{key}.wav"; v = config.read_json(folder / f"v_{key}.json")
+            st = voices.style(dialect, emotion=l.get("emotion"), mood=mood, look=look, narrator=not c, first=i == 0); sm = ton[c["id"]] if c else 0; rt = voices.pace(rate, l.get("emotion")) if c and e != "gemini" else rate
+            key = hashlib.sha1(json.dumps([t, nm, rt, st if e == "gemini" else sm if e == "edge" else [sm, dialect] if e == "hamsa" else sm or ""] + ([l["take"]] if l.get("take") else []), ensure_ascii=False).encode()).hexdigest()[:14]; f = folder / f"v_{key}.wav"; v = config.read_json(folder / f"v_{key}.json")
             if not v or not f.exists():
-                try: v = one(t, f, nm, rate=rate, pitch=pt, style=st, dialect=dialect, log=log); config.write_json(folder / f"v_{key}.json", v)
+                try: v = one(t, f, nm, rate=rt, style=st, dialect=dialect, semi=sm, log=log); config.write_json(folder / f"v_{key}.json", v)
                 except ApiError as er: log(f"{voices.INFO[e][0]}: {er}"); COOL.fail("tts:" + e, er); break
             out.append(v)
-        if len(out) == len(lines): log(f"الصوت: {voices.INFO[e][0]} — {voices.every().get(nar, nar)}" + (f"، ومعه {len(set(who.values()))} أصوات للشخصيات" if who else "")); return out
+        if len(out) == len(lines): log(f"الصوت: {voices.INFO[e][0]} — {voices.every().get(nar, nar)}" ); said = {l.get("speaker") for l in lines}; [log("صوت " + C[i].get("name", i) + ": " + voices.every().get(v, v)) for i, v in who.items() if i in said]; return out
         if len([v for v in out if v["file"]]) > len([v for v in best if v["file"]]): best = out
         log("سأسجل الفيديو كله بصوت آخر حتى لا يتبدل الصوت في المنتصف")
     return best + [caption(l["text"]) for l in lines[len(best):]]

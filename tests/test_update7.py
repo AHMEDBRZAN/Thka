@@ -101,12 +101,6 @@ def test_no_still_camera_in_stories():
     s = {"type": "story", "narration": "", "actors": [{"id": "a", "x": 50, "actions": []}], "props": [], "camera": [{"a": 0, "shot": "wide", "move": "still"}]}; c = match.cuts(s, 12, [3, 6, 9]); assert all(x["move"] != "still" for x in c[:1]) and len(c) >= 4
 
 
-def test_stories_are_usable():
-    L = config.read_json(ROOT / "studio/stories.json"); assert len(L) >= 40 and len({x["title"] for x in L}) == len(L)
-    from studio import audio
-    for x in L: assert x["style"] in board.STYLES and x["music"] in audio.MOODS and x["voice"] in voices.every() and x["aspect"] in board.ASPECT and x["dialect"] in director.DIALECT and len(x["hook"].split()) <= 12
-
-
 def test_engine_draws_update7(tmp_path):
     from studio import render
     f = fight(); f.update(w=360, h=640)
@@ -131,7 +125,7 @@ def test_voice_and_story_routes(monkeypatch):
         assert t["status"] == "ok", t; return t["result"]
     for v in ("gemini:Algieba", "auto", "gemini:Algieba"): u = done(c.post("/api/voice/test", json={"voice": v, "dialect": "iraqi"}, headers=H)); assert c.get(u, headers=H).data[:4] == b"RIFF"
     assert len(n) == 2 and c.post("/api/voice/test", json={"voice": "../x"}, headers=H).status_code == 400
-    assert len(c.get("/api/stories", headers=H).get_json()) >= 40 and c.post("/api/settings", json={"voice": {"name": "gemini:Kore"}}, headers=H).get_json()["voice"]["name"] == "gemini:Kore"
+    assert len(c.get("/api/stories", headers=H).get_json()) == 12 and c.post("/api/settings", json={"voice": {"name": "gemini:Kore"}}, headers=H).get_json()["voice"]["name"] == "gemini:Kore"
     channel.learn("اجعل النهاية أهدأ من فضلك"); assert c.get("/api/channel", headers=H).get_json()["lessons"]; c.post("/api/lessons/0/forget", headers=H); assert not channel.lessons(); done(c.post("/api/voice/refresh", headers=H))
 
 

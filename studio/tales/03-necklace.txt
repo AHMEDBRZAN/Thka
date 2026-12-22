@@ -1,0 +1,58 @@
+id: necklace
+title: العقد المستعار
+cat: مسلسلات
+style: cinematic
+music: sad
+from: عن قصة «العقد» لموباسان (1884) في الملك العام، بإعادة كتابة أصلية
+about: امرأة تستعير عقداً لليلة واحدة، فيضيع، وتدفع ثمنه عشر سنوات من عمرها.
+lesson: كلمة صدق واحدة كانت أرخص من عشر سنوات.
+cast: layla|ليلى|f|outfit=dress,top=#7a2f4a,pants=#7a2f4a,hairStyle=wavy,hair=#2a1620,lashes=true
+cast: samer|سامر|m|outfit=suit,top=#3f4a5a,hair=#2a1a20,hairStyle=short,glasses=true
+cast: huda|هدى|f|outfit=coat,top=#b08a3a,hairStyle=bob,hair=#5a3322,lashes=true
+== ليلة واحدة
+@ room dusk warm | modest small apartment living room in an Arab city, evening light
+ر: كانت ليلى تكره بيتها الصغير، وتحلم كل يوم بحياة ليست لها. :: layla@40 sad look.up sigh ; +window@80.wall ; ~medium.layla.push ; =تحلم
+samer: ليلى! دُعينا إلى حفل الوزارة! :: samer@8 happy walk>28 talk raise=scroll ; layla@66< surprised ; +door@94 ; ~wide.samer.push ; =حفل
+layla: وماذا ألبس؟ سيعرف الجميع أننا فقراء. :: layla@66< sad talk crossarms ; samer@30 sad ; ~medium.layla.still ; =فقراء
+ر: أعطاها سامر ما ادّخره سنة كاملة، لتشتري فستاناً. :: samer@34 sad give=coin ; layla@64< happy ; ~close.samer.still ; =سنة
+ر: لكنها نظرت في المرآة وقالت: ينقصني عقد. :: -samer ; layla@40 sad think ; +mirror@74 ; -prop:window ; ~medium.layla.push ; =عقد
+@ palace day warm | elegant rich living room with chandelier and mirrors, empty
+ر: ذهبت إلى صديقتها الغنية هدى، وفتحت أمامها صندوق المجوهرات. :: layla@10 shy walk>30 ; huda@76< happy ; +chest@52 ; ~wide.layla.push ; *sparkles ; =المجوهرات
+layla: هل تعيرينني هذا؟ ليلة واحدة فقط. :: layla@30 shy talk ; huda@74< happy ; ~close.layla.push ; =ليلة
+huda: طبعاً. خذيه. :: huda@72< happy talk give=necklace ; layla@32 happy ; ~medium.huda.still ; =خذيه
+@ palace night dream | grand ballroom at night with golden chandeliers, empty dance floor
+ر: وفي الحفل، كانت أجمل الحاضرات. رقصت، وضحكت، ونسيت كل شيء. :: layla@46 happy dance ; samer@76< happy clap ; *sparkles ; *bokeh ; ~wide.layla.push ; =أجمل
+ر: كانت تلك أسعد ليلة في حياتها. وكانت آخر ليلة سعيدة. :: layla@48 happy spin ; ~close.layla.pull#آخر ; !heartbeat#آخر ; =آخر
+@ room night cold | modest small apartment bedroom at night, cold light
+ر: عادت إلى البيت، ووقفت أمام المرآة، ورفعت يدها إلى عنقها. :: layla@36 happy look.down scared#عنقها ; samer@78< tired sit ; +mirror@58 ; ~medium.layla.push ; =عنقها
+layla: العقد! سامر، العقد ليس هنا! :: layla@36 scared talk jump ; samer@76< surprised ; ~close.layla.crash ; !hit#العقد ; =العقد
+@ alley night cold | wet empty city street at night with street lamps, rain
+ر: بحث سامر في الشوارع حتى الصباح، تحت المطر، على ضوء هاتفه. :: samer@14 worried carry=phone walk>66 look.down ; *rain ; +streetlight@88 ; ~wide.samer.pan_right ; =المطر
+ر: ولم يجد شيئاً. :: samer@50 sad facepalm ; ~close.samer.pull ; =شيئاً
+@ room day cold | modest small apartment living room, grey morning
+samer: قولي لهدى الحقيقة. :: samer@34 sad talk ; layla@68< cry ; ~medium.samer.still ; =الحقيقة
+layla: لا! ستقول إنني سرقته. سنشتري مثله، ولن تعرف. :: layla@66< scared talk shake ; samer@36 worried ; ~close.layla.push ; =تعرف
+ر: ووجدا عقداً يشبهه تماماً. لكن ثمنه أكبر من كل ما يملكان. :: %necklace ; =ثمنه
+ر: فماذا فعلا؟ وكم دفعا؟ الجواب في الجزء الثاني، والنهاية لن تتوقعها. :: layla@42 worried look.camera ; samer@70< sad ; ~close.layla.push ; =النهاية
+== الثمن
+@ palace day cold | elegant rich living room with chandelier and mirrors, empty
+ر: استعارت عقداً لليلة واحدة، وضاع. فاشترت مثله، وأخفت الحقيقة. :: layla@28 worried give=necklace ; huda@72< neutral ; ~wide.layla.push ; =وأخفت
+huda: تأخرتِ في إعادته. كنت سأحتاجه. :: huda@70< neutral crossarms talk ; layla@30 scared ; ~medium.huda.still ; =تأخرتِ
+ر: لم تفتح هدى العلبة. وكتمت ليلى أنفاسها، وخرجت. :: layla@30 scared walk>-15 ; huda@72< neutral ; ~wide ; =العلبة
+@ alley dusk cold | poor narrow alley with old buildings and laundry, evening
+ر: باعا البيت، واقترضا من كل باب. ثم بدأت سنوات الدَّين. :: layla@30 sad carry=box walk>50 ; samer@74< tired carry=box ; ~wide.layla.push ; =الدَّين
+@ room night cold | tiny rooftop room with bare walls, one lamp, cold night
+ر: غسلت ليلى ملابس الناس حتى تشققت يداها. :: layla@44 tired push ; +box@68 ; ~close.layla.push ; =يداها
+ر: وعمل سامر في النهار موظفاً، وفي الليل ناسخاً للأوراق. :: -layla ; -prop:box ; samer@44 tired write ; +table@70 ; +lamp@86 ; ~medium.samer.push ; =الليل
+ر: سنة، ثم خمس سنوات، ثم عشر. :: %watch ; =عشر
+ر: وفي يوم، دفعا آخر دينار. لم يحتفلا. جلسا صامتين فقط. :: samer@34 tired sit ; layla@64< tired sit ; -prop:table ; -prop:lamp ; ~wide.layla.pull ; =آخر
+@ city day warm | sunny city park street with trees, clear day
+ر: خرجت ليلى تمشي في الشمس، فرأت هدى. ما زالت شابة، وما زالت جميلة. :: layla@14 tired walk>32 ; huda@112< happy walk>72 ; +tree@92 ; ~wide.layla.push ; =شابة
+layla: صباح الخير يا هدى. :: layla@32 shy talk wave ; huda@70< curious ; ~medium.layla.still
+huda: عفواً، هل أعرفك؟ :: huda@70< curious talk ; layla@32 sad ; ~close.huda.still ; =أعرفك
+layla: أنا ليلى. :: layla@34 sad talk ; huda@70< surprised ; ~close.layla.push ; =ليلى
+huda: ليلى؟ يا إلهي، كم تغيّرتِ! :: huda@68< surprised talk ; ~medium.huda.crash ; =تغيّرتِ
+layla: بسبب عقدك. أضعته، واشتريت لك مثله، ودفعنا ثمنه عشر سنوات. :: layla@34 proud talk ; huda@68< surprised ; ~medium.layla.push ; =عشر
+ر: كانت تبتسم بفخر. أما هدى، فأمسكت يديها، ودمعت عيناها. :: huda@60< cry hug ; layla@38 happy ; ~close.huda.push ; =ودمعت
+huda: يا ليلى المسكينة. عقدي كان تقليداً. لا يساوي خمسين ديناراً. :: huda@60< cry talk ; layla@38 surprised ; ~close.huda.push ; !heartbeat#تقليداً ; =تقليداً
+ر: عشر سنوات، وكان يمكن لجملة صادقة واحدة أن توفّرها كلها. :: -huda ; layla@46 cry kneel ; *leaves ; ~wide.layla.pull ; =صادقة

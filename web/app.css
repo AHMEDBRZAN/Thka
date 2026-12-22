@@ -41,3 +41,5 @@ video{width:100%;max-height:70vh;background:#000;border-radius:var(--r);display:
 @media(min-width:760px){.looks{flex-wrap:wrap;overflow:visible}}
 .story{display:grid;gap:14px;grid-template-columns:84px 1fr}.story img{border-radius:8px;width:84px;height:105px;object-fit:cover}.story details{margin:6px 0 10px;border:0;padding:0;background:none}.story summary{padding:6px 0;min-height:0}.story p{margin:4px 0}.list small{color:var(--t2)}
 .asleep{position:fixed;inset:0;z-index:60;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center;overflow:auto}.asleep>div{max-width:420px;display:grid;gap:14px}.asleep h2{margin:0}
+
+.story h4{margin:14px 0 4px}.story details p{margin:6px 0}

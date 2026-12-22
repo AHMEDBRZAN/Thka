@@ -1,0 +1,82 @@
+id: dream
+title: كنز الحلم
+cat: مسلسلات
+style: storybook
+music: oriental
+from: من حكايات ألف ليلة وليلة، بإعادة كتابة أصلية
+about: تاجر بغدادي خسر كل شيء يسافر خلف حلم، فيُسجن في القاهرة، وهناك يعرف أين كان كنزه.
+lesson: الطريق البعيد قد يدلّك على ما عندك.
+cast: saad|سعد|m|outfit=robe,top=#8a4b3a,hat=turban,hatColor=#fff4dc,beard=short,hair=#2a1a20,skin=tan
+cast: noor|نور|f|outfit=dress,top=#2f8f83,pants=#2f8f83,hairStyle=braid,hair=#2a1a20,lashes=true,scale=0.78
+cast: dream|شيخ الحلم|m|outfit=robe,top=#e8e4da,hat=turban,beard=long,hair=#ffffff,aura=#ffe08a
+cast: wali|الوالي|m|outfit=armor,top=#5a3d7a,hat=turban,hatColor=#c79a3a,beard=mustache,hair=#1f1418,scale=1.1
+cast: trader|التاجر|m|outfit=coat,top=#4a4a52,hat=tarboosh,hatColor=#8a2f2f,beard=short,hair=#33251f
+== الصوت الذي ناداه
+@ village dusk warm | old Baghdad alley with mud brick houses and wooden shanasheel windows, golden dusk, empty street
+ر: في بغداد، باع سعد كل ما يملك، إلا بيتاً قديماً وشجرة سدر. :: saad@34 sad look.up sigh#يملك ; +tree@80 ; ~wide.saad.push ; =سدر
+ر: كان تاجراً كبيراً، ثم نُهبت قافلته، وضاع ماله في ليلة واحدة. :: saad@40 sad facepalm#نُهبت ; ~medium.saad.push ; =ليلة
+ر: فصار يحمل بضائع الناس في السوق، ليطعم ابنته نور. :: saad@14 tired carry=box walk>46 ; noor@74< worried wave#نور ; ~wide
+noor: أبي، متى تعود أيامنا القديمة؟ :: noor@70< sad talk ; saad@44 tired ; ~medium.noor.still
+saad: قريباً يا نور. قريباً. :: saad@44 sad kneel talk ; ~close.saad.push
+@ room night cold | small poor bedroom in old Baghdad house, moonlight through wooden lattice window
+ر: تلك الليلة نام جائعاً، فسمع في الحلم صوتاً يناديه. :: saad@36 tired sleep ; dream@74< neutral ghost point ; *sparkles ; ~wide.saad.push ; !magic#صوتاً ; =الحلم
+dream: رزقك في القاهرة يا سعد. اذهب إليه. :: dream@72< proud ghost point ; saad@36 surprised sit ; ~medium.dream.push ; *magic ; =القاهرة
+ر: استيقظ، وضحك من نفسه. لكن الحلم عاد في الليلة الثانية، ثم في الثالثة. :: -dream ; saad@44 smug laugh#وضحك look.up#عاد ; ~medium.saad.still ; =الثالثة
+noor: ماذا لو كان الحلم صادقاً؟ :: noor@72< curious talk ; saad@40 worried ; ~medium.noor.still
+saad: وماذا لو كان كاذباً، وتركتك وحدك؟ :: saad@40 worried talk ; noor@72< sad ; ~close.saad.still
+noor: جارتنا أم علي معي. اذهب يا أبي، وعُد، حتى لو عدت بلا شيء. :: noor@70< determined talk hug#وعُد ; saad@44 sad ; ~medium.noor.push ; =وعُد
+ر: أعطته آخر رغيف في البيت، وأعطاها مفتاح الباب. :: noor@66< sad give=bread ; saad@42 sad give=key#مفتاح ; +door@92 ; ~close.saad.still#مفتاح ; =رغيف
+@ desert day warm | vast empty desert dunes under burning sun, long caravan road
+ر: مشى أسابيع في الصحراء. نفد ماؤه، وتمزق حذاؤه، ولم يرجع. :: saad@8 tired walk>58 stumble#وتمزق ; *dust ; ~wide.saad.pan_right ; =يرجع
+@ village night cold | old Cairo street at night with stone walls and arches, moonlight, empty
+ر: ووصل القاهرة أخيراً، بلا مال ولا صديق، فنام عند سور قديم. :: saad@20 tired walk>44 sit#فنام ; ~wide.saad.push ; =القاهرة
+ر: وفي منتصف الليل، صاح الناس: لصوص! لصوص! :: saad@44 scared jump#لصوص look.back ; ~close.saad.crash#لصوص ; !hit#لصوص ; =لصوص
+ر: هرب اللصوص، ووجد الحراس رجلاً غريباً نائماً قرب البيت المسروق. :: saad@38 scared shake ; wali@112< angry walk>72 ; ~wide.wali.push ; =غريباً
+wali: أمسكوا به! هذا هو السارق. :: wali@70< angry point talk ; saad@36 scared ; ~medium.wali.push ; !hit#أمسكوا ; =السارق
+ر: جاء يبحث عن رزقه، فوجد نفسه مقيّداً إلى السجن. :: saad@36 sad bow ; wali@66< smug crossarms ; ~close.saad.pull ; =السجن
+ر: فهل كان الحلم كذبة؟ الجواب في الجزء الثاني. :: saad@36 sad look.up ; -wali ; ~extreme.saad.push ; =كذبة
+== ضحكة الوالي
+@ cave night cold | dark stone prison cell with one small barred window, single moonbeam
+ر: سافر سعد من بغداد خلف حلم، فانتهى في سجن القاهرة. :: saad@46 sad sit ; ~wide.saad.push ; =سجن
+ر: ثلاثة أيام في الظلام، لا يفكر إلا في نور التي تنتظر وحدها. :: saad@34 sad sit ; noor@74< sad ghost look.up ; *dust ; ~medium.saad.still ; =تنتظر
+saad: سامحيني يا نور. تركتك من أجل حلم. :: -noor ; saad@44 cry talk ; ~close.saad.push ; =سامحيني
+@ palace day warm | ornate Mamluk palace hall in Cairo with arches and lanterns, empty
+ر: في اليوم الرابع، فُتح الباب، وأُخذ إلى الوالي. :: saad@8 scared walk>32 ; wali@76< angry crossarms ; ~wide ; !door#الباب ; =الوالي
+wali: من أين أنت؟ وما الذي جاء بك إلى القاهرة؟ :: wali@74< angry talk point ; saad@32 scared ; ~medium.wali.push
+ر: كان يستطيع أن يكذب وينجو. لكنه قال الحقيقة. :: saad@32 determined look.up nod#الحقيقة ; ~close.saad.push ; =الحقيقة
+saad: جئت من بغداد. رأيت في الحلم أن رزقي هنا. :: saad@34 determined talk ; wali@74< surprised ; ~medium.saad.still ; =رزقي
+ر: سكت الوالي لحظة، ثم انفجر ضاحكاً. :: wali@72< happy laugh#انفجر ; saad@34 shy ; ~medium.wali.crash#انفجر ; =ضاحكاً
+wali: أيها المسكين! أنا أيضاً رأيت حلماً، ثلاث مرات. :: wali@70< smug talk ; saad@34 curious ; ~medium.wali.still ; =أيضاً
+wali: قيل لي إن في بغداد بيتاً قديماً، خلفه شجرة سدر، وتحتها كنز. :: wali@66< smug talk point ; saad@34 surprised ; ~close.wali.push ; *sparkles ; =كنز
+ر: تجمّد سعد في مكانه. :: saad@38 surprised ; -wali ; ~extreme.saad.crash ; !heartbeat ; =تجمّد
+wali: لكنني عاقل. لم أترك بيتي من أجل حلم! :: wali@72< proud hips talk ; saad@34 surprised ; ~medium.wali.still ; =عاقل
+ر: ورمى له كيس نقود صغيراً. :: wali@70< happy give=coin ; saad@34 shy bow ; ~wide ; =نقود
+wali: خذ هذا وارجع إلى أهلك، ولا تصدّق الأحلام. :: wali@70< smug wave talk ; saad@34 neutral carry=coin ; ~medium.wali.still ; =وارجع
+@ village dusk warm | old Cairo street with stone walls and arches at dusk, empty
+ر: خرج سعد ويده ترتجف. فالبيت الذي وصفه الوالي، يعرفه جيداً. :: saad@12 surprised walk>44 shake#ترتجف ; ~medium.saad.push ; =يعرفه
+saad: إنه بيتي أنا! :: saad@46 surprised talk cheer ; ~close.saad.crash ; !hit#بيتي ; =بيتي
+ر: ركض نحو بغداد. لكن، هل سبقه أحد إلى الشجرة؟ الجواب في الجزء الأخير. :: saad@20 determined run>112 ; *dust ; ~wide.saad.pan_right ; =الشجرة
+== تحت شجرة السدر
+@ desert day warm | vast desert dunes, long road to the horizon
+ر: كنزٌ مدفون تحت شجرة بيته، وهو في بلد آخر. :: saad@10 determined walk>60 ; *dust ; ~wide.saad.pan_right ; =كنزٌ
+@ desert storm danger | desert sandstorm, dark sky
+ر: هبّت العاصفة، فمشى. وتعب جسده، فمشى. :: saad@14 determined walk>56 stumble#وتعب ; *dust ; *lightning ; ~medium.saad.handheld ; !thunder#العاصفة ; =فمشى
+@ village dusk warm | old Baghdad alley with mud brick houses and wooden shanasheel windows, golden dusk, empty street
+ر: وحين وصل، رأى رجلاً أمام بيته، وفي يده مجرفة. :: saad@10 surprised walk>24 ; trader@58 angry carry=shovel ; +tree@86 ; ~wide.trader.push ; =مجرفة
+trader: سأقلع هذه الشجرة، وآخذ خشبها ثمناً لديونك! :: trader@52 angry carry=shovel point talk ; saad@22 worried ; ~medium.trader.push ; =ديونك
+ر: وكانت نور تقف أمام الشجرة، وذراعاها مفتوحتان، منذ الصباح. :: noor@74< determined crossarms ; trader@48 angry carry=shovel ; -saad ; ~medium.noor.push ; =الصباح
+noor: قلت لك إن أبي سيعود! وها هو قد عاد! :: noor@72< determined talk point#وها ; trader@46 surprised carry=shovel ; ~close.noor.push ; =عاد
+ر: فتح سعد كيس الوالي، وعدّ النقود. كانت تكفي الدَّين تماماً. :: saad@24 determined give=coin ; trader@56< surprised ; -noor ; ~medium.saad.still ; =تماماً
+ر: رحل التاجر، ونظر سعد إلى الشجرة. :: trader@50 neutral walk>118 ; saad@34 curious look.up#الشجرة ; ~wide ; =الشجرة
+saad: هاتي الفانوس يا نور. سنحفر هنا. :: -trader ; saad@40 determined point talk ; noor@68< curious carry=lantern ; ~medium.saad.still ; =سنحفر
+@ village night dream | old Baghdad courtyard at night under a big tree, starry sky
+ر: حفرا طوال الليل، حتى ضرب الحديد شيئاً صلباً. :: saad@42 tired carry=shovel dig ; noor@72< worried carry=lantern ; +tree@92 ; *fireflies ; ~medium.saad.push ; !hit#ضرب ; =صلباً
+ر: صندوق قديم. وحين فُتح، أضاء الذهب وجهيهما. :: saad@24 surprised carry=none kneel ; noor@78< surprised carry=none cheer#الذهب ; -prop:tree ; +chest@50*1.3 ; *sparkles ; ~wide.saad.push ; !magic#فُتح ; =الذهب
+noor: كان هنا! طوال الوقت كان تحت أقدامنا! :: noor@76< happy jump talk ; saad@24 happy ; ~medium.noor.push ; =أقدامنا
+saad: نعم. لكنني لم أكن لأعرف، لو لم أرحل. :: saad@26 happy talk ; noor@76< happy ; ~close.saad.push ; =أرحل
+@ room day warm | bright tidy old Baghdad room with sunlight and carpets
+ر: ردّ سعد مال الوالي مضاعفاً، ومعه رسالة قصيرة. :: saad@46 happy write=scroll ; +table@72 ; ~medium.saad.push ; =رسالة
+saad: حلمك كان صادقاً يا سيدي. كان ينقصه من يصدّقه. :: %letter ; =صادقاً
+@ village dawn warm | old Baghdad alley at sunrise, golden light, empty street
+ر: الوالي رأى الحلم وبقي في مكانه. وسعد مشى خلفه، فوجد كنزه في بيته. :: saad@40 happy look.up hug#كنزه ; noor@66< happy ; +tree@92 ; *petals ; ~wide.saad.crane ; =مشى
+ر: أحياناً، الطريق البعيد هو الذي يدلّك على ما عندك. :: saad@42 happy look.camera ; noor@66< happy wave ; ~medium.saad.pull ; =عندك

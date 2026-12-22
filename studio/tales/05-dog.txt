@@ -1,0 +1,39 @@
+id: dog
+title: الكلب الذي حرس المهد
+cat: حكايات بعبرة
+style: storybook
+music: sad
+from: من حكاية الناسك وابن عرس في كليلة ودمنة، بإعادة كتابة أصلية
+about: أب يعود إلى بيته، فيستقبله كلبه وفمه أحمر، ومهد الطفل مقلوب.
+lesson: اسأل قبل أن تحكم. بعض الأخطاء لا تُصلح.
+cast: salem|سالم|m|outfit=thobe,top=#cfc3a0,hat=ghutra,hatColor=#fff4dc,beard=short,hair=#2a1a20,skin=tan
+cast: barq|برق|m|kind=dog,color=#b0763f,scale=1.15
+== القصة كاملة
+@ village dusk warm | small stone house at the edge of a village near a forest, dusk
+ر: عاد سالم إلى بيته، فوجد كلبه عند الباب، وفمه أحمر. :: salem@8 neutral walk>30 surprised ; barq@68< happy ; +door@92 ; ~wide.barq.push ; !heartbeat#أحمر ; =أحمر
+ر: لكن لنعد إلى الصباح أولاً. :: salem@30 scared ; barq@66< happy ; ~close.salem.push ; =الصباح
+@ room dawn warm | cosy village room with a wooden baby cradle, morning sunlight
+ر: كان برق أوفى كلب في القرية. ربّاه سالم صغيراً، ولم يفترقا يوماً. :: salem@34 happy kneel ; barq@62< happy jump ; ~medium.barq.push ; =أوفى
+ر: وحين رُزق سالم بطفله، صار برق ينام كل ليلة تحت المهد. :: barq@52 happy sit ; -salem ; +cradle@76 ; ~wide.barq.push ; =المهد
+ر: ذلك الصباح، اضطر سالم أن يخرج ساعة واحدة. :: salem@34 worried ; barq@58< curious ; ~medium.salem.still ; =ساعة
+salem: احرسه يا برق. لن أتأخر. :: salem@34 neutral point talk ; barq@58< proud sit ; ~medium.salem.push ; =احرسه
+ر: أُغلق الباب، وعمّ الصمت. :: -salem ; barq@48 neutral sit ; +door@18 ; ~wide.barq.push ; !door ; =الصمت
+@ room day danger | dim village room, long dark shadow stretching across the floor toward a cradle
+ر: ثم تحرك شيء أسود طويل، من شق الجدار، نحو المهد. :: barq@20 scared look.back ; +snake@50 ; +cradle@80 ; *fog ; ~wide.snake.push ; !riser ; =أسود
+ر: أفعى! :: barq@20 angry jump ; ~close.snake.crash ; !hit ; !roar ; =أفعى
+ر: قفز برق بينها وبين الطفل. لُدغ، ولم يتراجع، حتى سكنت الأفعى. :: barq@22 angry jump#قفز ; *dust ; *impact ; ~wide.barq.handheld ; !roar#قفز ; =يتراجع
+ر: انقلب المهد في المعركة، لكن الطفل كان سالماً، نائماً تحت غطائه. :: barq@30 tired sit ; -prop:snake ; +cradle@70.still ; ~close.cradle.push ; =سالماً
+@ village dusk danger | small stone house at the edge of a village, red dusk
+ر: سمع برق خطوات صاحبه، فركض إليه فرحاً. :: barq@84< happy run>60 ; salem@10 neutral walk>28 ; ~wide.barq.pan_left ; =فرحاً
+ر: ورأى سالم الفم الأحمر، ومن خلف الباب، المهد المقلوب. :: salem@30 scared look.back shake ; barq@62< happy ; +door@92 ; ~close.salem.crash#المقلوب ; !heartbeat ; =المقلوب
+salem: ماذا فعلت بابني؟! :: salem@32 angry talk point ; barq@62< curious ; ~close.salem.push ; =بابني
+ر: لم يسأل. لم ينظر. رفع عصاه، ونزلت العصا قبل الحقيقة. :: salem@34 angry fight=shovel ; barq@62< scared bow ; *lightning ; ~medium.salem.crash#ونزلت ; !hit#ونزلت ; =الحقيقة
+@ room dusk cold | dim village room at dusk, overturned cradle
+ر: ثم سمع من الداخل بكاء طفله. :: -barq ; salem@10 surprised run>42 ; +cradle@76 ; ~wide.salem.push ; =بكاء
+ر: وجده سالماً. وبجانبه، أفعى ميتة. :: salem@24 surprised kneel ; +snake@50*.8 ; ~wide.salem.push ; !heartbeat#أفعى ; =أفعى
+@ village night cold | small stone house at night in rain
+ر: ركض إلى الخارج. كان برق ينظر إليه، وذيله يتحرك للمرة الأخيرة. :: salem@30 cry kneel ; barq@58< tired sleep ; *rain ; ~medium.barq.push ; =الأخيرة
+salem: سامحني. سامحني يا برق. :: salem@34 cry talk ; barq@58< tired sleep ; *rain ; ~close.salem.push ; =سامحني
+@ village dawn cold | small stone house at dawn with a small flower mound under a tree
+ر: كبر الطفل، وكان كل صباح يضع زهرة تحت الشجرة. :: salem@36 sad bow ; +flower@64 ; +tree@90 ; *petals ; ~wide.salem.pull ; =زهرة
+ر: وكان أبوه يقول له جملة واحدة: اسأل، قبل أن ترفع يدك. :: salem@38 sad look.camera ; ~close.salem.push ; =اسأل

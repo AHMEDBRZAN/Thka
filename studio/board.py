@@ -9,7 +9,7 @@ STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينما
 PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
 SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley".split()
 TIMES = "day dusk night dawn storm".split()
-PROPS = "book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears".split()
+PROPS = "book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace".split()
 FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh impact debris energy lightleak".split()
 ACTIONS = "enter exit walk run flee dodge turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar spin punch kick dash power dance shrug facepalm crossarms hips salute stumble stretch wink laugh sigh hug sneak".split()
 EMOTIONS = "neutral happy sad cry angry scared surprised curious tired determined proud shy smug worried".split()
@@ -74,7 +74,7 @@ def clean(b, *, style=None):
         c = D(c); k, l = str(c.get("id") or f"c{i}"), D(c.get("look")); cid = re.sub(r"\W+", "_", k)[:24] or f"c{i}"
         if cid in {x["id"] for x in out["characters"]}: continue
         ids[k] = cid; ids[text(c.get("name"))] = cid
-        out["characters"].append({"id": cid, "name": text(c.get("name"), 40) or cid, "voice": "f" if c.get("voice") == "f" else "m", "voiceName": text(c.get("voiceName"), 40), "look": {
+        out["characters"].append({"id": cid, "name": text(c.get("name"), 40) or cid, "voice": "f" if c.get("voice") == "f" else "m", "voiceName": text(c.get("voiceName"), 40), **({"voiceAs": re.sub(r"\W+", "_", str(c["voiceAs"]))[:24]} if c.get("voiceAs") else {}), "look": {
             "kind": pick(l.get("kind"), KINDS, "human"), "skin": pick(l.get("skin"), SKINS, "medium"), "hair": color(l.get("hair"), "#4a2b45"), "hairStyle": pick(l.get("hairStyle"), HAIRS, "short"), "outfit": pick(l.get("outfit"), OUTFITS, "shirt"),
             "top": color(l.get("top"), ["#5fa3c4", "#c7604f", "#5f9a6d", "#8a6fb8"][i % 4]), "pants": color(l.get("pants"), "#3f5f8a"), "shoe": color(l.get("shoe"), "#7a3b3a"), "hat": pick(l.get("hat"), HATS, "none"), "hatColor": color(l.get("hatColor"), "#fff4dc"),
             "beard": pick(l.get("beard"), BEARDS, "none"), "glasses": l.get("glasses") is True, "lashes": l.get("lashes") is True, "scale": num(l.get("scale"), .5, 1.4, 1), **({"stripes": True} if l.get("stripes") is True else {}), **{z: l[z] for z in ("eyes", "aura", "tie", "belt") if color(l.get(z), None)}, **({"color": l["color"]} if color(l.get("color"), None) else {}), **({"cape": l["cape"]} if color(l.get("cape"), None) else {})}})
@@ -140,8 +140,8 @@ def clean(b, *, style=None):
         if re.fullmatch(r"s\d{1,4}", str(s.get("sid"))): q["sid"] = s["sid"]
         out["scenes"].append(q)
     if not out["scenes"]: raise ValueError("لا توجد مشاهد في الرد")
-    fixes += sense(number(out))
-    for k in ("facts", "youtube", "hook", "matched"):
+    number(out); fixes += [] if b.get("exact") is True else sense(out)  # قصة مكتوبة بإخراجها: لا تُنقل أدواتها
+    for k in ("facts", "youtube", "hook", "matched", "exact", "previewed"):
         if b.get(k): out[k] = b[k]
     return out, fixes
 

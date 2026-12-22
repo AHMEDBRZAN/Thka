@@ -1,0 +1,54 @@
+id: land
+title: أرض بلا حدود
+cat: مسلسلات
+style: paper
+music: tense
+from: عن قصة قديمة لتولستوي (1886) في الملك العام، بإعادة كتابة أصلية
+about: فلاح يعرضون عليه أرضاً بحجم ما يدور حوله في يوم واحد. بشرط واحد: أن يعود قبل الغروب.
+lesson: الطمع لا يعرف متى يرجع.
+cast: hashim|هاشم|m|outfit=thobe,top=#d9c9a3,hat=ghutra,hatColor=#fff4dc,beard=short,hair=#2a1a20,skin=tan
+cast: zainab|زينب|f|outfit=abaya,top=#3a3550,hat=hijab,hatColor=#6a4a7a,lashes=true
+cast: elder|شيخ السهل|m|outfit=robe,top=#7a5a2a,hat=turban,beard=long,hair=#d8d4cc,scale=1.05
+== خطوة أخرى
+@ village day warm | small farming village with mud houses and green fields, clear day
+ر: قال هاشم لزوجته: لو ملكت أرضاً أكبر، لما خفت من شيء. :: hashim@36 proud look.up hips ; zainab@70< worried ; +tree@92 ; ~wide.hashim.push ; =أكبر
+zainab: عندنا بيت وحقل وخبز. ماذا ينقصنا؟ :: zainab@68< neutral talk ; hashim@38 smug ; ~medium.zainab.still ; =ينقصنا
+hashim: ينقصنا المزيد. :: hashim@40 determined talk ; zainab@70< sad ; ~close.hashim.push ; =المزيد
+ر: اشترى حقل جاره. ثم حقلاً بعده. وكلما كبرت أرضه، رآها صغيرة. :: -zainab ; hashim@20 smug walk>60 point#وكلما ; ~wide.hashim.pan_right ; =صغيرة
+ر: وذات يوم، حكى له مسافر عن سهلٍ بعيد، أرضه سوداء خصبة، بلا سور ولا نهاية. :: hashim@40 curious think ; *leaves ; ~medium.hashim.push ; =نهاية
+zainab: لا تذهب. من يريد كل شيء، قد يخسر ما في يده. :: zainab@70< worried talk ; hashim@38 smug shake#يخسر ; ~close.zainab.push ; =يخسر
+ر: لكنه حمل ماله كله، ومشى سبعة أيام. :: -zainab ; hashim@10 determined carry=chest walk>70 ; ~wide.hashim.pan_right ; =كله
+@ mountains day warm | endless green steppe plain with distant hills, wide sky
+ر: وجد أهل السهل يضحكون ويشربون الحليب، ولا يحرسون شيئاً. :: elder@70< happy sit laugh ; hashim@12 curious walk>32 ; +tent@92 ; ~wide ; =يضحكون
+hashim: أريد أن أشتري أرضاً. كم الثمن؟ :: hashim@34 determined carry=none talk ; elder@70< happy ; ~medium.hashim.still ; =الثمن
+elder: ثمننا واحد: ألف درهم لليوم. :: elder@68< happy talk point ; hashim@34 curious ; ~medium.elder.push ; =لليوم
+hashim: لليوم؟ وكم يساوي اليوم من الأرض؟ :: hashim@36 surprised talk shrug ; ~close.hashim.still ; =اليوم
+elder: كل ما تدور حوله ماشياً، من الشروق إلى الغروب، يصير ملكك. :: elder@66< smug talk point ; hashim@36 surprised ; ~medium.elder.push ; =ملكك
+ر: لمعت عينا هاشم. في يوم واحد يستطيع أن يدور حول مدينة كاملة! :: hashim@42 happy cheer#مدينة ; -elder ; *sparkles ; ~close.hashim.crash#مدينة ; =مدينة
+elder: لكن هناك شرط. إن لم ترجع إلى نقطة البداية قبل الغروب، خسرت مالك كله. :: elder@66< determined talk point ; hashim@34 worried ; ~close.elder.push ; !heartbeat#شرط ; =شرط
+@ mountains night cold | endless steppe at night under stars, lone tent
+ر: لم ينم هاشم تلك الليلة. كان يحسب خطواته. :: hashim@40 curious sit think ; +tent@84 ; +fire@62 ; *fireflies ; ~medium.hashim.push ; =خطواته
+ر: وقبل الفجر، غفا لحظة، فرأى رجلاً ممدداً على الأرض. اقترب منه، فإذا هو نفسه! :: hashim@34 scared walk>44 jump#نفسه ; *fog ; ~close.hashim.crash#نفسه ; !hit#نفسه ; =نفسه
+ر: ومع أول شعاع، بدأ يمشي. فهل يعود قبل الغروب؟ الجواب في الجزء الثاني. :: hashim@20 determined walk>112 ; ~wide.hashim.pan_right ; =الغروب
+== قبل الغروب
+@ mountains dawn warm | endless green steppe at sunrise, long shadows
+ر: يوم واحد. كل ما يدور حوله يصير ملكه، بشرط أن يعود قبل الغروب. :: hashim@14 determined carry=shovel walk>50 ; elder@80< happy wave ; +flag@92 ; ~wide.hashim.push ; =الغروب
+ر: مشى هاشم سريعاً، وكلما وصل إلى علامة، رأى بعدها أرضاً أجمل. :: -elder ; -prop:flag ; hashim@12 happy walk>70 point#أجمل ; ~wide.hashim.pan_right ; =أجمل
+hashim: خطوة أخرى فقط. هذه البقعة تصلح للقمح. :: hashim@46 happy talk point ; ~medium.hashim.push ; =أخرى
+@ mountains day warm | endless green steppe at noon, burning sun
+ر: جاء الظهر، ولم ينعطف بعد. وظهرت أمامه بحيرة، فقال: كيف أتركها؟ :: hashim@30 smug wave ; +lake@74 ; ~wide.hashim.push ; =أتركها
+ر: دار حول البحيرة. واشتد الحر، وثقلت قدماه. :: -prop:lake ; hashim@24 tired walk>60 stumble#وثقلت ; *dust ; ~medium.hashim.handheld ; =وثقلت
+ر: ثم نظر إلى السماء، فتوقف قلبه. الشمس تنزل، والبداية بعيدة. :: hashim@46 scared look.up jump#الشمس ; ~close.hashim.crash#الشمس ; !heartbeat#قلبه ; =الشمس
+@ mountains dusk danger | endless steppe at red sunset, sun touching the hills
+ر: رمى المجرفة، ورمى الماء، وركض. :: hashim@14 scared carry=none run>80 ; *dust ; *speedlines ; ~wide.hashim.pan_right ; !riser ; =وركض
+hashim: طلبت كثيراً. طلبت كثيراً! :: hashim@40 cry talk stumble ; ~close.hashim.handheld ; =كثيراً
+ر: سمع أهل السهل ينادونه من فوق التل. والشمس نصفها غاب. :: hashim@20 scared run>66 ; elder@86< worried wave ; ~wide.hashim.push ; !heartbeat ; =نصفها
+elder: اركض! بقيت خطوات! :: elder@78< worried talk wave ; hashim@34 tired ; ~medium.elder.push ; =خطوات
+ر: مدّ يده، ولمس الراية مع آخر خيط من الضوء. :: hashim@48 tired fall#الضوء ; elder@84< surprised ; +flag@66 ; ~medium.hashim.crash#ولمس ; =الراية
+elder: أحسنت! صار هذا كله لك! :: elder@80< happy cheer talk ; hashim@46 tired kneel ; ~wide.elder.push ; =لك
+ر: لكن هاشم لم ينهض. كان قلبه قد توقف. :: hashim@46 tired sleep ; elder@78< sad bow#توقف ; ~wide.hashim.pull ; =ينهض
+@ mountains night cold | quiet steppe hill at night under stars, one small tree
+ر: دفنوه على التل. وكان كل ما احتاجه من تلك الأرض الواسعة، متراً في مترين. :: elder@50 sad bow ; +flower@74 ; *fireflies ; ~wide.elder.pull ; =مترين
+@ village dusk cold | small farming village at dusk, one house with a lit window
+ر: وفي بيته الصغير، كانت زينب تضع صحنين على المائدة، وتنتظر. :: zainab@40 sad look.up sigh ; +table@72 ; ~medium.zainab.push ; =وتنتظر
+ر: كان عنده ما يكفيه. لكنه لم يعرف متى يرجع. :: zainab@40 sad look.down ; ~close.zainab.pull ; =يرجع

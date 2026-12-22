@@ -1,0 +1,42 @@
+id: baker
+title: الرغيف المسروق
+cat: من العراق
+style: cartoon
+music: oriental
+from: قصة أصلية
+about: خباز بغدادي يعرف من يسرق رغيفه كل فجر، ولا يمسكه. وبعد سنوات، يستيقظ فيجد فرنه مشتعلاً وحده.
+lesson: الخير الذي تفعله بصمت يعود إليك بصمت.
+cast: jasim|أبو جاسم|m|outfit=thobe,top=#e8e0cc,hat=cap,hatColor=#fff4dc,beard=mustache,hair=#8a8078,skin=tan,scale=1.05
+cast: old|أبو جاسم|m|as=jasim,outfit=thobe,top=#e8e0cc,hat=cap,hatColor=#fff4dc,beard=long,hair=#ffffff,skin=tan
+cast: ali|علي|m|outfit=shirt,top=#6a7a4a,hairStyle=spiky,hair=#2a1a20,skin=tan,scale=0.72
+cast: man|علي|m|outfit=coat,top=#6a7a4a,hairStyle=short,hair=#2a1a20,beard=short,skin=tan
+cast: um|أم جاسم|f|outfit=abaya,top=#2a2a33,hat=hijab,hatColor=#2a2a33,lashes=true
+== القصة كاملة
+@ village dawn warm | old Baghdad alley bakery with clay tannur oven glow at dawn
+ر: كل فجر، كان رغيف واحد يختفي من فرن أبي جاسم. :: jasim@40 curious look.back ; +oven@82 ; +bread@58*.6 ; ~wide.jasim.push ; =يختفي
+um: أمسك هذا اللص، وسلّمه للشرطة! :: um@70< angry talk crossarms ; jasim@36 smug ; -prop:bread ; ~medium.um.push ; =اللص
+ر: لكنه كان قد رآه. طفل حافي القدمين، يأخذ رغيفاً واحداً، ولا يأخذ الثاني. :: -um ; -jasim ; ali@78< worried sneak>46 ; -prop:oven ; +bread@22*.6 ; ~wide.ali.push ; =واحداً
+jasim: اللص يأخذ ما يستطيع. هذا يأخذ ما يحتاج. :: jasim@36 sad talk ; um@70< curious ; -ali ; -prop:bread ; ~close.jasim.push ; =يحتاج
+@ village dawn cold | old Baghdad alley bakery at blue dawn, empty table outside
+ر: في الفجر التالي، وضع الرغيف خارج الفرن، وبجانبه قطعة جبن، وأغلق الباب. :: -um ; jasim@28 happy give=bread ; +door@84 ; ~wide.jasim.push ; !door#الباب ; =جبن
+ر: ومن خلف الشباك، رأى الطفل يجلس، ويقسم الرغيف نصفين، ويخبئ نصفاً. :: -jasim ; ali@36 sad carry=bread sit ; ~medium.ali.push ; =نصفين
+ر: كان عنده من ينتظره. :: ali@36 determined run>112 ; ~wide.ali.pan_right ; =ينتظره
+ر: فصار أبو جاسم يضع رغيفين. ثم صار يترك الباب مفتوحاً، ليدفأ الطفل. :: jasim@66< happy ; ali@30 shy carry=none sit ; -prop:door ; +oven@90 ; ~wide.ali.push ; =رغيفين
+ر: لم يتكلما أبداً. كان الطفل يراقب يديه كيف تعجنان، ثم يذهب. :: jasim@64< neutral push ; ali@32 curious ; ~medium.ali.push ; =يراقب
+ر: وفي يوم، لم يأت. ولا في اليوم الذي بعده. :: -ali ; jasim@50 sad look.back sigh ; +table@24 ; ~wide.jasim.pull ; =يأت
+@ village dusk cold | old Baghdad alley with a closed worn bakery, evening
+ر: مرّت خمس عشرة سنة. شاب شعر أبي جاسم، وضعف بصره. :: -jasim ; old@44 tired walk>50 sigh ; -prop:table ; ~medium.old.push ; =بصره
+um: احترقت يدك اليوم مرتين. حان وقت أن تغلق الفرن. :: um@70< sad talk ; old@38 sad ; ~medium.um.push ; =تغلق
+old: من يخبز للناس إن أغلقته؟ :: old@38 sad talk ; um@70< cry ; ~close.old.push ; =للناس
+ر: تلك الليلة، وضع المفتاح تحت الباب، ونام حزيناً. :: -um ; old@40 sad give=key ; +door@84 ; ~close.old.pull ; =المفتاح
+@ village dawn warm | old Baghdad alley bakery with clay tannur oven glow at dawn, bread
+ر: وفي الفجر، أيقظته رائحة خبز ساخن! :: -prop:oven ; old@34 surprised jump#خبز ; ~close.old.crash#خبز ; =رائحة
+ر: ركض إلى الفرن. النار مشتعلة، والخبز مرتّب كما كان يرتّبه هو تماماً. :: old@10 surprised walk>30 ; +oven@80 ; +bread@54*.6 ; *embers ; ~wide.old.push ; =تماماً
+old: من هنا؟ :: old@36 scared talk ; ~medium.old.still
+ر: خرج شاب، وعلى ثوبه طحين. ووضع أمامه رغيفاً، وقطعة جبن. :: man@112< happy walk>66 give=bread#ووضع ; old@32 curious ; -prop:bread ; ~medium.man.push ; !heartbeat#جبن ; =جبن
+man: كنت أسرق منك رغيفاً كل فجر، لي ولأختي. :: man@64< cry talk ; old@34 surprised ; ~close.man.push ; =ولأختي
+man: ثم صرت تتركه لي، كأنك لا تعرف. وكنت أعرف أنك تعرف. :: man@62< cry talk ; old@36 cry ; ~close.man.push ; =تعرف
+old: وأين تعلمت هذا الخبز؟ :: old@36 cry talk ; man@62< happy ; ~medium.old.still ; =تعلمت
+man: من هنا. من ذلك المكان الدافئ، قرب الباب. :: man@62< happy talk point ; old@36 happy ; ~medium.man.push ; =الدافئ
+ر: ومنذ ذلك اليوم، لم يُغلق الفرن. وكل فجر، يوضع في الخارج رغيفان، لمن يحتاج. :: old@36 happy sit ; man@64< happy push ; +oven@92 ; +bread@50*.6 ; *embers ; ~wide.man.crane ; =رغيفان
+ر: الخير الذي تفعله بصمت، يعرف طريق العودة. :: old@40 happy look.camera ; man@64< happy ; ~medium.old.pull ; =العودة

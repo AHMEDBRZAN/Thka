@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, channel, config, director, inputs, llm, net, review, pipeline as pl, skills, voice, voices, audio, __version__
+from . import board, channel, config, director, inputs, llm, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -183,6 +183,7 @@ def put(i): return jsonify(pl.edit(i, request.get_json()))
 @app.post("/api/projects/<i>/<a>")
 def act(i, a):
     b = request.get_json(silent=True) or {}
+    if a == "next": return jsonify(pl.next_part(i))
     if a == "fix": return jsonify(review.fix(i, b.get("ids") or [], b.get("make") is True))
     if a == "ignore": return jsonify(review.ignore(i, str(b.get("id"))))
     if a == "undo": return jsonify(review.undo(i))
@@ -191,7 +192,7 @@ def act(i, a):
     if a == "stop": pl.stop(i); return jsonify(ok=True)
     if a == "delete": pl.delete(i); return jsonify(ok=True)
     if a == "concept":
-        p = pl.load(i); c = p["concepts"]["concepts"][int(b["n"])]; p["brief"]["topic"] = f"{c['title']}. {c['angle'] if 'angle' in c else ''}"; p["brief"]["notes"] = (p["brief"]["notes"] + f" التزم بهذه الفكرة: {c.get('hook', '')}").strip()[:1500]; pl.save(p); return jsonify(pl.go(i, "plan"))
+        p = pl.load(i); c = p["concepts"]["concepts"][int(b["n"])]; p["brief"].pop("saga", None); p["brief"]["topic"] = f"{c['title']}. {c['angle'] if 'angle' in c else ''}"; p["brief"]["notes"] = (p["brief"]["notes"] + f" التزم بهذه الفكرة: {c.get('hook', '')}").strip()[:1500]; pl.save(p); return jsonify(pl.go(i, "plan"))
     return jsonify(error="غير موجود"), 404
 @app.get("/api/projects/<i>/preview/<int:n>")
 def preview(i, n):
@@ -210,7 +211,11 @@ def pfile(i, f):
 @app.post("/api/lessons/<int:i>/forget")
 def lesson_forget(i): channel.forget(i); return jsonify(ok=True)
 @app.get("/api/stories")
-def stories_(): return jsonify(config.read_json(config.ROOT / "studio" / "stories.json") or [])
+def stories_(): return jsonify(tales.listing())
+@app.post("/api/stories")
+def tell_():
+    b = request.get_json() or {}
+    return jsonify(pl.tale(b))
 @app.post("/api/ideas")
 def ideas(): t = board.text((request.get_json() or {}).get("topic"), 200); return task("أفكار", lambda log: channel.ideas(t, log))
 @app.post("/api/analytics")
