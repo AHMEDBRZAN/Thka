@@ -83,6 +83,7 @@ def cast_in(s, chars):
 def gaps(b):
     """ما قاله الراوي ولا يراه المشاهد. تُعرض على المخرج قبل الرسم."""
     out = []
+    if b.get("exact") is True: return out  # قصص المكتبة أُخرجت مشهداً مشهداً؛ ما غاب عن الصورة غاب عمداً
     for i, s in enumerate(b["scenes"], 1):
         if s["type"] not in ("story", "closeup"): continue
         miss = [w for n, w, _ in things(s) if n not in shown(s)]

@@ -109,3 +109,11 @@ def test_name_part_is_not_the_person():
     C = [{"id": "dream", "name": "شيخ الحلم"}, {"id": "salem", "name": "العم سالم"}]
     assert match.cast_in({"narration": "فهل كان الحلم كذبة؟"}, C) == []
     assert match.cast_in({"narration": "وقف سالم أمام الشيخ"}, C) == ["dream", "salem"]
+
+
+def test_parts_of_one_story_are_not_repetition(monkeypatch):
+    from studio import channel, match, tales
+    T = tales.every()["dream"]; a, _ = tales.build(T, 0); b, _ = tales.build(T, 1)
+    a["title"] = "كنز الحلم — الجزء 1: أ"; b["title"] = "كنز الحلم — الجزء 2: ب"
+    monkeypatch.setattr(channel, "memory", lambda: {"episodes": [{"id": "x", "title": a["title"], "sig": list(channel.sig(a))}]})
+    assert channel.similarity(b, "y")[0] == 0 and match.gaps(b) == []

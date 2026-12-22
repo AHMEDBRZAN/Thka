@@ -32,7 +32,7 @@ def remember(pid, b, world=""):
 def similarity(b, pid=None):
     A = set(sig(b)); best = (0, None)
     for e in memory().get("episodes", []):
-        if e["id"] == pid: continue
+        if e["id"] == pid or (" — الجزء " in b["title"] and e["title"].split(" — الجزء ")[0] == b["title"].split(" — الجزء ")[0]): continue  # أجزاء القصة الواحدة تتشابه طبعاً
         B = set(e.get("sig", [])); s = max(len(A & B) / max(1, len(A | B)), difflib.SequenceMatcher(None, b["title"], e["title"]).ratio() * .5); best = max(best, (s, e["title"]), key=lambda x: x[0])
     return best
 
