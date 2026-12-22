@@ -76,7 +76,7 @@ def go(pid, step="make", **br):
     if step == "plan" and (t := p["brief"].get("tale")) and t["id"] in tales.every():  # «من الصفر» لقصة المكتبة يعني نصها الأصلي
         L = tales.build(tales.every()[t["id"]], t["n"] - 1, style=p["brief"].get("style"))[0]; return patch(pid, board=L, title=L["title"], status="review", stage="رجع نص القصة الأصلي", error="", progress=0)
     if step == "review" and not (p.get("out") and (folder(pid) / "film.json").exists()): raise ApiError("هذا الفيديو صُنع قبل إضافة المدققين. اضغط «اصنع نسخة جديدة» ليدققوها", fatal=True)
-    allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0, step=step, resumed=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
+    allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0, step=step, resumed=0, crashed=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
 def stop(pid):
     p = load(pid); (folder(pid) / "stop").touch()
     if p["status"] == "queued": patch(pid, status="stopped", stage="أُوقف")
@@ -297,17 +297,19 @@ def worker():
             print(config.redact(traceback.format_exc()))
             try:
                 if (folder(pid) / "stop").exists(): patch(pid, status="stopped", stage="أوقفته أنت؛ يمكنك المتابعة")
+                elif re.search(r"crashed|has been closed|Connection closed|Browser closed", str(e), re.I) and load(pid).get("crashed", 0) < 3:  # انهار متصفح الرسم من ضيق الذاكرة: ما رُسم محفوظ، فيكمل بعد لحظة
+                    Job(pid).log("انهار متصفح الرسم؛ أكمل وحدي من حيث وقف"); patch(pid, status="queued", stage="يعيد المحاولة", crashed=load(pid).get("crashed", 0) + 1); time.sleep(8); Q.put((pid, step))
                 else: patch(pid, status="error", stage="توقف", error=config.redact(str(e) or type(e).__name__)[:500])
             except Exception: pass
         finally: net.LOCAL.cancel = None; NOW["id"] = None; Q.task_done()
 
 
 def start():
-    for d in config.PROJECTS.iterdir():  # عمل انقطع بإغلاق الجهاز
+    for d in sorted(config.PROJECTS.iterdir(), key=lambda d: (config.read_json(d / "project.json") or {}).get("created", 0)):  # عمل انقطع بإغلاق الجهاز، الأقدم أولاً
         p = config.read_json(d / "project.json")
         if p and p["status"] in ("working", "queued"):
-            n = p.get("resumed", 0); step = "make" if p.get("board") else "plan"
+            n = p.get("resumed", 0); was = p["status"]; step = "make" if p.get("board") else "plan"
             if n < 3 and not (d / "stop").exists():  # يكمل وحده من حيث وقف، ثلاث مرات كحد أقصى
-                p.update(status="queued", stage="انقطع وسيكمل وحده", resumed=n + 1); config.write_json(d / "project.json", p); Q.put((p["id"], p.get("step") or step))
+                p.update(status="queued", stage="انقطع وسيكمل وحده", resumed=n + (was == "working")); config.write_json(d / "project.json", p); Q.put((p["id"], p.get("step") or step))
             else: p.update(status="stopped", stage="انقطع العمل؛ اضغط متابعة"); config.write_json(d / "project.json", p)
     config.cleanup(); threading.Thread(target=worker, daemon=True).start()

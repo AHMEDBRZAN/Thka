@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 # bash run.sh = شغّل إن لم يكن يعمل | restart = أعد التشغيل | stop = أوقف | log = تابع السجل
 BG=""; [ -n "$CODESPACE_NAME" ] && BG=1; PF=data/server.pid; LG=data/server.log
 alive() { [ -f "$PF" ] && kill -0 "$(cat "$PF")" 2>/dev/null && grep -qa "studio" "/proc/$(cat "$PF")/cmdline" 2>/dev/null; }
-halt() { alive && { kill "$(cat "$PF")"; for _ in $(seq 20); do alive || break; sleep .3; done; alive && kill -9 "$(cat "$PF")"; }; rm -f "$PF"; return 0; }
+# الخادم ومتصفحات الرسم مجموعة واحدة؛ تُغلق كلها حتى لا تأكل ذاكرة التشغيل الجديد
+halt() { alive && { P=$(cat "$PF"); kill "$P"; for _ in $(seq 20); do alive || break; sleep .3; done; kill -9 -- "-$P" 2>/dev/null || kill -9 "$P" 2>/dev/null; }; rm -f "$PF"; return 0; }
 case "$1" in
   stop) halt; echo "توقف الاستوديو"; exit 0;;
   log) exec tail -n 40 -f "$LG";;

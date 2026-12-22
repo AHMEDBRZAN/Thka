@@ -86,3 +86,19 @@ def test_own_idea_in_parts(monkeypatch):
 def test_story_routes():
     from studio import server
     c = server.app.test_client(); H = {"Origin": "http://localhost", "Host": "localhost"}; L = c.get("/api/stories", headers=H).get_json(); assert len(L) == 12 and L[0]["parts"][0]["text"][3][0] == "نور"
+
+
+def test_crash_resumes_alone(monkeypatch):
+    """انهيار المتصفح لا يوقف الفيديو: يعود إلى الطابور، وبعد ثلاث مرات يظهر الخطأ."""
+    p = pl.tale({"tale": {"id": "juha"}}); n = []; monkeypatch.setattr(pl.time, "sleep", lambda s: None)
+    class Stop(BaseException): pass
+    def make(self): n.append(1); raise RuntimeError("Page.evaluate: Target crashed")
+    monkeypatch.setattr(pl.Job, "make", make)
+    while not pl.Q.empty(): pl.Q.get()
+    pl.go(p["id"]); real = pl.Q.get
+    def get():
+        if pl.Q.empty(): raise Stop()
+        return real()
+    monkeypatch.setattr(pl.Q, "get", get)
+    with pytest.raises(Stop): pl.worker()
+    q = pl.load(p["id"]); assert len(n) == 4 and q["status"] == "error" and "crashed" in q["error"]
