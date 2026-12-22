@@ -1,4 +1,19 @@
 {
   "python.terminal.activateEnvironment": false,
-  "python-envs.terminal.autoActivationType": "off"
+  "python-envs.terminal.autoActivationType": "off",
+  "python.languageServer": "None",
+  "python.analysis.indexing": false,
+  "chat.disableAIFeatures": true,
+  "typescript.disableAutomaticTypeAcquisition": true,
+  "js/ts.implicitProjectConfig.checkJs": false,
+  "files.watcherExclude": {
+    "**/data/**": true,
+    "**/.venv/**": true
+  },
+  "search.exclude": {
+    "**/data/**": true,
+    "**/.venv/**": true
+  },
+  "workbench.startupEditor": "none",
+  "git.autorefresh": false
 }
