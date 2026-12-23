@@ -153,6 +153,8 @@ def sk_install():
     skills.parse(str(b.get("url", ""))); return task("تثبيت " + b["url"], lambda log: skills.install(b["url"], log))
 @app.post("/api/skills/upload")
 def sk_up(): f = request.files["file"]; return jsonify(skills.install_file(f.filename or "skill", f.stream.read(60_000_000)))
+@app.get("/api/skills/search")
+def sk_seek(): return jsonify(skills.seek(request.args.get("q", "")))
 @app.get("/api/skills/<i>/text")
 def sk_text(i): return jsonify(text=skills.read(i))
 @app.post("/api/skills/learn")

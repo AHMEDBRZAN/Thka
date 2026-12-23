@@ -301,6 +301,20 @@ def save(path, x):
     x = np.clip(x, -1, 1); w = wave.open(str(path), "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype("<i2").tobytes()); w.close()
 
 
+def tighten(y, words, most=.75, keep=.5):
+    """يقصّر الوقفات الطويلة في تسجيلك إلى وقفة طبيعية، ويحرّك توقيت الكلمات معها. الصوت نفسه لا يتغير."""
+    e = envelope(y, 100); th = max(np.percentile(e, 95) * .06, 1e-4); q = np.concatenate([[0], (e <= th).astype(int), [0]]); d = np.diff(q); cuts = []
+    for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
+        if a == 0 or b >= len(e) or b - a <= most * 100: continue
+        m, h = (a + b) / 200, (b - a) / 200 - keep / 2; cuts.append((m - h, m + h))
+    if not cuts: return y, words, 0.
+    f = int(.01 * SR); up = np.linspace(0, 1, f, dtype=np.float32); out = y[:int(cuts[0][0] * SR)].copy()
+    for i, (a, b) in enumerate(cuts):
+        z = y[int(b * SR) - f:int(cuts[i + 1][0] * SR) if i + 1 < len(cuts) else len(y)].copy(); out[-f:] = out[-f:] * (1 - up) + z[:f] * up; out = np.concatenate([out, z[f:]])
+    def at(t): return t - sum(max(0, min(t, b) - a) for a, b in cuts)
+    return out, [[at(a), max(at(a) + .03, at(b))] for a, b in words], sum(b - a for a, b in cuts)
+
+
 def split_recording(path, lines, folder, log=print):
     """تسجيل واحد لكل الفيديو: يُقسم على المشاهد حسب النص."""
     x = decode(path); dur = len(x) / SR; W = [words_of(l) for l in lines]; flat = [w for l in W for w in l]
@@ -315,9 +329,10 @@ def split_recording(path, lines, folder, log=print):
         i += len(l)
         if i >= len(T) or i == 0: cut.append(cut[-1]); continue
         a, b = max(cut[-1], T[i - 1][1] - .25), T[i][0] + .25; k = slice(int(a * 100), max(int(a * 100) + 1, int(b * 100))); cut.append((k.start + int(np.argmin(e[k])) if len(e[k]) else int(T[i][0] * 100)) / 100)
-    cut.append(dur); i = 0
+    cut.append(dur); i = 0; gone = 0.
     for n, l in enumerate(W):
         if not l: out.append({"file": None, "dur": 0, "words": [], "engine": "none"}); continue
-        y, off = trim(x[int(cut[n] * SR):int(cut[n + 1] * SR)]); o = cut[n] + off; d = len(y) / SR; f = pathlib.Path(folder) / f"v{n:03}.wav"; save(f, y)
-        out.append({"file": str(f), "dur": d, "words": [[max(0, a - o), min(d, max(.03, b - o))] for a, b in T[i:i + len(l)]], "engine": "user"}); i += len(l)
+        y, off = trim(x[int(cut[n] * SR):int(cut[n + 1] * SR)]); o = cut[n] + off; ws, d = [[a - o, b - o] for a, b in T[i:i + len(l)]], len(y) / SR; y, ws, g = tighten(y, [[max(0, a), min(d, max(.03, b))] for a, b in ws]); gone += g; d = len(y) / SR; f = pathlib.Path(folder) / f"v{n:03}.wav"; save(f, y)
+        out.append({"file": str(f), "dur": d, "words": [[min(a, d), min(d, b)] for a, b in ws], "engine": "user"}); i += len(l)
+    if gone > 1: log(f"قصّرت وقفات طويلة في تسجيلك: {gone:.0f} ثانية. صوتك نفسه لم يتغير")
     return out

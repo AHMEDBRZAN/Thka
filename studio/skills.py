@@ -43,6 +43,8 @@ WHEN = {
     "khaam-documentary": {"only": 1, "say": "وثائقي|documentary|قصة حقيقية|تاريخ"}, "khaam-styles": {"only": 1, "say": "ليش|لماذا|كيف يعمل"}, "khaam-cartoon": {"only": 1, "say": "كرتون|cartoon|وش تسوي|ماذا تفعل"},
     "khaam-reminder": {"only": 1, "say": "تذكير|دعاء|حديث|ذكر الله|خاطرة"}, "khaam-motion": {"p": 1.4, "say": "إعلان|شرح|نصائح|درس|فكرة|كتاب"}, "sawweeha-race": {"only": 1, "say": "سباق|بطولة"},
     "sawweeha-studio": {"only": 1, "say": "جريمة|محقق|لغز|سرقة|قصّاص"}, "sawweeha-cartoon": {"only": 1, "say": "history|تاريخ|خليفة|سلطان"}, "watch": {"only": 1, "say": "فيديو مرفق|النوع=\"video\""},
+    "paper-cut-animation": {"only": 1, "say": "ورق|قصاصات|paper|papercut"}, "grow-research": {"only": 1, "say": "الوجه الآخر|ظلمنا|السلحفاة|الأرنب|حكاية معروفة|وجهة نظر"}, "voggle-master-skill": {"only": 1, "say": "طريف|مضحك|ساخر|طرائف|أغرب"},
+    "grow-edge-master-documentary": {"only": 1, "say": "وثائقي|documentary|لغز|تحقيق|غامض|قضية"}, "grow-edge-meanwhile": {"only": 1, "say": "خرافة|هل صحيح|صحة|جسم|علمي|معلومة"}, "grow-edge-radar": {"only": 1, "say": "هندس|جسر|نفق|برج|سد |محرك|سفينة|طائرة|بناء"}, "tech-grow-voiceover-editor": {"only": 1, "say": "تنظيف الصوت"}, "find-skills": {"only": 1, "say": "ابحث عن مهارة"},
     "video-skill": {"only": 1, "say": "مونتاج|تقطيع|بودكاست|مقابلة|تسجيل|فيديو مرفق|النوع=\"video\""},
 }
 EN = {"قتال|معرك|ضرب|بطل|نينجا|مبارز": "fight action impact hit anticipation smear", "رعب|مخيف|شبح|ظلام": "horror suspense tension dark reveal", "حزن|وداع|رحيل|دموع": "emotional slow quiet hold", "ضحك|مضحك|كوميد": "comedy playful bounce overshoot", "شرح|كيف|لماذا|علم": "explainer diagram process step reveal", "أرقام|إحصا|مقارنة": "chart data number comparison", "تاريخ|قديم|وثائق": "documentary archive history timeline", "فضاء|كوكب|نجوم": "space cinematic scale", "سهم|تداول|استثمار|اقتصاد": "market risk thesis research"}
@@ -109,6 +111,19 @@ def install(url, log=print):
     data = net.download(f"https://codeload.github.com/{o}/{r}/zip/{ref}", 400_000_000, "GitHub", hosts=["codeload.github.com"])
     sid = next((c["id"] for c in CATALOG if c["repo"].lower() == f"{o}/{r}".lower() and not sub), re.sub(r"[^\w-]+", "-", (sub.split("/")[-1] if sub else r)).strip("-").lower()[:50])
     return _from_zip(data, {"id": sid, "url": f"https://github.com/{o}/{r}" + (f"/tree/{ref}/{sub}" if sub else ""), "repo": f"{o}/{r}", "ref": ref}, sub)
+
+
+def seek(q):
+    """بحث في GitHub عن مهارات منشورة، مرتبة بالنجوم. يعرض ولا يثبّت."""
+    q = re.sub(r"[^\w\s-]", " ", q).strip()[:60]
+    if len(q) < 2: raise ApiError("اكتب كلمة للبحث، مثل: storytelling", fatal=True)
+    out = {}
+    for t in ("topic:claude-skills", "topic:agent-skills", "claude skill in:name,description"):
+        r = net.call("GET", "https://api.github.com/search/repositories", "GitHub", tries=1, timeout=20, headers={"Accept": "application/vnd.github+json"}, params={"q": f"{q} {t}", "sort": "stars", "per_page": 8}).json()
+        for x in r.get("items") or []:
+            if not x.get("archived") and not re.search(r"(?i)adult|nsfw|porn|sex|gambl|casino", f"{x['full_name']} {x.get('description') or ''}"): out[x["full_name"]] = {"repo": x["full_name"], "about": (x.get("description") or "")[:220], "stars": x.get("stargazers_count", 0), "license": ((x.get("license") or {}).get("spdx_id") or "").replace("NOASSERTION", "") or "بلا رخصة", "updated": (x.get("pushed_at") or "")[:10]}
+    have = {m["repo"].lower() for m in installed()}
+    return [{**x, "have": x["repo"].lower() in have} for x in sorted(out.values(), key=lambda x: -x["stars"])[:10]]
 
 
 def _from_zip(data, meta, sub=""):

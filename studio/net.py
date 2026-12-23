@@ -45,7 +45,7 @@ def _send(method, url, kw, timeout):
 def explain(status, who, body=""):
     m = {400: "رفض الطلب (قد يكون الوصف مرفوضاً أو اسم النموذج تغيّر)", 401: "المفتاح غير صحيح", 402: "انتهى الرصيد المجاني", 403: "المفتاح لا يملك الصلاحية أو الخدمة لا تعمل في بلدك",
          404: "النموذج أو العنوان غير موجود", 413: "الملف أكبر من المسموح", 429: "بلغت الحد المجاني الآن"}.get(status)
-    return f"{who}: {m or ('عطل مؤقت في الخادم' if status >= 500 else 'خطأ')} ({status}) {body[:160]}".strip()
+    return f"{who}: {m or ('عطل مؤقت في الخادم' if status >= 500 else 'خطأ')} ({status}) {'' if status >= 500 else body[:160]}".strip()
 
 
 def call(method, url, who, *, tries=3, timeout=90, ok=(200, 201, 202), max_wait=25, **kw):

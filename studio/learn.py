@@ -32,14 +32,20 @@ def check(url, fid):
 def watch(url, log):
     """Gemini يفتح رابط يوتيوب العام بنفسه؛ لا يُنزَّل الفيديو إلى هذا الجهاز."""
     body = {"contents": [{"role": "user", "parts": [{"fileData": {"fileUri": f"https://www.youtube.com/watch?v={YT.match(url)[1]}"}}, {"text": SEE}]}], "systemInstruction": {"parts": [{"text": WHO}]}, "generationConfig": {"temperature": .2, "maxOutputTokens": 12000, "mediaResolution": "MEDIA_RESOLUTION_LOW"}}; bad = ""
-    for m in dict.fromkeys(x.strip() for x in config.settings()["llm"]["models"]["gemini"].split(",") if x.strip()):
-        try:
-            log(f"يشاهد الفيديو: {m}")
-            r = net.call("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", "Gemini", timeout=300, tries=1, headers={"x-goog-api-key": config.key("gemini")}, json=body).json()
-            t = "".join(p.get("text", "") for p in ((r.get("candidates") or [{}])[0].get("content") or {}).get("parts", []) if not p.get("thought"))
-            if len(t) > 300 and "لم أشاهده" not in t[:200]: return t
-            bad = "لم يستطع مشاهدته"
-        except ApiError as e: bad = str(e); log(bad[:160])
+    M = list(dict.fromkeys(x.strip() for x in config.settings()["llm"]["models"]["gemini"].split(",") if x.strip()))
+    for turn in range(2):  # الازدحام مؤقت: إن انشغلت كلها ننتظر ثم نعيد مرة
+        busy = False
+        for m in M:
+            try:
+                log(f"يشاهد الفيديو: {m}")
+                r = net.call("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", "Gemini", timeout=300, tries=1, headers={"x-goog-api-key": config.key("gemini")}, json=body).json()
+                t = "".join(p.get("text", "") for p in ((r.get("candidates") or [{}])[0].get("content") or {}).get("parts", []) if not p.get("thought"))
+                if len(t) > 300 and "لم أشاهده" not in t[:200]: return t
+                bad = "لم يستطع مشاهدته"
+            except ApiError as e:
+                b = e.status >= 500 or e.status == 429; busy |= b; bad = "النموذج مزدحم الآن" if b else str(e); log(f"{m}: {bad[:140]}")
+        if not busy: break
+        if not turn: log("أنتظر نصف دقيقة ثم أعيد المحاولة"); net.nap(30)
     raise ApiError(f"تعذّرت مشاهدة الفيديو ({bad[:140]}). تأكد أنه عام، أو ارفع الملف نفسه")
 
 
