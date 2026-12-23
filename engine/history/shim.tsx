@@ -1,0 +1,13 @@
+import React, {createContext, useContext} from "react";
+export const Ctx = createContext({frame:0,fps:30,width:1080,height:1920,durationInFrames:100});
+export const useCurrentFrame=()=>useContext(Ctx).frame;
+export const useVideoConfig=()=>useContext(Ctx);
+export const AbsoluteFill:any=({style,children}:any)=><div style={{position:"absolute",inset:0,width:"100%",height:"100%",display:"flex",flexDirection:"column",...style}}>{children}</div>;
+export const Audio:any=()=>null; export const Composition:any=()=>null; export const registerRoot=()=>{}; export const staticFile=(p:string)=>"/public/"+p; export const delayRender=()=>0; export const continueRender=()=>{};
+export const Sequence:any=({from,durationInFrames,children}:any)=>{const c=useContext(Ctx);const f=c.frame-from;return f<0||f>=durationInFrames?null:<Ctx.Provider value={{...c,frame:f,durationInFrames}}><AbsoluteFill>{children}</AbsoluteFill></Ctx.Provider>;};
+const bz=(x1:number,y1:number,x2:number,y2:number)=>(x:number)=>{if(x<=0)return 0;if(x>=1)return 1;let a=0,b=1,t=x;const g=(p:number,q:number,t:number)=>3*(1-t)*(1-t)*t*p+3*(1-t)*t*t*q+t*t*t;for(let i=0;i<30;i++){t=(a+b)/2;g(x1,x2,t)<x?a=t:b=t;}return g(y1,y2,t);};
+export const Easing:any={bezier:bz,linear:(t:number)=>t,cubic:(t:number)=>t*t*t,quad:(t:number)=>t*t,sin:(t:number)=>1-Math.cos(t*Math.PI/2),exp:(t:number)=>Math.pow(2,10*(t-1)),back:(s=1.70158)=>(t:number)=>t*t*((s+1)*t-s),in:(e:any)=>e,out:(e:any)=>(t:number)=>1-e(1-t),inOut:(e:any)=>(t:number)=>t<.5?e(t*2)/2:1-e((1-t)*2)/2};
+export const interpolate=(x:number,i:number[],o:number[],k:any={})=>{let n=0;while(n<i.length-2&&x>i[n+1])n++;let t=(x-i[n])/(i[n+1]-i[n]);if(k.extrapolateLeft==="clamp")t=Math.max(0,t);if(k.extrapolateRight==="clamp")t=Math.min(1,t);if(k.easing)t=k.easing(t);return o[n]+(o[n+1]-o[n])*t;};
+export const spring=({frame,fps,config:{damping:c,stiffness:k,mass:m}}:any)=>{if(frame<=0)return 0;let x=0,v=0;const d=1/fps/16;for(let i=0;i<frame*16;i++){v+=(-k*(x-1)-c*v)/m*d;x+=v*d;}return x;};
+export const random=(s:any)=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,0x5bd1e995);return((h^(h>>>15))>>>0)/4294967296;};
+export const loadFont=()=>({fontFamily:"Cairo, sans-serif"});

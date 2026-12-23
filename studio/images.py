@@ -10,6 +10,7 @@ STYLE_PROMPT = {
     "cartoon": "flat 2D vector cartoon background, simple big shapes, flat solid colors, thick clean dark purple outlines, minimal texture, TV cartoon layout, not realistic, not painterly",
     "anime": "anime film background art, luminous sky, detailed hand-painted scenery, crisp light and shadow",
     "cinematic": "cinematic film still, dramatic volumetric light, shallow depth of field, anamorphic, rich color grading",
+    "history": "flat gouache paper cut-out historical background, muted sand and teal colors, dark brown ink outlines",
     "documentary": "archival documentary film still, black and white photograph look, period setting, dramatic window light",
     "storybook": "children's storybook illustration, gouache on textured paper, warm muted palette",
     "silhouette": "layered paper-cut silhouette landscape, glowing gradient backlight",

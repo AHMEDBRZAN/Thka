@@ -1,0 +1,40 @@
+/* لوحة الأدلة وبطاقة الفكرة الواحدة. رسمنا نحن بالكامل. كل الأسماء داخل دالة مغلقة، فلا تمحو أداة رسم في ملف آخر. */
+(()=>{
+const RED='#d6322b',CW=620,CH=700;
+/* مكان كل دليل على اللوح: متعرّج إلى الأسفل في الطولي، وإلى اليسار في العرضي (القراءة من اليمين) */
+const spot=(i,v)=>v?[(i%2?-1:1)*235+(R(i+5)-.5)*50,i*690]:[-i*780,(i%2?1:-1)*120+(R(i+5)-.5)*50];
+const tilt=i=>(R(i+21)-.5)*.11;
+function cork(x,y,z){c.setTransform(1,0,0,1,0,0);c.fillStyle='#5b4029';c.fillRect(0,0,W,H);c.translate(W/2,H/2);c.scale(z,z);c.translate(-x,-y);const x0=x-W/2/z,x1=x+W/2/z,y0=y-H/2/z,y1=y+H/2/z,g=64;for(let a=Math.floor(x0/g);a<=x1/g;a++)for(let b=Math.floor(y0/g);b<=y1/g;b++){const n=a*57+b*131;c.fillStyle=R(n)>.5?'rgba(150,108,66,.55)':'rgba(48,30,18,.42)';c.beginPath();c.ellipse(a*g+R(n+1)*g,b*g+R(n+2)*g,3+R(n+3)*9,2+R(n+4)*6,R(n)*3,0,7);c.fill()}}
+const pin=(x,y,col)=>{c.globalAlpha=.35;el(x+7,y+12,15,10,'#000');c.globalAlpha=1;el(x,y,17,17,col,INK,4);el(x-5,y-6,5,4,'rgba(255,255,255,.75)')};
+const pic=(q,t,T,h)=>{const f=NEAR[q.prop],P9=PROPS[q.prop];if(f)at(0,-h*.05,0,h/900,()=>f(t));else if(P9)at(0,h*.34,0,h/(BIGP.has(q.prop)?560:235),()=>P9(T,{}));else at(0,0,0,1,()=>txt('؟',0,0,h*.62,'#e9dcc0'))};
+const lines=(s,z,w,n)=>{let L=wrap(s,z,w);while(L.length>n&&z>24){z*=.92;L=wrap(s,z,w)}return[L,z]};
+const CARD={
+ photo(q,t,T){box(-CW/2,-CH/2,CW,CH,'#f3ecdc',6,INK,4);c.save();c.beginPath();c.rect(-CW/2+34,-CH/2+34,CW-68,CH-220);c.clip();c.fillStyle=lg(0,-CH/2,0,CH/2,'#8a806c','#3f3a33');c.fillRect(-CW/2,-CH/2,CW,CH);glow(0,-90,300,'#fff3d0',.35);c.translate(0,-93);pic(q,t,T,CH-250);c.restore();const[L,z]=lines(q.text,62,CW-70,2);L.forEach((l,i)=>txt(l,0,CH/2-98+(i-(L.length-1)/2)*z*1.45,z,'#2a1d14',{max:CW-60}))},
+ note(q){box(-CW/2+30,-CH/2+80,CW-60,CH-190,lg(0,-300,0,300,'#ffe27a','#f1c84b'),4,INK,4);const[L,z]=lines(q.text,84,CW-140,q.sub?3:4);L.forEach((l,i)=>txt(l,0,-40+(i-(L.length-1)/2)*z*1.5,z,'#3a2412',{max:CW-120}));if(q.sub)txt(q.sub,0,CH/2-190,44,'#7a4a1c',{max:CW-130,b:0})},
+ paper(q,t){box(-CW/2,-CH/2,CW,CH,'#efe5cc',3,INK,4);for(let i=0;i<13;i++)if(i<4||i>8)box(-CW/2+60,-CH/2+80+i*44,(CW-120)*(i%4==3?.55:.9+R(i)*.1),9,'rgba(60,44,30,.34)');const[L,z]=lines(q.text,66,CW-110,2),y=-CH/2+80+6.2*44,u=e(t,.25,.9);L.forEach((l,i)=>{const Y=y+(i-(L.length-1)/2)*z*1.5,w=Math.min(CW-90,c.measureText(l).width+40);c.font=font(z);const w2=Math.min(CW-80,c.measureText(l).width+36);c.fillStyle='rgba(255,214,58,.75)';c.fillRect(w2/2-w2*u,Y-z*.62,w2*u,z*1.24);txt(l,0,Y,z,'#1e140c',{max:CW-110})})},
+ map(q,t){box(-CW/2,-CH/2,CW,CH,'#e6d3a1',4,INK,4);for(let i=0;i<4;i++)cv([[-CW/2+10,-200+i*120],[-100,-260+i*130],[90,-150+i*110],[CW/2-10,-220+i*125]],null,'rgba(120,92,50,.45)',5,false);cv([[-CW/2+12,60],[-90,130],[60,20],[CW/2-12,110]],null,'#86adb0',26,false);const u=e(t,.2,1.1);c.save();c.setLineDash([22,16]);c.beginPath();c.moveTo(-190,170);c.quadraticCurveTo(-60,-160,-60+230*u,170-400*u+60*u*u);c.strokeStyle=RED;c.lineWidth=9;c.stroke();c.restore();if(u>.95){ln([[140,-200],[200,-140]],RED,15);ln([[200,-200],[140,-140]],RED,15)}box(-CW/2+20,CH/2-140,CW-40,116,'rgba(255,250,232,.92)',8);txt(q.text,0,CH/2-80,58,'#2a1d14',{max:CW-80})}};
+DRAWN.evidence=(sc,t,T)=>{const v=PT(),k=u1(),I=sc.items||[],n=I.length;if(!n)return DRAWN.title(sc,t,T);const cu=I.map((q,i)=>sc.cues?.[i]??(.4+i*(sc.dur-1.6)/n)),S0=I.map((q,i)=>spot(i,v)),near=v?1.18*k:.93*k;
+ /* الكاميرا تصل قبل الكلمة بقليل، وتبقى تنساب ببطء، ثم تبتعد لترى اللوح كله */
+ const key=[];cu.forEach((a,i)=>{const arr=i?Math.max(cu[i-1]+.5,a-.05):0,dep=i?Math.max(cu[i-1]+.45,arr-.62):0;if(i)key.push([dep,i-1]);key.push([arr,i])});let p=0;for(let i=1;i<key.length;i++){const[a,x]=key[i-1],[b,y]=key[i];if(t>=a)p=t>=b?y:lerp(x,y,ES(P(t,a,b)))}
+ const i0=Math.floor(p),f=p-i0,A=S0[i0],B=S0[Math.min(n-1,i0+1)],back=n>1&&sc.dur-cu[n-1]>2.9?e(t,sc.dur-1.7,sc.dur-.7):0,X=S0.map(q=>q[0]),Y=S0.map(q=>q[1]),mx=(Math.min(...X)+Math.max(...X))/2,my=(Math.min(...Y)+Math.max(...Y))/2,all=Math.min(W*.92/(Math.max(...X)-Math.min(...X)+CW+80),H*(v?.56:.58)/(Math.max(...Y)-Math.min(...Y)+CH+80));
+ const dip=1-.14*S(f*PI),z=lerp(near*dip*(1+.035*S(t*.5)),all,back),x=lerp(lerp(A[0],B[0],f)*.86,mx,back)+S(t*.7)*9*(1-back),y=lerp(lerp(A[1],B[1],f)+(v?130:-38),my-(v?-.02*H:.045*H)/all,back)+C(t*.6)*7*(1-back);
+ RAW=true;c.save();cork(x,y,z);
+ for(let i=0;i<n;i++){if(i/1>p+1.2&&!back)continue;const[a,b]=S0[i],on=i<=p+.45,lit=back||Math.abs(i-p)<.6;c.save();c.translate(a,b);c.rotate(tilt(i));c.globalAlpha=.42;c.fillStyle="#000";I[i].kind=="note"?c.fillRect(-CW/2+44,-CH/2+100,CW-60,CH-190):c.fillRect(-CW/2+16,-CH/2+22,CW,CH);c.globalAlpha=1;const on9=AUD.on;if(!lit||back)AUD.on=false;(CARD[I[i].kind]||CARD.photo)(I[i],t-cu[i],T);AUD.on=on9;if(!lit){c.fillStyle='rgba(20,12,8,.8)';c.fillRect(-CW/2-3,-CH/2-3,CW+6,CH+6)}pin(0,-CH/2+(I[i].kind=='note'?92:14),i%2?'#3f7fb0':RED);
+  if(I[i].mark){const u=e(t,cu[i]+.35,cu[i]+.95);if(u>0){c.beginPath();c.ellipse(0,CH*.02,CW*.53,CH*.54,-.12,-2,-2+6.7*u);c.strokeStyle=RED;c.lineWidth=15;c.lineCap='round';c.stroke()}}c.restore()}
+ /* الخيط الأحمر من دبوس إلى دبوس */
+ for(let i=1;i<n;i++){const u=back?1:CL(p-i+1);if(u<=0)continue;const pa=[S0[i-1][0],S0[i-1][1]-CH/2+14],pb=[S0[i][0],S0[i][1]-CH/2+14],q=[lerp(pa[0],pb[0],u),lerp(pa[1],pb[1],u)];for(const[d,col,w]of[[9,'rgba(0,0,0,.35)',9],[0,RED,8]]){c.beginPath();c.moveTo(pa[0]+d,pa[1]+d);c.quadraticCurveTo((pa[0]+q[0])/2+d,(pa[1]+q[1])/2+60*u+d,q[0]+d,q[1]+d);c.strokeStyle=col;c.lineWidth=w;c.stroke()}}
+ c.restore();c.setTransform(1,0,0,1,0,0);const g=c.createRadialGradient(W/2,H*.46,Math.min(W,H)*.32,W/2,H*.5,Math.hypot(W,H)*.56);g.addColorStop(0,'rgba(12,7,4,0)');g.addColorStop(1,'rgba(12,7,4,.86)');c.fillStyle=g;c.fillRect(0,0,W,H);
+ if(sc.text){const u=e(t,.15,.5)*(1-(n>1?e(t,cu[1]-.5,cu[1]-.1):0))+back;if(u>0){c.globalAlpha=CL(u);txt(sc.text,W/2,H*(v?.165:W<H*1.3?.175:.085),74*k,'#fff4dc',{st:'#140c08',max:W*.84});c.globalAlpha=1}}RAW=false};
+/* فكرة واحدة كبيرة لكل نبضة: كلمة وصورة ولون يقول إن كانت جيدة أم سيئة */
+const MOOD_={good:['#46e08a','#0d2b1c'],bad:['#ff5b52','#34100f'],plain:['#ffcf57','#1c1236']};
+DRAWN.hero=(sc,t,T)=>{const v=PT(),k=u1(),I=sc.items||[],n=I.length;if(!n)return DRAWN.title(sc,t,T);const cu=I.map((q,i)=>i?sc.cues?.[i]??(.3+i*(sc.dur-1)/n):0);let i=0;while(i<n-1&&t>=cu[i+1])i++;const q=I[i],a=t-cu[i],[col,bg]=MOOD_[q.mood]||MOOD_.plain,y=H*(v?.37:.335),u=BACK(CL(P(a,0,.32)));
+ RAW=true;c.save();c.setTransform(1,0,0,1,0,0);const g=c.createRadialGradient(W/2,y,0,W/2,y,Math.hypot(W,H)*.62);g.addColorStop(0,mixc(bg,col,.22));g.addColorStop(.5,bg);g.addColorStop(1,'#07050c');c.fillStyle=g;c.fillRect(0,0,W,H);
+ for(let j=0;j<26;j++){const s=R(j)*.7+.3;c.globalAlpha=.10+.18*R(j+9);el(((R(j+3)*W+T*22*s)%(W+80))-40,((R(j+6)*H-T*30*s)%(H+80)+H+80)%(H+80)-40,5*s*k,5*s*k,col)}c.globalAlpha=1;
+ const r=(v?300:190)*k;at(W/2,y-(v?60:70)*k,0,Math.max(.01,u)*(1+.018*S(a*3)),()=>{glow(0,0,r*1.9,col,.34);for(const[w,o]of[[26,.16],[9,.95]]){c.beginPath();c.arc(0,0,r,-PI/2,-PI/2+2*PI*ES(P(a,.02,.55)));c.strokeStyle=rgba(col,o);c.lineWidth=w*k;c.lineCap='round';c.stroke()}
+  if(q.prop&&(NEAR[q.prop]||PROPS[q.prop])){const f=NEAR[q.prop];if(f)at(0,-r*.05,S(a*1.4)*.03,r/470,()=>f(a));else at(0,r*.62,S(a*1.4)*.03,r/(BIGP.has(q.prop)?330:118),()=>PROPS[q.prop](T,{}))}else txt(q.mood=='good'?'✓':q.mood=='bad'?'✕':String(i+1),0,0,r*.95,col)});
+ if(q.mood=='bad'&&q.prop){const w=e(a,.42,.62);if(w>0)at(W/2,y-(v?60:70)*k,-.78,1,()=>box(-r*w,-11*k,2*r*w,22*k,col,11*k))}
+ const L=wrap(q.text,(v?148:112)*k,W*.84),z=(v?148:112)*k*Math.min(1,(v?2:1)/L.length),Y=y+r+(v?120:62)*k;L.forEach((l,j)=>{const w=EO(P(a,.08+j*.1,.42+j*.1));c.globalAlpha=w;txt(l,W/2,Y+j*z*1.42+(1-w)*36*k,z,j?'#fff':col,{max:W*.86,st:'#07050c'})});c.globalAlpha=1;
+ if(q.sub){c.globalAlpha=e(a,.35,.7);txt(q.sub,W/2,Y+L.length*z*1.42+(v?14:-22)*k,(v?58:46)*k,'#efe6ff',{b:0,max:W*.82});c.globalAlpha=1}
+ if(n>1)for(let j=0;j<n;j++)box(W/2+((n-1)/2-j)*62*k-23*k,H*(v?.155:.095),46*k,10*k,j<=i?col:'rgba(255,255,255,.22)',5*k);
+ const w=1-P(a,0,.14);if(i&&w>0){c.fillStyle=rgba(col,w*.32);c.fillRect(0,0,W,H)}c.restore();RAW=false};
+})();

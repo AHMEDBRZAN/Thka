@@ -75,7 +75,7 @@ class Stage:
         self.pw = sync_playwright().start()
         try:
             self.br = self.pw.chromium.launch(executable_path=self.exe, args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-sync", "--disable-component-update"])
-            self.pg = self.br.new_page(viewport={"width": 640, "height": 360})
+            self.pg = self.br.new_page(viewport={"width": self.film["w"], "height": self.film["h"]} if self.film.get("engine") == "history" else {"width": 640, "height": 360})
             self.pg.set_default_timeout(120_000)
             self.pg.on("pageerror", lambda e: self.errors.append(str(e)))
             self.pg.route("**/*", self._route)
@@ -91,7 +91,10 @@ class Stage:
             try: getattr(self, x).close() if x == "br" else getattr(self, x).stop()
             except Exception: pass
 
-    def shot(self, t, q=.92): return base64.b64decode(self.pg.evaluate("([t,q])=>shot(t,q)", [t, q]))
+    def shot(self, t, q=.92):
+        if self.film.get("engine") == "history":  # رسم SVG خلف اللوح: تُلتقط الصفحة نفسها
+            self.pg.evaluate("t=>pose(t)", t); return self.pg.screenshot(type="jpeg", quality=round(q * 100))
+        return base64.b64decode(self.pg.evaluate("([t,q])=>shot(t,q)", [t, q]))
     def steps(self): return self.pg.evaluate("steps()")
     def probe(self, fps=6): return self.pg.evaluate("f=>probe(f)", fps)
 

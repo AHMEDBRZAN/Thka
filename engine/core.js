@@ -40,9 +40,12 @@ const at=(x,y,r,s,f)=>{c.save();c.translate(x,y);c.rotate(r);c.scale(s,s);f();c.
 const glow=(x,y,r,col,a)=>{if(a<=0||r<=0)return;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,rgba(col,a));g.addColorStop(.4,rgba(col,a*.35));g.addColorStop(1,rgba(col,0));c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)};
 const isAr=s=>/[\u0600-\u06ff]/.test(s);
 const font=(z,b=1)=>`${b?'800':'500'} ${z}px "Studio${b?'Bold':''}","DejaVu Sans",sans-serif`;
+/* دفتر النصوص: مكان كل كلمة على الشاشة، يملؤه مدقق الكتابة وحده */
+const AUD={on:false,g:'card',L:[]};
+function audit_(s,x,y,z,w,al){if(!AUD.on||c.canvas.id!='k')return;const m=c.getTransform(),l=al=='right'?x-w:al=='left'?x:x-w/2,P9=[[l,y-z*.42],[l+w,y-z*.42],[l,y+z*.42],[l+w,y+z*.42]].map(([a,b])=>[m.a*a+m.c*b+m.e,m.b*a+m.d*b+m.f]),X=P9.map(p=>p[0]),Y=P9.map(p=>p[1]);AUD.L.push({s,g:AUD.g,a:c.globalAlpha,z:z*Math.hypot(m.a,m.b),x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)})}
 /* نص بحد خارجي داكن؛ يعيد القياس حتى لا يخرج عن العرض */
 function txt(s,x,y,z,f,o={}){s=String(s);c.save();c.font=font(z,o.b??1);let w=c.measureText(s).width;if(o.max&&w>o.max){z*=o.max/w;c.font=font(z,o.b??1);w=o.max}
- c.textAlign=o.al||'center';c.textBaseline='middle';c.direction=isAr(s)?'rtl':'ltr';c.lineJoin='round';if(o.st){c.strokeStyle=o.st;c.lineWidth=z*(o.sw||.16);c.strokeText(s,x,y)}c.fillStyle=f;c.fillText(s,x,y);c.restore();return w}
+ c.textAlign=o.al||'center';c.textBaseline='middle';c.direction=isAr(s)?'rtl':'ltr';c.lineJoin='round';if(o.st){c.strokeStyle=o.st;c.lineWidth=z*(o.sw||.16);c.strokeText(s,x,y)}c.fillStyle=f;c.fillText(s,x,y);audit_(s,x,y,z,w,o.al);c.restore();return w}
 /* يكسر الجملة إلى أسطر حسب العرض */
 function wrap(s,z,max,b=1){c.font=font(z,b);const L=[];let q='';for(const w of String(s).split(/\s+/)){const n=q?q+' '+w:w;if(q&&c.measureText(n).width>max){L.push(q);q=w}else q=n}if(q)L.push(q);return L}
 function para(s,x,y,z,f,o={}){let L=wrap(s,z,o.max,o.b);while(L.length>(o.lines||4)&&z>26){z*=.9;L=wrap(s,z,o.max,o.b)}const h=z*1.35;L.forEach((q,i)=>txt(q,x,y+(i-(L.length-1)/2)*h,z,f,{...o}));return{n:L.length,z,h:L.length*h}}

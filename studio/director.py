@@ -158,6 +158,18 @@ def stick(br): return bool(STICK.search(f"{br.get('topic') or ''} {br.get('notes
 def stickman(br): return "\n\n" + guide("stickman") if stick(br) else ""
 
 
+MODES = {  # موضوع الفيديو أو أسلوبه ← الدليل الذي يقرؤه الكاتب والمخرج
+    "history": re.compile(r"كرتون (ال)?تاريخ|تاريخ(ي|ية)? كرتون"),
+    "evidence": re.compile(r"لغز|ألغاز|الغاز|جريم[ةه]|اختف(ى|ت|اء)|مفقود|تحقيق|غامض|غموض|سرق[ةه]|لوح[ةه] (ال)?أدل[ةه]"),
+    "explainer": re.compile(r"(^|\s)(كيف|لماذا|ليش|شلون)\b|شرح|خطوات|نصائح|طريق[ةه] |أخطاء|عادات|الفرق بين"),
+    "reminder": re.compile(r"تذكير|خاطر[ةه]|دعاء|أدعي[ةه]|حديث (شريف|نبوي|قدسي)|استغفار|أذكار")}
+def modes(br, con=None):
+    t = f"{br.get('topic') or ''} {br.get('notes') or ''} {br.get('title') or ''}"; st = br.get("style") or (con or {}).get("style")
+    M = [m for m, r in MODES.items() if (r.search(t) if m != "history" else st == "history" or not st and r.search(t))]
+    return [m for m in M if not ("reminder" in M and m in ("evidence", "explainer"))]
+def mode_guides(br, con=None): return "".join("\n\n" + guide(m) for m in modes(br, con))
+
+
 def lessons():
     """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
     from . import memory
@@ -173,7 +185,7 @@ def style_note(style):
 
 
 def script(br, con, src, mats, log):
-    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + guide("story") + stickman(br); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
+    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + guide("story") + stickman(br) + mode_guides(br, con); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
     def chk(j):
         S = [x for x in j.get("lines", []) if isinstance(x, dict) and board.text(x.get("say"))]
         n = sum(len(words_of(x["say"])) for x in S); j["lines"] = S
@@ -200,7 +212,7 @@ def lead_stick(j):
 
 
 def storyboard(br, con, scr, mats, log, tick=None):
-    docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += stars(br) + lessons() + stickman(br); L, out, cast = scr["lines"], [], json.loads(json.dumps((br.get("_saga") or {}).get("cast") or []))
+    docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += stars(br) + lessons() + stickman(br) + mode_guides(br, con); L, out, cast = scr["lines"], [], json.loads(json.dumps((br.get("_saga") or {}).get("cast") or []))
     if docu: g += "\n\n" + guide("documentary")
     g += style_note(br.get("style") or con.get("style"))
     batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}
@@ -218,7 +230,7 @@ def storyboard(br, con, scr, mats, log, tick=None):
                 w9 = {norm(w) for w in words_of(s["narration"])}; ln = max(part, key=lambda x: len(w9 & {norm(w) for w in words_of(x["say"])}))
                 if w9 and board.text(ln.get("see")): s["see"] = board.text(ln["see"], 300)
             b = voices_of(b, part); lost = match.gaps(b); b2, done = match.fit(b); fx = fx + done; b.update(b2)
-            nt = [x for x in board.review(b) if "حركة" in x or "بطاقات" in x or "المكان" in x]
+            nt = [x for x in board.review(b) if "حركة" in x or "بطاقات" in x or "المكان" in x or "حوار" in x]
             b["_fix"] = fx
             nt += match.gaps(b) + (lost if len(lost) > max(2, len(b["scenes"]) * .5) else [])
             if nt: raise llm.Weak("؛ ".join(nt[:8]), b)
