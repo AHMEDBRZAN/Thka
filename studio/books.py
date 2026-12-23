@@ -65,6 +65,7 @@ def name(h, body=""):
     if BARE.match(h):
         l = next((x.strip() for x in body.split("\n") if x.strip()), "")
         if 3 < len(l) <= 90 and not BARE.match(l): h = l
+    if h.startswith("I ") and not re.match(r"(?i)i\s+(the|a|an|how|why)\b", h): return h.title() if h.isupper() else h
     h = re.sub(rf"^(?:(?:chapter|story|tale|no\.?)\s+)?(?:{ROMAN}|\d+)(?:\s*[.:)\-–—]+\s*|\s+(?=[A-Z\"'“‘]))(?=\S)", "", h, flags=re.I if re.match(r"(?i)chapter|story|tale|no\.", h) else 0).strip(" .") or h
     return h.title().replace("'S", "'s").replace("’S", "’s") if h.isupper() else h
 
@@ -99,12 +100,15 @@ def used():
     return out
 
 
+FRONT = re.compile(r"(?i)^(notice\b|preface|introduct|foreword|dedicat|origin$|diffusion|conclusions?$|by [a-z]|biographical|works by|contents|index$|glossary|appendix|notes?$|to the (little |friendly )?reader|concerning these|chapter page|edited by|illustrat|about this book|bibliograph|footnotes|addenda|crown 8vo|legends resembling|what is a golden|the journey$|general results|how the tales came)")
+
+
 def load(bid, log=print):
     """حكايات الكتاب. تُنزَّل مرة واحدة وتُحفظ عندك."""
     b = book(bid); f = _dir() / f"{bid}.json"; c = config.read_json(f)
     if c: return c
     log(f"أفتح كتاب «{b['ar']}»")
-    if b["src"] == "gut": S = split(gutenberg(b["gid"]))
+    if b["src"] == "gut": S = [(h, x) for h, x in split(gutenberg(b["gid"])) if not FRONT.search(h)]
     elif b.get("whole"): r = wiki(b["src"], action="parse", page=b["page"], prop="text", redirects=1); S = [(h, x) for h, x in split((r.get("parse") or {}).get("text") or "", lo=b.get("lo", 500)) if not re.search(b.get("skip") or r"$^", h)]
     else:
         T = [t for t in subpages(b["src"], b["page"]) if not re.search(b.get("skip") or r"$^", t)]; S = [(name(t.split("/")[-1]), {"page": t}) for t in T]
@@ -112,8 +116,23 @@ def load(bid, log=print):
     c = [{"key": key(bid, h), "title": h, **({"text": x} if isinstance(x, str) else x)} for h, x in S]; config.write_json(f, c); return c
 
 
+def arabic(bid, S, log):
+    """عناوين الحكايات بالعربية، مرة واحدة لكل كتاب. إن تعذرت بقيت كما هي."""
+    need = [s for s in S if "ar" not in s and not re.search(r"[\u0621-\u064a]", s["title"])]
+    if not need or not llm.available(): return S
+    log("أترجم العناوين")
+    for i in range(0, len(need), 70):
+        P = need[i:i + 70]
+        def ok(j):
+            if not isinstance(j, dict) or len(board.L(j.get("t"))) != len(P): raise ValueError(f"أريد {len(P)} عنواناً في t بالترتيب نفسه")
+        try: j = llm.ask("تترجم عناوين حكايات شعبية إلى عربية سليمة قصيرة. اكتب أسماء الأعلام بحروف عربية.", 'أعد JSON: {"t":["العنوان الأول بالعربية", …]} بالعدد والترتيب نفسيهما.\n' + "\n".join(f"{n}. {s['title']}" for n, s in enumerate(P, 1)), js=True, temp=.2, light=True, log=log, check=ok, total=90)
+        except ApiError: break
+        for s, t in zip(P, j["t"]): s["ar"] = board.text(t, 90)
+    config.write_json(_dir() / f"{bid}.json", S); return S
+
+
 def stories(bid, log=print):
-    U = used(); b = book(bid); return {"book": b, "stories": [{"key": s["key"], "title": s["title"], "words": len(s["text"].split()) if s.get("text") else 0, "done": U.get(s["key"], "")} for s in load(bid, log)]}
+    U = used(); b = book(bid); L = arabic(bid, load(bid, log), log); return {"book": b, "stories": [{"key": s["key"], "title": s["title"], "ar": s.get("ar", ""), "words": len(s["text"].split()) if s.get("text") else 0, "done": U.get(s["key"], "")} for s in L]}
 
 
 def text_of(k, log=print):

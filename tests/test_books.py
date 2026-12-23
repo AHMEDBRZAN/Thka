@@ -27,7 +27,7 @@ def test_library_is_sound():
 
 def test_from_book_to_project(monkeypatch):
     b = next(x for x in books.library()["books"] if x["src"] == "gut"); monkeypatch.setattr(books, "gutenberg", lambda i: HTML); asked = []
-    monkeypatch.setattr(llm, "ask", lambda s, u, check=None, **k: asked.append(u) or (check(DIG), DIG)[1]); r = books.stories(b["id"], lambda m: None); k = r["stories"][1]["key"]; assert len(r["stories"]) == 4 and not r["stories"][1]["done"]
+    monkeypatch.setattr(llm, "available", lambda *a: []); monkeypatch.setattr(llm, "ask", lambda s, u, check=None, **k: asked.append(u) or (check(DIG), DIG)[1]); r = books.stories(b["id"], lambda m: None); k = r["stories"][1]["key"]; assert len(r["stories"]) == 4 and not r["stories"][1]["done"]
     d = books.digest(k=k, log=lambda m: None); books.digest(k=k, log=lambda m: None); assert len(asked) == 1 and "Once upon" in asked[0] and d["place"] == b["place"] and d["url"].endswith(str(b["gid"]))
     p = pl.create({"book": k, "seconds": 90}); br = p["brief"]; assert p["title"] == "غراب أوساكا" and br["book"]["events"] and books.stories(b["id"])["stories"][1]["done"] == p["id"]
     h = director._head(br); assert "الحدث رقم 3" in h and "عاد إلى الشجرة" in h and director.research(br, lambda m: None)[0]["url"] == d["url"] and "حكاية من كتاب" in director.mode_guides(br) and "حكاية من كتاب" not in director.mode_guides({"topic": "x"})
@@ -42,3 +42,9 @@ def test_link_and_bad_text(monkeypatch):
     assert not books.from_link("https://example.com/a", 5, lambda m: None)[2]["ok"] and len(seen) == 4
     monkeypatch.setattr(llm, "ask", lambda *a, **k: {"none": "فهرس"}); pytest.raises(net.ApiError, books.digest, url="https://example.com/a", log=lambda m: None)
     monkeypatch.setattr(net, "download", lambda *a, **k: b"<html><p>x</p></html>"); pytest.raises(net.ApiError, books.from_link, "https://example.com/b", 1, lambda m: None)
+
+
+def test_arabic_titles(monkeypatch):
+    b = next(x for x in books.library()["books"] if x["src"] == "gut"); monkeypatch.setattr(books, "gutenberg", lambda i: HTML); monkeypatch.setattr(llm, "available", lambda *a: ["gemini"]); n = []
+    monkeypatch.setattr(llm, "ask", lambda s, u, check=None, **k: n.append(1) or (check({"t": ["أ", "ب", "ج", "د"]}), {"t": ["أ", "ب", "ج", "د"]})[1])
+    assert [s["ar"] for s in books.stories(b["id"], lambda m: None)["stories"]] == ["أ", "ب", "ج", "د"] and books.stories(b["id"], lambda m: None) and len(n) == 1
