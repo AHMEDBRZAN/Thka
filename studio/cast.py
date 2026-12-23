@@ -79,6 +79,22 @@ def _cut(im):
     return Image.fromarray(np.dstack([a.astype(np.uint8), al]))
 
 
+def _clean(c):
+    """يرمي القطع الصغيرة المنفصلة، وجيوب الخلفية المحبوسة بين الساقين أو خلف الشعر."""
+    from scipy import ndimage as nd
+    a = np.asarray(c).copy(); g = a[..., :3].astype(int); L, n = nd.label(a[..., 3] > 40)
+    if n > 1:
+        z = np.bincount(L.ravel())[1:]; bad = [i + 1 for i, k in enumerate(z) if k < z.max() * .02]; m = nd.binary_dilation(np.isin(L, bad), iterations=2) & ((L == 0) | np.isin(L, bad)); a[m, 3] = 0
+    out = a[..., 3] < 8
+    if out.sum() < 50: return Image.fromarray(a)
+    bg = np.median(g[out], 0); near = (np.abs(g - bg).max(2) < 9) & ~out; L, n = nd.label(near); z = np.bincount(L.ravel())
+    for i in range(1, n + 1):
+        if .0008 < z[i] / out.size < .03:
+            q = L == i; ys = np.nonzero(q)[0]
+            if g[q].std(0).max() < 1.6 and (bg.min() < 225 or ys.mean() > out.shape[0] * .72): a[nd.binary_dilation(q, iterations=2) & (np.abs(g - bg).max(2) < 60), 3] = 0  # الأبيض قد يكون قميصاً أو عيناً، فلا نمسه إلا بين الساقين
+    return Image.fromarray(a)
+
+
 def _wipe(a, x, y, rx, ry):
     """يمحو الفم بلون البشرة من طرفيه، ليرسمه المحرك متحركاً."""
     H, W = a.shape[:2]
@@ -112,7 +128,7 @@ def add(path, name, voice, age, log=print):
     i = "u" + secrets.token_hex(4); d = DIRS()[1] / i; tmp = d.with_name("_" + i); shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True); M = {"name": name, "voice": "f" if voice == "f" else "m", "age": age if age in AGES else "child", "h": {"child": 435, "adult": 520, "old": 500, "animal": 410, "robot": 430}.get(age, 435), "about": "أضفتها من صورة", "v": {}}
     try:
         for v, b in V.items():
-            px, py = int(W * .008) + 2, int(H * .008) + 2; c = _cut(im.crop((max(0, b[0] - px), max(0, b[1] - py), min(W, b[2] + px), min(H, b[3] + py)))); bb = c.getchannel("A").point(lambda z: 255 if z > 40 else 0).getbbox(); c = c.crop(bb); k = min(3, 950 / c.height); c = c.resize((int(c.width * k), int(c.height * k)), Image.LANCZOS); w, h = c.size; q = {"w": w, "h": h, "cx": w / 2, "hip": h, "neck": 1}
+            px, py = int(W * .008) + 2, int(H * .008) + 2; c = _cut(im.crop((max(0, b[0] - px), max(0, b[1] - py), min(W, b[2] + px), min(H, b[3] + py)))); c = _clean(c); bb = c.getchannel("A").point(lambda z: 255 if z > 40 else 0).getbbox(); c = c.crop(bb); k = min(3, 950 / c.height); c = c.resize((int(c.width * k), int(c.height * k)), Image.LANCZOS); w, h = c.size; q = {"w": w, "h": h, "cx": w / 2, "hip": h, "neck": 1}
             if v in STAND:
                 def face(j):
                     r = {"hip": float(j["legs_top"]), "neck": float(j["chin"])}

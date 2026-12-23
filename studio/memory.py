@@ -21,8 +21,14 @@ CODES = {
     "teleport": ("شخصية تنتقل فجأة بين مشهدين", "الشخصية تبدأ المشهد من حيث وقفت في السابق إن كان المكان نفسه", "تبدأ من مكانها السابق"),
     "wobble": ("الصورة النهائية ترتجف", "لا حركات كاميرا متعاكسة متقاربة", "كاميرا أهدأ")}
 
+# ما تعلمناه من فيديوهات سابقة وصار جزءاً من النظام نفسه، حتى في تثبيت جديد
+BORN = ["ما يذكره الراوي من شيء أو حيوان يظهر في المشهد نفسه من أوله", "الشيء الذي تتغير حالته يظهر قبل التغيّر وبعده: coldoven قبل الاشتعال ثم oven",
+        "تغيّر الفصل أو الوقت يحتاج set جديداً، مثل ثلج ثم ربيع", "ما يحكيه المتكلم من ذكرى يكفيه وجهه، ولا يلزم أن يظهر", "بعد لقطتين متتابعتين للمتكلم وحده أظهر من يسمعه أو المكان"]
+WHY = {"bored": ("ممل", "الإيقاع: جمل أقصر، ومفاجأة أو سؤال كل ثلاثة مشاهد، ولا مشهد بلا حدث"), "voice": ("الأصوات", "الحوار: جمل قصيرة سهلة النطق كما يتكلم الناس، والشعور واضح في الكلام"),
+       "story": ("القصة", "القصة: هدف واضح للبطل من أول عشر ثوان، وعقبة، ونهاية تجيب عن البداية"), "motion": ("الحركة", "الحركة: فعل واحد واضح لكل شخصية في المشهد، ولا مشي بلا سبب"), "look": ("الصورة", "الصورة: نوّع بين لقطة واسعة وقريبة، والشيء المهم ظاهر وحوله فراغ")}
 
-def book(): m = config.read_json(FILE(), {}) or {}; return {"codes": m.get("codes") or {}, "notes": m.get("notes") or [], "say": m.get("say") or {}}
+
+def book(): m = config.read_json(FILE(), {}) or {}; return {"codes": m.get("codes") or {}, "notes": m.get("notes") or [], "say": m.get("say") or {}, **{k: m.get(k) or d for k, d in (("maybe", []), ("no", []), ("grow", []), ("rates", {}))}}
 def _edit(f):
     with config._LOCK: m = book(); f(m); config.write_json(FILE(), m)
 
@@ -46,6 +52,42 @@ def note(problem, fix="", who=""):
     _edit(f)
 
 
+def _like(a, b): return difflib.SequenceMatcher(None, a, b).ratio() > .72
+def suspect(problem, fix="", who="", pid=""):
+    """عيب رآه مدقق ولم يُصلح. إن عاد في فيديو آخر فهو عادة سيئة، ويصير قاعدة."""
+    t = " ".join(str(problem).split())[:170]; m = book()
+    if len(t) < 10 or any(_like(x, t) for x in m["no"]): return False
+    old = next((x for x in m["maybe"] if _like(x["t"], t)), None)
+    if old and pid not in old["in"]:
+        _edit(lambda m: m.update(maybe=[x for x in m["maybe"] if x["t"] != old["t"]])); note(problem, fix, who); return True
+    if any(_like(x["t"], t) for x in m["notes"]): note(problem, fix, who); return True
+    if not old: _edit(lambda m: m.update(maybe=(m["maybe"] + [{"t": t, "in": [pid]}])[-60:]))
+    return False
+
+
+def reject(problem):
+    """تجاهله صاحب القناة: إنذار خاطئ، فلا يعود ولا يُحفظ كعيب."""
+    t = " ".join(str(problem).split())[:170]; _edit(lambda m: m.update(no=([x for x in m["no"] if not _like(x, t)] + [t])[-40:], maybe=[x for x in m["maybe"] if not _like(x["t"], t)], notes=[x for x in m["notes"] if not _like(x["t"], t)]))
+def rejected(n=10): return book()["no"][-n:]
+
+
+def grade(pid, title, first, left, fixed):
+    """سجل النمو: كم عيباً وُجد في كل فيديو، وكم بقي بعد التحسين."""
+    _edit(lambda m: m.update(grow=([x for x in m["grow"] if x["id"] != pid] + [{"id": pid, "title": str(title)[:60], "first": first, "left": left, "fixed": fixed, "at": time.strftime("%Y-%m-%d")}])[-60:]))
+def growth():
+    G = book()["grow"]; say = ""
+    if len(G) >= 6: a, b = (sum(x["first"] for x in q) / 3 for q in (G[:3], G[-3:])); say = f"كان في كل فيديو نحو {a:.1f} ملاحظات في البداية، وصارت {b:.1f} في آخر ثلاثة." + (" النظام يتحسّن." if b < a else " لم يتحسّن بعد؛ قيّم الفيديوهات ليعرف ذوقك.")
+    return {"list": G[::-1][:12], "say": say}
+
+
+def rate(pid, title, style, up, why=()):
+    """رأي صاحب القناة في الفيديو أهم من رأي المدققين."""
+    _edit(lambda m: m.update(rates=dict(list({**{k: v for k, v in m["rates"].items() if k != pid}, pid: {"title": str(title)[:60], "style": style, "up": bool(up), "why": [w for w in why if w in WHY] if not up else []}}.items())[-40:])))
+def taste():
+    R = list(book()["rates"].values())[-10:]; n = {w: sum(w in r["why"] for r in R) for w in WHY}; up = [r["title"] for r in R if r["up"]][-3:]
+    return [WHY[w][1] for w, k in sorted(n.items(), key=lambda x: -x[1]) if k] + ([f"أعجبت صاحب القناة: {'، '.join(f'«{t}»' for t in up)}؛ حافظ على مستواها"] if up else [])
+
+
 def spell(before, after):
     """كلمة صُحح نطقها بالتشكيل مرة، فتُنطق صحيحة دائماً. يعيد ما حفظه."""
     A, B = words_of(before), words_of(after); clean = lambda w: re.sub(r"[^\w\u0610-\u061a\u064b-\u065f\u0670]", "", w); got = {}
@@ -66,7 +108,7 @@ def voiced(text):
 
 def rules(n=14):
     """ما يُحقن في عمل المخرج والناقد والمدققين."""
-    m = book(); C = sorted(m["codes"].items(), key=lambda x: -x[1]["n"]); return [CODES[c][1] for c, _ in C if c in CODES] + [x["t"] + (f" ← {x['fix']}" if x.get("fix") else "") for x in sorted(m["notes"], key=lambda x: (x["n"], x["last"]))[-n:]]
+    m = book(); C = sorted(m["codes"].items(), key=lambda x: -x[1]["n"]); return BORN + taste() + [CODES[c][1] for c, _ in C if c in CODES] + [x["t"] + (f" ← {x['fix']}" if x.get("fix") else "") for x in sorted(m["notes"], key=lambda x: (x["n"], x["last"]))[-n:]]
 def listing():
     m = book(); return [{"k": "codes:" + c, "t": CODES[c][0], "fix": CODES[c][2], "n": x["n"], "last": x["last"]} for c, x in m["codes"].items() if c in CODES] + [{"k": f"notes:{i}", "t": x["t"], "fix": x.get("fix", ""), "n": x["n"], "last": x["last"]} for i, x in enumerate(m["notes"])] + [{"k": "say:" + k, "t": f"نطق كلمة «{v}»", "fix": "تُنطق هكذا دائماً", "n": 1, "last": ""} for k, v in m["say"].items()]
 def forget(k):

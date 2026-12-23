@@ -80,7 +80,7 @@ def test_only_relevant_skills_are_read():
 
 
 def test_lessons():
-    channel.learn("اجعل المشاهد الليلية أوضح قليلاً"); channel.learn("اجعل المشاهد الليلية أوضح قليلا"); channel.learn("قصير"); assert len(channel.lessons()) == 1 and "الليلية" in director.lessons(); channel.forget(0); assert director.lessons() == ""
+    channel.learn("اجعل المشاهد الليلية أوضح قليلاً"); channel.learn("اجعل المشاهد الليلية أوضح قليلا"); channel.learn("قصير"); assert len(channel.lessons()) == 1 and "الليلية" in director.lessons(); channel.forget(0); assert "الليلية" not in director.lessons()
 
 
 def test_measure_reference_video():
@@ -287,3 +287,41 @@ def test_short_scene_never_freezes_a_character():
 def test_camera_shows_what_the_narrator_names():
     s = {"type": "story", "narration": "عاد العصفور وبنى عشه فوق الفرن الدافئ", "actors": [{"id": "a", "x": 40, "actions": []}], "props": [{"name": "nestoven", "x": 80}], "camera": [{"a": 0, "shot": "wide", "target": "a", "move": "push"}]}
     c = match.cuts(s, 7, []); assert c[1].get("prop") == "nestoven"
+
+
+def test_system_learns_from_repeats_rejections_and_owner():
+    P = "الجد يظهر بلا نظارة في مشهد القرية"
+    assert not memory.suspect(P, "أعد رسمه", "picture", "aaaa1111") and not memory.suspect(P, "", "picture", "aaaa1111") and not memory.book()["notes"]
+    assert memory.suspect(P, "أعد رسمه", "picture", "bbbb2222") and any(P in r for r in memory.rules()) and P in director.lessons()
+    memory.reject(P); assert not any(P in r for r in memory.rules()) and P in memory.rejected() and not memory.suspect(P, "", "", "cccc3333")
+    memory.rate("p1", "قصة", "stars", False, ["bored", "x"]); assert memory.WHY["bored"][1] in memory.rules()
+    memory.rate("p1", "قصة", "stars", True); assert memory.WHY["bored"][1] not in memory.rules() and any("«قصة»" in r for r in memory.rules())
+    for i in range(6): memory.grade(f"g{i}", "ف", 6 - i, 0, 1)
+    assert "يتحسّن" in memory.growth()["say"] and len(memory.growth()["list"]) == 6
+
+
+@pytest.mark.parametrize("after,kept", [(0, "new"), (3, "old")])
+def test_self_improvement_keeps_the_better_version(monkeypatch, after, kept):
+    from studio import pipeline as pl, review
+    b, _ = tales.build(tales.every()["dragon"], 0); board.number(b); p = pl.create({"topic": "x", "style": "stars", "aspect": "9:16", "seconds": 60, "voice": "none"}); pid = p["id"]; J = pl.Job(pid); sid = b["scenes"][2]["sid"]; N = []
+    it = lambda k, **o: {"id": f"i{k}", "who": "motion", "scene": 3, "at": 1, "problem": f"الكاميرا قريبة أكثر من اللازم {k}", "fix": "أبعدها", "sev": "warn", "ops": [], "st": "open", **o}
+    def fake(s):
+        N.append(1); (s.dir / "video.mp4").write_text("old" if len(N) == 1 else "new"); (s.dir / "film.json").write_text("{}")
+        I = [it(1, ops=[{"do": "edit", "sid": sid, "set": {"camera": [{"shot": "wide", "move": "push"}]}}]), it(2, ops=[{"do": "delete", "sid": sid}])] if len(N) == 1 else [it(k) for k in range(after)]
+        pl.patch(s.id, out={"dur": 1}, status="done", review={"team": [{"who": "motion", "seen": True}], "items": I, "past": [], "pending": 0})
+    pl.patch(pid, board=b); monkeypatch.setattr(pl.Job, "_make", fake); J.make(); q = pl.load(pid)
+    assert len(N) == 2 and (J.dir / "video.mp4").read_text() == kept and q["status"] == "done" and not (J.dir / "best").exists() and len(q["board"]["scenes"]) == len(b["scenes"])
+    assert (q["board"]["scenes"][2]["camera"][0]["shot"] == "wide") == (kept == "new" or b["scenes"][2]["camera"][0]["shot"] == "wide") and bool(memory.book()["notes"]) == (kept == "new") and memory.growth()["list"][0]["fixed"] == (1 if kept == "new" else 0)
+    N.clear(); config.save_settings({"learn": {"auto": False}}); J.make(); assert len(N) == 1
+
+
+def test_cutout_drops_crumbs_and_leg_gap():
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (400, 600), "white"); d = ImageDraw.Draw(im); d.rectangle((100, 50, 300, 560), fill="#2255aa"); d.rectangle((170, 480, 215, 545), fill="white"); d.rectangle((150, 120, 200, 160), fill="white"); d.rectangle((20, 300, 34, 312), fill="#884422")
+    a = np.asarray(cast._clean(cast._cut(im)))[..., 3]; assert a[510, 190] == 0 and a[140, 175] > 200 and a[306, 27] == 0 and a[300, 200] > 200
+
+
+def test_rate_route():
+    from studio import server, pipeline as pl
+    c = server.app.test_client(); p = pl.create({"topic": "x", "style": "stars", "aspect": "9:16", "seconds": 60, "voice": "none"}); H = {"X-Alf": "1"}
+    assert c.post(f"/api/projects/{p['id']}/rate", json={"up": False, "why": ["voice"]}, headers=H).status_code == 200 and pl.load(p["id"])["rate"]["why"] == ["voice"] and memory.taste() and "growth" in c.get("/api/channel", headers=H).json and c.get("/api/state", headers=H).json["learn"]["auto"]

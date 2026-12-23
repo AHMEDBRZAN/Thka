@@ -81,7 +81,7 @@ def static_(f):
 
 @app.get("/api/state")
 def state():
-    s = config.settings(); return jsonify(version=__version__, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+    s = config.settings(); return jsonify(version=__version__, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
 @app.get("/api/doctor")
 def doctor(): return jsonify(config.doctor())
 @app.post("/api/settings")
@@ -94,6 +94,7 @@ def set_settings():
     if im: p["images"] = ({"watermarked": im["watermarked"] is True} if "watermarked" in im else {}) | ({"local_url": im["local_url"]} if re.fullmatch(r"(https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?/?)?", str(im.get("local_url", "x"))) else {})
     r = b.get("render") or {}
     if r: p["render"] = {k: int(board.num(r[k], lo, hi, d)) for k, lo, hi, d in (("fps", 24, 60, 30), ("workers", 0, 16, 0)) if k in r} | ({"quality": str(r["quality"])} if str(r.get("quality")) in ("720", "1080", "1440") else {})
+    if isinstance(b.get("learn"), dict) and "auto" in b["learn"]: p["learn"] = {"auto": b["learn"]["auto"] is True}
     cl = b.get("claude") or {}
     if cl: p["llm"] = ({"claude": cl["when"]} if cl.get("when") in ("first", "review", "backup") else {}) | ({"claude_model": cl["model"]} if cl.get("model") in llm.CLAUDE else {})
     return jsonify(config.save_settings(p))
@@ -186,6 +187,8 @@ def act(i, a):
     if a == "next": return jsonify(pl.next_part(i))
     if a == "fix": return jsonify(review.fix(i, b.get("ids") or [], b.get("make") is True))
     if a == "ignore": return jsonify(review.ignore(i, str(b.get("id"))))
+    if a == "rate":
+        p = pl.load(i); up = b.get("up") is True; why = [str(w) for w in b.get("why") or []][:5]; memory.rate(i, p["title"], (p.get("board") or {}).get("style", ""), up, why); t = board.text(b.get("text"), 180); t and channel.learn(t); pl.patch(i, rate={"up": up, "why": why}); return jsonify(ok=True)
     if a == "undo": return jsonify(review.undo(i))
     if a == "tell": t = board.text(b.get("text"), 600); return task("إصلاح " + i, lambda log: review.tell(i, t, log))
     if a in ("make", "plan", "review"): return jsonify(pl.go(i, a, **b))
@@ -234,7 +237,7 @@ def ideas(): t = board.text((request.get_json() or {}).get("topic"), 200); retur
 @app.post("/api/analytics")
 def analytics(): return jsonify(channel.analyze(request.files["file"].stream.read(8_000_000).decode("utf-8-sig", "ignore")))
 @app.get("/api/channel")
-def ch(): m = channel.memory(); return jsonify(memory=memory.listing(), lessons=[x["t"] for x in m.get("lessons", [])], stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
+def ch(): m = channel.memory(); return jsonify(growth=memory.growth(), memory=memory.listing(), lessons=[x["t"] for x in m.get("lessons", [])], stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
 
 
 def run(host="127.0.0.1", port=7860, open_browser=True):

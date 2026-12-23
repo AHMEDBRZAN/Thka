@@ -148,6 +148,40 @@ class Job:
         for i, x in enumerate(S["parts"], 1): self.log(f"الجزء {i}: {x['title']}" + (f" — ينتهي بسؤال: {x['cliff']}" if x["cliff"] else " — النهاية"))
 
     def make(self):
+        """يصنع الفيديو، ثم يصلح وحده ما وجده المدققون مرة واحدة، ويُبقي النسخة الأفضل."""
+        self._make(); p = load(self.id); r = p.get("review") or {}
+        if p["brief"]["draft"] or not r.get("team"): return
+        first, fixed = len(r["items"]), 0
+        if config.settings()["learn"]["auto"]:
+            try: fixed = self.improve(p)
+            except (Stopped, InterruptedError): self.log("أوقفت التحسين؛ بقيت النسخة الأولى")
+            except Exception as e: self.log(f"تعذّر التحسين، وبقيت النسخة الأولى: {e}"); print(config.redact(traceback.format_exc()))
+        p = load(self.id); L = [x for x in p["review"]["items"] if x["st"] == "open"]
+        for x in L:
+            if memory.suspect(x["problem"], x["fix"], x["who"], self.id): self.log("عيب تكرر، صار قاعدة دائمة: " + x["problem"][:100])
+        memory.grade(self.id, p["title"], first, len(L), fixed)
+
+    KEEP = ("video.mp4", "film.json", "captions.srt", "publish.txt", "thumb1.jpg", "thumb2.jpg")
+    def improve(self, p):
+        b, done = review.better(p)
+        if not done: return 0
+        best = self.dir / "best"; shutil.rmtree(best, ignore_errors=True); best.mkdir(); old = {k: copy.deepcopy(p.get(k)) for k in ("board", "title", "out", "review", "undo", "status", "stage")}; ok = False
+        for f in self.KEEP:
+            if (self.dir / f).exists(): shutil.copy2(self.dir / f, best / f)
+        try:
+            self.log(f"أحسّن الفيديو وحدي: {len(done)} إصلاحات"); patch(self.id, board=b, status="working", stage="أصلح ما وجده المدققون", progress=.05, undo=([{"board": old["board"], "review": old["review"]}] + (old["undo"] or []))[:5]); self._make(); r = load(self.id)["review"]
+            who = {t["who"] for t in old["review"]["team"] if t["seen"]} & {t["who"] for t in r["team"] if t["seen"]}; a, z = review.weight(old["review"], who), review.weight(r, who); ok = bool(who) and z < a; self.log(f"قبل التحسين {a} وبعده {z}: " + ("اعتمدت النسخة الجديدة" if ok else "النسخة الأولى أفضل فأرجعتها"))
+        finally:
+            if not ok:
+                for f in self.KEEP:
+                    if (best / f).exists(): shutil.copy2(best / f, self.dir / f)
+                patch(self.id, **{**old, "status": "done", "stage": "جاهز", "progress": 1, "error": ""})
+            shutil.rmtree(best, ignore_errors=True)
+        if not ok: return 0
+        for x, u, v in done: review.remember(x, u, v)  # لا يُحفظ درس إلا إن ثبت أنه نفع
+        return len(done)
+
+    def _make(self):
         t0 = time.time(); p = load(self.id); llm.spent(); board.number(p["board"])
         if p["board"].get("matched") != 2:  # لوحة قديمة: طابقها مع كلامها قبل الرسم
             p["board"], fx = match.fit(p["board"]); board.number(p["board"])

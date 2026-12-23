@@ -193,7 +193,7 @@ def run(job, p):
     """يُشغّل الأربعة بالتتابع حتى لا يتجاوزوا الحد المجاني."""
     b, br = board.number(p["board"]), p["brief"]; film = config.read_json(job.dir / "film.json"); path = job.dir / "video.mp4"
     if not film: raise ApiError("هذا الفيديو صُنع قبل إضافة المدققين. اصنع نسخة جديدة ليدققوها", fatal=True)
-    old = p.get("review") or {}; past = [x["problem"] for x in old.get("items", []) if x["st"] == "ignored"] + old.get("past", []); past = list(dict.fromkeys(past))[:12]
+    old = p.get("review") or {}; past = [x["problem"] for x in old.get("items", []) if x["st"] == "ignored"] + old.get("past", []); past = list(dict.fromkeys(past + memory.rejected()))[:16]
     out = {"team": [], "items": [], "past": past, "pending": 0}; qa = p["out"]["qa"]; llm.spent(); facts = [f"- {board.text(f.get('claim'), 200)} — {f.get('url') or 'بلا مصدر'}" for f in b.get("facts") or [] if isinstance(f, dict)]
     try: film["jerks"] = motion.optical(path, film)
     except Exception as e: film["jerks"] = []; job.log(f"فحص الارتجاف: {e}")
@@ -247,6 +247,21 @@ def fix(pid, ids, make=False):
     return {"done": done, "failed": [x["why"] for x in L if x["st"] == "failed"]}
 
 
+def better(p):
+    """ما يصلحه النظام وحده: الصورة والحركة والنطق فقط. النص والحذف والإضافة قرار صاحب القناة."""
+    b = board.number(copy.deepcopy(p["board"])); done = []
+    for x in (p.get("review") or {}).get("items", []):
+        if x["st"] != "open" or not x["ops"] or any(o["do"] in ("insert", "delete", "music") or {"narration", "speaker", "text", "type"} & set(o.get("set") or {}) for o in x["ops"]): continue
+        if p["brief"].get("voice") == "user" and any(o["do"] == "voice" for o in x["ops"]): continue
+        try: z = apply(b, x["ops"])
+        except (ApiError, ValueError): continue
+        if len(match.gaps(z)) <= len(match.gaps(b)): done.append((x, b, z)); b = z
+    return b, done
+
+
+def weight(r, who): return sum(3 if x["sev"] == "bad" else 1 for x in r["items"] if x["st"] != "ignored" and x["who"] in who)
+
+
 def remember(x, old, new):
     """ما أُصلح مرة لا يعود: الحركة برمزها، والنطق بتشكيله، والباقي قاعدة للمخرج."""
     codes = [o["x"]["code"] for o in x["ops"] if o["do"] == "mend"]; memory.seen(codes, new["title"]); said = {}
@@ -259,7 +274,7 @@ def remember(x, old, new):
 def ignore(pid, i):
     pl, p = _open(pid)
     for x in p["review"]["items"]:
-        if x["id"] == i and x["st"] in ("open", "failed"): x["st"] = "ignored"
+        if x["id"] == i and x["st"] in ("open", "failed"): x["st"] = "ignored"; memory.reject(x["problem"])
     pl.save(p); return {"ok": True}
 
 

@@ -31,6 +31,7 @@ DEFAULTS = {
     "render": {"quality": "1080", "fps": 30, "workers": 0},
     "images": {"order": ["cloudflare", "pollinations", "huggingface", "horde", "commons", "openverse"],
                "watermarked": False, "local_url": ""},
+    "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
     "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "cloudflare", "groq", "openrouter", "ollama"], "ollama_url": "http://127.0.0.1:11434",
             "models": {"gemini": "gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
                        "groq": "openai/gpt-oss-120b,openai/gpt-oss-20b",
