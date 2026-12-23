@@ -1,6 +1,6 @@
 """«من الكتب»: يستورد حكاية حقيقية من كتاب مفتوح، ويلخص أحداثها بالعربية، ويعطيها للمخرج مع مصدرها."""
 from __future__ import annotations
-import hashlib, json, pathlib, random, re, time, urllib.parse
+import hashlib, json, pathlib, random, re, statistics, time, urllib.parse
 from html.parser import HTMLParser
 from . import board, config, inputs, llm, net
 from .net import ApiError
@@ -41,7 +41,7 @@ class Page(HTMLParser):
 
 def split(t, lo=900, hi=60000):
     """الكتاب ← حكاياته: نختار مستوى العناوين الذي يعطي أكبر عدد من القصص المعقولة الطول."""
-    S = Page.read(t); best = []
+    S = Page.read(t); best = []; every = sum(len(x) for _, _, x in S)
     for L in (1, 2, 3, 4, 5):
         G = []
         for l, h, x in S:
@@ -50,20 +50,29 @@ def split(t, lo=900, hi=60000):
                 else: G.append([h, ""])
             elif l and G: G[-1][1] += f"\n\n{h}\n\n"
             if G: G[-1][1] += x
-        N = [(name(h), x.strip()) for h, x in G if lo <= len(x.strip()) <= hi and not SKIP.search(h)]
+        N = [(name(h, x), x.strip()) for h, x in G if lo <= len(x.strip()) <= hi and not SKIP.search(h)]
         if len(N) >= 4 and len(N) > len(best) * 1.3: best = N
+        Z = [len(x) for _, x in best]
+        if Z and statistics.median(Z) < 25000 and sum(Z) > every * .5: break  # الأعمق أقسام داخل الحكاية نفسها
     return best
 
 
-def name(h):
-    h = re.sub(r"^(?:(?:chapter|story|tale|no\.?)\s*)?(?:[IVXLCD]+|\d+)\s*[.:)\-–—]+\s*", "", h, flags=re.I).strip() or h; h = re.sub(r"\[\w{1,4}\]", "", h).strip(" .")
+ROMAN = r"(?=[IVXLC])(?:X{0,3}(?:IX|IV|V?I{0,3})|X?L(?:IX|IV|V?I{0,3})|C?L?X{0,3}(?:IX|IV|V?I{0,3}))"
+BARE = re.compile(rf"(?i)^(?:(?:the )?(?:chapter|story|tale|no\.?|part|book|legend)\s*)?(?:{ROMAN}|\d+|first|second|third)?[.:]?$")
+def name(h, body=""):
+    """عنوان الحكاية بلا رقمها. وإن كان العنوان رقماً فقط فاسمها أول سطر بعده."""
+    h = re.sub(r"\[\w{1,4}\]|\(\d+\)|\[\d+", "", h).strip(" .")
+    if BARE.match(h):
+        l = next((x.strip() for x in body.split("\n") if x.strip()), "")
+        if 3 < len(l) <= 90 and not BARE.match(l): h = l
+    h = re.sub(rf"^(?:(?:chapter|story|tale|no\.?)\s+)?(?:{ROMAN}|\d+)(?:\s*[.:)\-–—]+\s*|\s+(?=[A-Z\"'“‘]))(?=\S)", "", h, flags=re.I if re.match(r"(?i)chapter|story|tale|no\.", h) else 0).strip(" .") or h
     return h.title().replace("'S", "'s").replace("’S", "’s") if h.isupper() else h
 
 
 def gutenberg(i): return net.call("GET", f"https://www.gutenberg.org/cache/epub/{int(i)}/pg{int(i)}-images.html", "Gutenberg", tries=2, timeout=45).content.decode("utf8", "ignore")
 
 
-def wiki(lang, **k): return net.call("GET", f"https://{lang}.wikisource.org/w/api.php", "ويكي مصدر", timeout=40, params={"format": "json", "formatversion": 2, "maxlag": 5, **k}).json()
+def wiki(lang, **k): return net.call("GET", f"https://{lang}.wikisource.org/w/api.php", "ويكي مصدر", timeout=40, headers={"User-Agent": "AlfStudio/3.4 (https://github.com/AHMEDBRZAN/Thka; personal story reader)"}, params={"format": "json", "formatversion": 2, "maxlag": 5, **k}).json()
 def subpages(lang, title):
     out, go = [], {}
     while len(out) < 1500:
@@ -96,6 +105,7 @@ def load(bid, log=print):
     if c: return c
     log(f"أفتح كتاب «{b['ar']}»")
     if b["src"] == "gut": S = split(gutenberg(b["gid"]))
+    elif b.get("whole"): r = wiki(b["src"], action="parse", page=b["page"], prop="text", redirects=1); S = [(h, x) for h, x in split((r.get("parse") or {}).get("text") or "", lo=b.get("lo", 500)) if not re.search(b.get("skip") or r"$^", h)]
     else:
         T = [t for t in subpages(b["src"], b["page"]) if not re.search(b.get("skip") or r"$^", t)]; S = [(name(t.split("/")[-1]), {"page": t}) for t in T]
     if not S: _no("لم أستطع تقسيم هذا الكتاب إلى حكايات")
@@ -111,7 +121,7 @@ def text_of(k, log=print):
     if not t:
         log("أقرأ الحكاية"); r = wiki(b["src"], action="parse", page=s["page"], prop="text", redirects=1); t = "\n\n".join(f"{h}\n{x}" for _, h, x in Page.read((r.get("parse") or {}).get("text") or "")).strip()
         if len(t) < 300: _no("هذه الصفحة فارغة أو قصيرة. اختر غيرها")
-    u = f"https://www.gutenberg.org/ebooks/{b['gid']}" if b["src"] == "gut" else f"https://{b['src']}.wikisource.org/wiki/" + urllib.parse.quote(s["page"].replace(" ", "_"))
+    u = f"https://www.gutenberg.org/ebooks/{b['gid']}" if b["src"] == "gut" else f"https://{b['src']}.wikisource.org/wiki/" + urllib.parse.quote((s.get("page") or b["page"]).replace(" ", "_"))
     return s["title"], t, {"book": b["ar"], "by": b["by"], "place": b["place"], "url": u, "ok": True}
 
 
