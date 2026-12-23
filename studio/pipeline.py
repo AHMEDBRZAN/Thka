@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, channel, config, director, images, inputs, llm, match, memory, motion, net, publish, qa, render, review, skills, tales, voice, voices
+from . import audio, board, channel, config, director, faith, images, inputs, llm, match, memory, motion, net, publish, qa, render, review, skills, tales, voice, voices
 from .adapters import engines
 from .net import ApiError
 
@@ -139,8 +139,11 @@ class Job:
         board.number(b); s, t = channel.similarity(b, self.id)
         if (d := llm.spent()): self.log(f"كلفة Claude لهذه الكتابة: نحو {d:.3f} دولار")
         if s > .35: self.log(f"تنبيه: يشبه حلقة «{t}» بنسبة {s:.0%}")
-        patch(self.id, board=b, title=b["title"], concepts=cons, status="review", stage="راجع المشاهد ثم اضغط «اصنع الفيديو»", progress=1)
-        if not br["approve"]: self.tick(); patch(self.id, status="working", step="make"); self.make()
+        holy = faith.check(b, br)
+        for i, k, t in holy: self.log(f"تنبيه: المشهد {i} فيه {k} بلا مصدر: «{t[:80]}». اكتب المصدر في الملاحظات أو احذف الجملة")
+        if faith.quiet(b, br) and not br.get("music"): b["music"] = "none"; self.log("نص ديني: أبقيت صوت المكان وحده بلا موسيقى. تستطيع تغييرها من المراجعة")
+        patch(self.id, board=b, title=b["title"], concepts=cons, status="review", stage="فيه نص ديني بلا مصدر: راجعه قبل الصنع" if holy else "راجع المشاهد ثم اضغط «اصنع الفيديو»", progress=1)
+        if not br["approve"] and not holy: self.tick(); patch(self.id, status="working", step="make"); self.make()
 
     def saga_plan(self, br, con):
         if br.get("parts", 1) < 2 or br.get("saga"): return

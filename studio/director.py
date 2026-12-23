@@ -1,7 +1,7 @@
 """المخرج: بحث ← فكرة ← سيناريو ← ناقد ← لوحة مشاهد ← حزمة نشر. وله بديل يعمل بلا ذكاء اصطناعي."""
 from __future__ import annotations
 import json, re, zlib
-from . import board, channel, config, llm, match, net, skills, voices
+from . import board, channel, config, faith, llm, match, net, skills, voices
 from .net import ApiError
 from .voice import norm, words_of
 
@@ -32,6 +32,7 @@ def _head(br, extra=""):
 المدة: {n} ثانية تقريباً، أي نحو {int(n * pace(br))} كلمة منطوقة. المقاس: {br['aspect']}. اللغة: {DIALECT.get(br['dialect'], DIALECT['msa'])}.
 {'النمط البصري: ' + board.STYLES[br['style']] if br.get('style') in board.STYLES else 'اختر أنسب نمط بصري.'}
 {('ملاحظات صاحب القناة: ' + br['notes']) if br.get('notes') else ''}
+{faith.RULE if faith.about(br) else ''}
 {extra}"""
 
 

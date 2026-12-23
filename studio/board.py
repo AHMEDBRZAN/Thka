@@ -68,7 +68,7 @@ def D(v): return v if isinstance(v, dict) else {}
 def clean(b, *, style=None):
     """يعيد لوحة صالحة دائماً، مع قائمة بما أُصلح."""
     if not isinstance(b, dict): raise ValueError("اللوحة يجب أن تكون كائناً")
-    fixes = []; out = {"title": text(b.get("title"), 90) or "فيديو جديد", "style": style or pick(b.get("style"), STYLES, "cartoon"), "music": pick(b.get("music"), MOODS, "mystery"), "characters": [], "scenes": []}
+    fixes = []; out = {"title": text(b.get("title"), 90) or "فيديو جديد", "style": style or pick(b.get("style"), STYLES, "cartoon"), "music": pick(b.get("music"), [*MOODS, "none"], "mystery"), "characters": [], "scenes": []}
     ids = {}
     for i, c in enumerate(L(b.get("characters"))[:12]):
         c = D(c); k, l = str(c.get("id") or f"c{i}"), D(c.get("look")); cid = re.sub(r"\W+", "_", k)[:24] or f"c{i}"

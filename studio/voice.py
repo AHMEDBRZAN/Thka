@@ -36,12 +36,44 @@ def trim(x):
     a = max(0, on[0] - 5) * SR // 100; b = min(len(x), (on[-1] + 12) * SR // 100); return x[a:b], a / SR
 
 
-def spread(ws, x):
-    """توقيت تقديري بلا تعرّف كلام: وزن بحسب طول الكلمة على الأجزاء المسموعة فقط."""
-    if not ws: return []
+def _even(ws, x):
+    """يوزّع الكلمات على الأجزاء المسموعة بحسب طولها."""
     e = envelope(x, 100); act = (e > max(e.max() * .05, 1e-4)).astype(float) + .04; cum = np.concatenate([[0], np.cumsum(act)]); cum /= cum[-1]
-    w = np.array([len(norm(q)) + 1.6 + (2.2 if re.search(r"[.،؛:!؟?…]$", q) else 0) for q in ws], float); pos = np.concatenate([[0], np.cumsum(w) / w.sum()])
+    w = np.array([len(norm(q)) + 1.6 for q in ws], float); pos = np.concatenate([[0], np.cumsum(w) / w.sum()])
     t = np.interp(pos, cum, np.arange(len(cum)) / 100); return [[float(t[i]), float(t[i + 1])] for i in range(len(ws))]
+
+
+def bursts(x, gap=.12):
+    """مقاطع الكلام بين الوقفات: [(بداية، نهاية)] بالثواني."""
+    e = envelope(x, 100); on = np.flatnonzero(e > max(e.max() * .05, 1e-4))
+    if not len(on): return []
+    cut = np.flatnonzero(np.diff(on) > gap * 100); a = np.concatenate([[on[0]], on[cut + 1]]); b = np.concatenate([on[cut], [on[-1]]]) + 1
+    return [(i / 100, j / 100) for i, j in zip(a, b) if j - i > 4]
+
+
+def spread(ws, x):
+    """توقيت بلا تعرّف كلام: الوقفات المسموعة تقابل علامات الترقيم، ثم تتوزع كلمات كل جملة داخل مقطعها."""
+    if not ws: return []
+    P, k = [], 0
+    for i, w in enumerate(ws):
+        if i == len(ws) - 1 or re.search(r"[.،؛:!؟?…]+[\"»”)]*$", w): P.append((k, i + 1)); k = i + 1
+    B = bursts(x); n, m = len(P), len(B)
+    if n < 2 or m < 2 or n * m > 250000: return _even(ws, x)
+    L = [sum(len(norm(w)) + 1.6 for w in ws[a:b]) for a, b in P]; r = sum(b - a for a, b in B) / sum(L); full = [bool(re.search(r"[.!؟?…]", ws[b - 1][-2:])) for _, b in P]
+    best = {(0, 0): (0., None)}
+    for i in range(n):
+        for j in range(m):
+            if (i, j) not in best: continue
+            c0 = best[i, j][0]
+            for u, v in [(1, 1), (2, 1), (3, 1), (4, 1), (1, 2), (1, 3), (1, 4)]:  # جمل في مقطع واحد، أو جملة على مقاطع
+                if i + u > n or j + v > m: continue
+                d = B[j + v - 1][1] - B[j][0]; c = c0 + (d - r * sum(L[i:i + u])) ** 2 / max(d, .3) + .35 * sum(full[i:i + u - 1]) + 1.5 * sum(B[q + 1][0] - B[q][1] for q in range(j, j + v - 1))
+                if c < best.get((i + u, j + v), (1e18,))[0]: best[i + u, j + v] = (c, (i, j))
+    if (n, m) not in best: return _even(ws, x)
+    q, T = (n, m), []
+    while q != (0, 0):
+        i, j = best[q][1]; a, b = B[j][0], B[q[1] - 1][1]; T = [[a + s, min(b, a + t)] for s, t in _even(ws[P[i][0]:P[q[0] - 1][1]], x[int(a * SR):int(b * SR)])] + T; q = (i, j)
+    return T
 
 
 def align(ws, heard, dur):

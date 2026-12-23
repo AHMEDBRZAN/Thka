@@ -381,3 +381,35 @@ def test_engine_names_do_not_collide_and_every_place_draws():
     with Stage(f) as st:
         for s in f["scenes"]: st.shot(s["start"] + 1)
         assert not st.errors
+
+
+def test_word_times_follow_the_pauses():
+    """بلا تعرّف كلام: وقفات الصوت تقابل الترقيم، فلا يسبق النص الصوت ولا يتأخر عنه بأكثر من ثلث ثانية."""
+    import json, pathlib
+    from studio import voice
+    d = pathlib.Path(__file__).parent / "pauses"; j = json.loads((d / "pauses.json").read_text("utf8")); ws = voice.words_of(j["text"]); T = voice.spread(ws, voice.decode(d / "pauses.mp3")); e = [abs(a - g) for (a, _), g in zip(T, j["at"])]
+    assert len(T) == len(ws) == len(j["at"]) and max(e) < .34 and sum(e) / len(e) < .13 and all(a < b for a, b in T) and all(p[1] <= q[0] + .02 for p, q in zip(T, T[1:]))
+    import numpy as np
+    assert len(voice.spread(["كلمة"], np.zeros(4800))) == 1 and voice.spread([], np.zeros(9)) == [] and len(voice.spread("واحد، اثنان. ثلاثة".split(), np.zeros(48000))) == 3
+
+
+def test_faith_guard():
+    """آية أو حديث بلا مصدر يوقف الصنع للمراجعة. المصدر بأي صيغة شائعة يكفي، والكلام العادي لا يُمس."""
+    from studio import board, director, faith
+    b = lambda *t: {"scenes": [{"narration": x} for x in t]}
+    assert faith.check(b("قال رسول الله ﷺ: إنما الأعمال بالنيات")) and faith.check(b("النبي صلى الله عليه وسلم قال لأصحابه")) and faith.check(b("قال تعالى: فإن مع العسر يسراً"))
+    for src in ("صحيح البخاري ١", "رواه مسلم", "متفق عليه", "أخرجه الترمذي 2516"): assert not faith.check(b("قال رسول الله ﷺ: إنما الأعمال بالنيات"), {"notes": src}), src
+    for src in ("الشرح ٥", "سورة الشرح", "الشرح: 5", "سُورَةُ الشَّرْحِ، الآية ٥"): assert not faith.check(b("قال تعالى: فإن مع العسر يسراً"), {"notes": src}), src
+    assert faith.check(b("قال تعالى: فإن مع العسر يسراً"), {"notes": "رواه مسلم"})  # مصدر الحديث لا يكفي للآية
+    for t in ("قال الرجل: افتح الباب", "كل باب أُغلق في وجهك ربما كان يحميك", "أرسل الملك رسولاً إلى المدينة", "الله يستر من هذا الباب"): assert not faith.check(b(t)), t
+    q = {"topic": "تذكير عن الصبر", "notes": "", "seconds": 30, "aspect": "9:16", "dialect": "msa"}; assert "لا تكتب آية أو حديثاً" in director._head(q) and "لا تكتب آية" not in director._head({**q, "topic": "قطة تسرق سمكة"}) and faith.quiet(b("اصبر"), q) and not faith.quiet(b("قطة"), {"topic": "قطة"})
+    assert board.clean({"title": "t", "music": "none", "scenes": [{"type": "story", "narration": "مرحباً بكم"}]})[0]["music"] == "none"
+
+
+def test_unsourced_hadith_waits_for_review():
+    """حتى مع «اصنع مباشرة» يتوقف النص الديني الذي بلا مصدر عند المراجعة، وبلا موسيقى."""
+    from studio import config, pipeline as pl
+    config.save_keys({"gemini": ""})
+    p = pl.create({"script": "قال رسول الله ﷺ: الكلمة الطيبة صدقة. فابدأ يومك بكلمة طيبة لمن حولك.", "approve": False, "voice": "none"}); made = []
+    j = pl.Job(p["id"]); j.make = lambda: made.append(1); j.plan(); q = pl.load(p["id"]); assert not made and q["status"] == "review" and "بلا مصدر" in q["stage"] and q["board"]["music"] == "none"
+    p = pl.create({"script": "قال رسول الله ﷺ: الكلمة الطيبة صدقة. فابدأ يومك بكلمة طيبة لمن حولك.", "notes": "متفق عليه", "approve": False, "voice": "none"}); j = pl.Job(p["id"]); j.make = lambda: made.append(1); j.plan(); assert made
