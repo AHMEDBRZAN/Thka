@@ -66,7 +66,7 @@ def paint(f, d):
             c = np.stack([nd.map_coordinates(C[..., i], [Y, X], order=1, mode="nearest") for i in range(3)], 1); zz = z[np.clip((y * sh + 3).round().astype(int), 0, z.shape[0] - 1), np.clip(((u - u0) * sh + 3).round().astype(int), 0, z.shape[1] - 1)]; vis = P @ d_ > zz - .03; f_ = np.clip(nn @ d_, 0, 1); hd = head(P); isf = abs(d_[2] - 1) < 1e-6; isd = abs(d_[2]) < 1e-6
             g = k * vis * (f_ ** 7 * (1 - hd) + hd * ((f_ + .03) ** 2.2 * (1 - ear(P)) + f_ ** 7 * ear(P) if isf else f_ ** 7 * (ear(P) if isd else 1))); num += c * g[:, None]; den += g; g = k * (f_ + .02) ** 3 * (1 - hd * (1 - ear(P)) * .98 * isd); nu2 += c * g[:, None]; de2 += g
         m = np.clip(den / .02, 0, 1)[:, None]; col = num / np.maximum(den, 1e-6)[:, None] * m + nu2 / de2[:, None] * (1 - m); O = np.zeros((w * h, 4), np.uint8); O[p, :3] = np.clip(col, 0, 255); O[p, 3] = 255
-        if d.name in SHADE: c = O[p, :3].astype(int); O[p[(P[:, 1] < .045) & (np.ptp(c, axis=1) < 46) & (c.max(1) > 70)], 3] = 0  # ظل الأرض المرسوم نُحت معه، فنحذفه
+        if d.name in SHADE: c = O[p, :3].astype(int); O[p[(P[:, 1] < .03) & (np.ptp(c, axis=1) < 60)], 3] = 0  # ظل الأرض المرسوم نُحت معه، فنحذفه
         O = O.reshape(h, w, 4)
         # حافة بلا هالة سوداء
         ix = nd.distance_transform_edt(O[..., 3] == 0, return_distances=False, return_indices=True); al = Image.fromarray(O[..., 3]).resize((W, H + 8), Image.BOX); im = Image.fromarray(O[ix[0], ix[1], :3]).resize((W, H + 8), Image.LANCZOS); im.putalpha(al); sheet.paste(im, (t % 6 * W, t // 6 * (H + 8)))
