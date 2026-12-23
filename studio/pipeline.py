@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, channel, config, director, faith, images, inputs, letters, llm, match, memory, motion, net, publish, qa, render, review, skills, tales, voice, voices
+from . import audio, board, books, channel, config, director, faith, images, inputs, letters, llm, match, memory, motion, net, publish, qa, render, review, skills, tales, voice, voices
 from .adapters import engines
 from .net import ApiError
 
@@ -53,6 +53,9 @@ def create(b, saga=None):
           "seconds": int(board.num(b.get("seconds"), 20, 900, 60)), "dialect": b.get("dialect") if b.get("dialect") in director.DIALECT else config.settings()["channel"]["dialect"], "approve": b.get("approve", True) is not False, "images": b.get("images") if b.get("images") in ("auto", "code", "ai") else "auto",
           "voice": b.get("voice") if b.get("voice") in ("auto", *voices.ORDER, "none", "user") else "auto", "voiceName": b.get("voiceName") if b.get("voiceName") in voices.every() else config.settings()["voice"]["name"], "music": b.get("music") if b.get("music") in (*audio.MOODS, "none") else "",
           "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "parts": int(board.num(b.get("parts"), 1, 6, 1)), "title": board.text(b.get("title"), 90)}
+    if isinstance(b.get("book"), str):
+        k = books.get(b["book"]); br.update(book=k, topic=f"{k['title']}: {k['about']}", title=br["title"] or k["title"], script="") if k else None; script = ""
+    elif saga and isinstance(b.get("book"), dict): br["book"] = b["book"]  # الجزء التالي من الحكاية نفسها
     if not br["topic"] and not script and not b.get("board"): raise ApiError("اكتب فكرة أو ألصق نصاً", fatal=True)
     br["topic"] = br["topic"] or script[:300]; pid = time.strftime("%y%m%d") + secrets.token_hex(4); (config.PROJECTS / pid).mkdir(parents=True); p = {"id": pid, "board": board.clean(b["board"])[0] if isinstance(b.get("board"), dict) else None, "title": br["title"] or br["topic"][:60], "created": time.time(), "status": "queued", "stage": "في الطابور", "progress": 0, "brief": br, "log": []}; 
     if p["board"]:
@@ -208,7 +211,7 @@ class Job:
         orig = b; seen = False; mended = []; tries = 0; left = []
         while True:
             b = copy.deepcopy(orig); S = b["scenes"]; V2 = list(V); imgs, cr = self.art(b, br, V2, w, conf, W, H, pal)
-            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")} | ({"next": "الجزء القادم: " + n9} if (n9 := (br.get("tale") or br.get("saga") or {}).get("next")) else {}), palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b); film["horizon"] = {f"img{i}": c["hz"] for i, c in cr.items() if c.get("hz")}
+            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")} | ({"next": "الجزء القادم: " + n9} if (n9 := (br.get("tale") or br.get("saga") or {}).get("next")) else {}) | ({"source": books.credit(br["book"])} if br.get("book") else {}), palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b); film["horizon"] = {f"img{i}": c["hz"] for i, c in cr.items() if c.get("hz")}
             with render.Stage(film, self.dir) as st:
                 st.shot(min(1, film["dur"] / 2)); steps = st.steps()
                 if st.errors: raise RuntimeError("خطأ في الرسم: " + st.errors[0])

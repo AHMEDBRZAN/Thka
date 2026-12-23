@@ -1,7 +1,7 @@
 """المخرج: بحث ← فكرة ← سيناريو ← ناقد ← لوحة مشاهد ← حزمة نشر. وله بديل يعمل بلا ذكاء اصطناعي."""
 from __future__ import annotations
 import json, re, zlib
-from . import board, channel, config, faith, llm, match, net, skills, voices
+from . import board, books, channel, config, faith, llm, match, net, skills, voices
 from .net import ApiError
 from .voice import norm, words_of
 
@@ -33,10 +33,12 @@ def _head(br, extra=""):
 {'النمط البصري: ' + board.STYLES[br['style']] if br.get('style') in board.STYLES else 'اختر أنسب نمط بصري.'}
 {('ملاحظات صاحب القناة: ' + br['notes']) if br.get('notes') else ''}
 {faith.RULE if faith.about(br) else ''}
+{books.told(br['book']) if br.get('book') else ''}
 {extra}"""
 
 
 def research(br, log):
+    if br.get("book"): b = br["book"]; log("القصة " + books.credit(b)); return [{"title": b["original"], "url": b["url"], "text": " ".join(b["events"])[:2200]}]
     try: q = llm.ask(WHO, _head(br) + '\nهل يحتاج هذا الموضوع حقائق؟ أعد JSON: {"needs_facts":true,"queries":[{"q":"عبارة بحث","lang":"ar|en"}]} بأربع عبارات كحد أقصى. القصة الخيالية البحتة لا تحتاج.', js=True, temp=.3, light=True, log=log, check=lambda j: None if isinstance(j, dict) else (_ for _ in ()).throw(ValueError("أعد كائناً")))
     except ApiError: raise
     if not q.get("needs_facts"): return []
@@ -52,7 +54,7 @@ def _src(src): return "\n\n".join(f"[{i + 1}] {s['title']} ({s['url']})\n{s['tex
 
 
 def concept(br, src, mats, log):
-    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += stars(br) + lessons() + "\n\n" + guide("story") + stickman(br); past = channel.past()
+    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += stars(br) + lessons() + "\n\n" + guide("story") + stickman(br) + ("\n\n" + guide("book") if br.get("book") else ""); past = channel.past()
     def chk(j):
         c = [x for x in j.get("concepts", []) if isinstance(x, dict) and x.get("title") and x.get("hook")]
         thin = [x["title"] for x in c if len([k for k in PLOT if len(words_of(board.text(x.get(k), 300))) >= 2]) < len(PLOT)]
@@ -176,7 +178,7 @@ def modes(br, con=None):
     M = [m for m, r in MODES.items() if (r.search(t) if m != "history" else st == "history" or not st and r.search(t))]
     M = [m for m in M if not ("reminder" in M and m != "reminder" and m != "history") and not (m == "explainer" and {"whatif", "evolve"} & set(M))]
     return M[:3]  # أكثر من ثلاثة أدلة يشتت الكاتب
-def mode_guides(br, con=None): return "".join("\n\n" + guide(m) for m in modes(br, con))
+def mode_guides(br, con=None): return ("\n\n" + guide("book") if br.get("book") else "") + "".join("\n\n" + guide(m) for m in modes(br, con))
 
 
 def lessons():

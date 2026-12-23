@@ -1,7 +1,7 @@
 """حزمة النشر: ترجمة SRT وصورتان مصغّرتان ووصف ومصادر وفحص الأصالة."""
 from __future__ import annotations
 import copy, datetime, pathlib, re
-from . import board, channel
+from . import board, books, channel
 from .render import Stage
 
 
@@ -37,11 +37,11 @@ def thumbs(film, b, folder, texts, idx):
 
 
 def write(b, film, folder, pk, credits, sim, br, voice_kind):
-    folder = pathlib.Path(folder); (folder / "captions.srt").write_text(srt(film), "utf8"); ch = chapters(b, film); used = sorted({f"- {c['source']} ({c['license']})" for c in credits if c})
+    bk = br.get("book"); folder = pathlib.Path(folder); (folder / "captions.srt").write_text(srt(film), "utf8"); ch = chapters(b, film); used = sorted({f"- {c['source']} ({c['license']})" for c in credits if c})
     facts = [f"- {board.text(f.get('claim'), 200)} — {f.get('url') or 'راجعها بنفسك قبل النشر'}" for f in b.get("facts", []) if isinstance(f, dict) and f.get("claim")]; ai = any(c and c.get("ai") for c in credits); real = b["style"] == "cinematic" and ai
     checks = [("ok" if sim[0] < .35 else "bad", f"التشابه مع حلقاتك السابقة {sim[0]:.0%}" + (f" (الأقرب: {sim[1]})" if sim[1] else "")),
               ("warn" if voice_kind in ("edge", "eleven", "hamsa") else "ok", {"edge": "الصوت من خدمة Edge غير الرسمية، وشروط استخدامها التجاري غير واضحة. الأسلم لقناة مربحة تسجيل صوتك", "gemini": "الصوت من Gemini", "orpheus": "الصوت من Orpheus عبر Groq", "hamsa": "الصوت من همسة؛ راجع شروط خطتك قبل الربح", "eleven": "الصوت من ElevenLabs. إن كانت خطتك مجانية فلا يُسمح بالربح منه، ويلزم ذكر elevenlabs.io في العنوان أو الوصف", "user": "الصوت صوتك، وهذا أقوى دليل أصالة", "caption": "بلا تعليق صوتي؛ سجّل صوتك لتقوية الفيديو"}.get(voice_kind, "")),
               ("warn" if real else "ok", "فيه صور مولّدة تبدو واقعية: اختر «نعم» في سؤال المحتوى المعدّل أو الاصطناعي عند الرفع" if real else "الرسم كرتوني واضح؛ الإفصاح مطلوب فقط إن أضفت مشاهد تبدو حقيقية"),
-              ("warn" if facts else "ok", f"راجع {len(facts)} حقائق وردت في النص" if facts else "لا توجد حقائق مسجلة تحتاج مراجعة")]
-    desc = "\n\n".join(x for x in (pk["description"], ("الفصول:\n" + ch) if ch else "", ("المصادر:\n" + "\n".join(facts)) if facts else "", ("مصادر الصور:\n" + "\n".join(used)) if used else "", " ".join(pk["hashtags"]), f"© {datetime.date.today().year} {film['brand'].get('name', '')}") if x)
+              ("warn" if facts else "ok", f"راجع {len(facts)} حقائق وردت في النص" if facts else "لا توجد حقائق مسجلة تحتاج مراجعة")] + ([("ok" if bk["ok"] else "warn", "المصدر: " + (bk.get("license") or "كتاب قديم، ملك عام في أمريكا. ابحث عن اسم القصة في يوتيوب قبل النشر"))] if bk else [])
+    desc = "\n\n".join(x for x in (pk["description"], (f"القصة {books.credit(bk)}، أُعيدت كتابتها ورسمها. الأصل: {bk['url'] or bk['original']}") if bk else "", ("الفصول:\n" + ch) if ch else "", ("المصادر:\n" + "\n".join(facts)) if facts else "", ("مصادر الصور:\n" + "\n".join(used)) if used else "", " ".join(pk["hashtags"]), f"© {datetime.date.today().year} {film['brand'].get('name', '')}") if x)
     (folder / "publish.txt").write_text("العناوين المقترحة:\n" + "\n".join(f"{i}. {t}" for i, t in enumerate(pk["titles"], 1)) + "\n\nالوصف:\n" + desc + "\n\nالوسوم:\n" + "، ".join(pk["tags"]) + "\n\nتعليق للتثبيت:\n" + pk["comment"] + "\n\nقبل النشر:\n" + "\n".join("- " + c[1] for c in checks), "utf8"); return {**pk, "description": desc[:4900], "checks": [{"s": a, "t": t} for a, t in checks if t]}

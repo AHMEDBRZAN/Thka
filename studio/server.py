@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, cast, channel, config, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
+from . import board, books, cast, channel, config, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -131,6 +131,19 @@ def voice_sample(k):
 def voice_refresh(): return task("أصوات حسابك", voices.refresh)
 @app.get("/api/task/<i>")
 def task_(i): return jsonify(TASKS[i]) if i in TASKS else (jsonify(error="انتهى"), 404)
+
+
+@app.get("/api/books")
+def bk(): return jsonify(**books.library(), done=len(books.used()))
+@app.post("/api/books/open")
+def bk_open(): i = str((request.get_json() or {}).get("id")); books.book(i); return task("أفتح كتاباً " + i, lambda log: books.stories(i, log))
+@app.post("/api/books/read")
+def bk_read():
+    b = request.get_json() or {}; k, u, f = (str(b.get(x) or "").strip() for x in ("key", "url", "file"))
+    if b.get("surprise"): return task("أختار حكاية", books.surprise)
+    if not (k or u or f): raise ApiError("اختر حكاية أو ضع رابطاً", fatal=True)
+    if u and not u.startswith("https://"): raise ApiError("الرابط يجب أن يبدأ بـ https://", fatal=True)
+    return task("أقرأ حكاية " + (k or u or f), lambda log: books.digest(k=k, url=u, pages=int(board.num(b.get("pages"), 1, 8, 1)), fid=f, log=log))
 
 
 @app.get("/api/skills")
