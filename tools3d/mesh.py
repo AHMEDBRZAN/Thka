@@ -1,42 +1,71 @@
-"""صورة شخصية واحدة ← مجسّم GLB بـ Hunyuan3D-2mini-Turbo على المعالج، بلا بطاقة رسوم.
-الأجزاء تُحمّل واحداً بعد الآخر حتى تكفي ذاكرة 8GB.  mesh.py صورة.png خرج.glb [الدقة=128]"""
-import gc, os, sys, time, yaml, numpy as np, torch
-from PIL import Image
+"""صور شخصيات ← مجسّمات GLB بـ Hunyuan3D-2mini-Turbo على المعالج، بلا بطاقة رسوم.
+كل جزء من النموذج يُحمّل مرة واحدة لكل الصور، ثم يُرمى ليأتي التالي: تكفي ذاكرة 8GB. ما اكتمل لا يُعاد.
+mesh.py مجلد_الخرج صورة.png [صورة2.png …]   ·   mesh.py مجلد_الخرج cast   (كل شخصيات الاستوديو)"""
+import gc, json, os, pathlib, sys, time, yaml, numpy as np, torch
+from PIL import Image, ImageDraw
 from huggingface_hub import snapshot_download
 from safetensors import safe_open
 from slim import lift
-from hy3dgen.shapegen.pipelines import instantiate_from_config, export_to_trimesh, retrieve_timesteps
-from hy3dgen.shapegen.models.autoencoders.volume_decoders import HierarchicalVolumeDecoding, VanillaVolumeDecoder
-from hy3dgen.shapegen.models.autoencoders.surface_extractors import MCSurfaceExtractor
+from hy3dgen.shapegen.pipelines import instantiate_from_config, retrieve_timesteps
 
-SUB = "hunyuan3d-dit-v2-mini-turbo"; src, out = sys.argv[1:3]; res = int(sys.argv[3]) if len(sys.argv) > 3 else 128; T0 = time.time()
+SUB, RES, FACES = "hunyuan3d-dit-v2-mini-turbo", 192, 44000; OUT = pathlib.Path(sys.argv[1]); TMP = OUT / "_tmp"; TMP.mkdir(parents=True, exist_ok=True); T0 = time.time()
 say = lambda m: print(f"[{time.time() - T0:5.0f}s] {m}", flush=True)
-d = os.path.join(snapshot_download("tencent/Hunyuan3D-2mini", allow_patterns=[f"{SUB}/config.yaml", f"{SUB}/*.safetensors"]), SUB); say("النموذج جاهز")
-cfg = yaml.safe_load(open(f"{d}/config.yaml")); W = f"{d}/model.fp16.safetensors"; torch.manual_seed(7)
+CAST = pathlib.Path(__file__).resolve().parent.parent / "cast"
 
 
-def part(name):
-    torch.set_default_dtype(torch.float16)  # البناء نفسه بنصف الحجم
+def whole(i):
+    """الصورة الأمامية بوجهها الكامل: الحاجبان والفم اللذان يرسمهما المحرك عادة."""
+    d = CAST / i; im = Image.open(d / "front.webp").convert("RGBA"); F = json.loads((d / "meta.json").read_text())["v"]["front"].get("face")
+    for k, (x, y, w, h) in enumerate((F or {}).get("brows") or []): b = Image.open(d / f"front_b{k}.webp").convert("RGBA").resize((max(1, round(2 * w)), max(1, round(2 * h)))); im.alpha_composite(b, (max(0, round(x - w)), max(0, round(y - h))))
+    if F: x, y, w = F["mouth"]; ImageDraw.Draw(im).arc((x - w * .9, y - w * .75, x + w * .9, y + w * .35), 25, 155, fill=F["mc"], width=max(2, round(w * .14)))
+    return im
+
+
+jobs = {p.name: (lambda n=p.name: whole(n)) for p in sorted(CAST.iterdir()) if p.is_dir()} if sys.argv[2:] == ["cast"] else {pathlib.Path(f).stem: (lambda f=f: Image.open(f).convert("RGBA")) for f in sys.argv[2:]}
+jobs = {k: v for k, v in jobs.items() if not (OUT / f"{k}.glb").exists()}
+if not jobs: raise SystemExit("كل المجسّمات جاهزة")
+d = os.path.join(snapshot_download("tencent/Hunyuan3D-2mini", allow_patterns=[f"{SUB}/config.yaml", f"{SUB}/*.safetensors"]), SUB); cfg = yaml.safe_load(open(f"{d}/config.yaml")); W = f"{d}/model.fp16.safetensors"
+
+
+def part(name, thin=False):
+    torch.set_default_dtype(torch.float16)
     try: m = instantiate_from_config(cfg[name]).eval()
     finally: torch.set_default_dtype(torch.float32)
-    lift(m); gc.collect(); S = m.state_dict(); n = 0
+    lift(m) if thin else m.float(); gc.collect(); S = m.state_dict(); n = 0
     with safe_open(W, "pt") as f:
         for k in f.keys():
             if k.startswith(name + "."): S[k[len(name) + 1:]].copy_(f.get_tensor(k)); n += 1
     if not n: raise SystemExit(f"لا أوزان للجزء {name}")
-    say(f"حمّلت {name}: {n} طبقة، الذاكرة {int(open('/proc/self/statm').read().split()[1]) * 4096 / 1e9:.1f}GB"); return m
+    say(f"حمّلت {name}، الذاكرة {int(open('/proc/self/statm').read().split()[1]) * 4096 / 1e9:.1f}GB"); return m
+
+
+def field(a, q):
+    """شبكة خشنة أولاً، ثم لا نحسب إلا النقاط القريبة من السطح."""
+    from scipy import ndimage as nd
+    def ask(P): return torch.cat([a.geo_decoder(queries=torch.from_numpy(P[i:i + 16000])[None].float(), latents=q)[0, :, 0] for i in range(0, len(P), 16000)]).float().numpy()
+    r = RES // 4; ax = lambda r: np.linspace(-1.01, 1.01, r + 1, dtype=np.float32); G = ask(np.stack(np.meshgrid(*[ax(r)] * 3, indexing="ij"), -1).reshape(-1, 3)).reshape([r + 1] * 3)
+    while r < RES:
+        r *= 2; G = nd.map_coordinates(G, np.indices([r + 1] * 3, dtype=np.float32) / 2, order=1); s = G > 0; I = np.argwhere(nd.binary_dilation(s, iterations=2) & ~nd.binary_erosion(s, iterations=2, border_value=1)); G[tuple(I.T)] = ask(ax(r)[I])
+    return G
 
 
 with torch.inference_mode():
-    im = Image.open(src).convert("RGBA"); x = instantiate_from_config(cfg["image_processor"])(im)
-    c = part("conditioner"); [e.set_attn_implementation("sdpa") for e in c.modules() if hasattr(e, "set_attn_implementation")]; cond = c(image=x["image"], mask=x["mask"]); del c; gc.collect(); say("فهمت الصورة")
-    m = part("model"); sch = instantiate_from_config(cfg["scheduler"]); N = 5; ts, N = retrieve_timesteps(sch, N, "cpu", sigmas=np.linspace(0, 1, N)); v = cfg["vae"]["params"]; z = torch.randn(1, v["num_latents"], v["embed_dim"]); g = torch.tensor([5.])
-    for t in ts: z = sch.step(m(z, t.expand(1).float() / sch.config.num_train_timesteps, cond, guidance=g), t, z).prev_sample; say("خطوة نحت")
-    del m, cond; gc.collect(); a = part("vae"); q = a(z / a.scale_factor); say("أستخرج السطح"); a.surface_extractor = MCSurfaceExtractor(); a.volume_decoder = (HierarchicalVolumeDecoding if res > 128 else VanillaVolumeDecoder)()
-    mesh = export_to_trimesh(a.latents2mesh(q, bounds=1.01, mc_level=0., num_chunks=20000, octree_resolution=res, mc_algo="mc", enable_pbar=False))[0]
-P = max(mesh.split(only_watertight=False), key=lambda p: len(p.faces)); mesh = P if len(P.faces) > .5 * len(mesh.faces) else mesh
-# لون تقريبي: إسقاط الصورة من الأمام
-A = np.asarray(im); ys, xs = np.nonzero(A[..., 3] > 128); V = mesh.vertices; lo, hi = V.min(0), V.max(0); px = xs.min() + (V[:, 0] - lo[0]) / (hi[0] - lo[0]) * (np.ptp(xs)); py = ys.min() + (hi[1] - V[:, 1]) / (hi[1] - lo[1]) * np.ptp(ys)
-from scipy.ndimage import distance_transform_edt as edt
-ix = edt(A[..., 3] <= 200, return_distances=False, return_indices=True); r, k = np.clip(py.astype(int), 0, A.shape[0] - 1), np.clip(px.astype(int), 0, A.shape[1] - 1); mesh.visual.vertex_colors = A[ix[0][r, k], ix[1][r, k]]
-mesh.export(out); say(f"تم: {len(mesh.vertices)} نقطة، {len(mesh.faces)} وجه ← {out}")
+    need = [k for k in jobs if not (TMP / f"{k}.z").exists()]
+    if any(not (TMP / f"{k}.c").exists() for k in need):
+        c = part("conditioner", True); [e.set_attn_implementation("sdpa") for e in c.modules() if hasattr(e, "set_attn_implementation")]; proc = instantiate_from_config(cfg["image_processor"])
+        for k in need: x = proc(jobs[k]()); torch.save(c(image=x["image"], mask=x["mask"]), TMP / f"{k}.c"); say(f"فهمت {k}")
+        del c; gc.collect()
+    if need:
+        m = part("model"); v = cfg["vae"]["params"]
+        for k in need:
+            cond = torch.load(TMP / f"{k}.c"); sch = instantiate_from_config(cfg["scheduler"]); ts, _ = retrieve_timesteps(sch, 5, "cpu", sigmas=np.linspace(0, 1, 5)); torch.manual_seed(7); z = torch.randn(1, v["num_latents"], v["embed_dim"])
+            for t in ts: z = sch.step(m(z, t.expand(1).float() / sch.config.num_train_timesteps, cond, guidance=torch.tensor([5.])), t, z).prev_sample
+            torch.save(z, TMP / f"{k}.z"); say(f"نحتّ {k}")
+        del m; gc.collect()
+    a = part("vae"); import trimesh, pymeshlab; from skimage.measure import marching_cubes
+    for k in jobs:
+        G = field(a, a(torch.load(TMP / f"{k}.z") / a.scale_factor)); V, F, _, _ = marching_cubes(G, 0.); mesh = trimesh.Trimesh(V / RES * 2.02 - 1.01, F[:, ::-1])
+        P = max(mesh.split(only_watertight=False), key=lambda p: len(p.faces)); mesh = P if len(P.faces) > .5 * len(mesh.faces) else mesh
+        s = pymeshlab.MeshSet(); s.add_mesh(pymeshlab.Mesh(mesh.vertices, mesh.faces)); s.apply_coord_taubin_smoothing(stepsmoothnum=6); s.meshing_decimation_quadric_edge_collapse(targetfacenum=FACES, preservenormal=True); q = s.current_mesh()
+        mesh = trimesh.Trimesh(q.vertex_matrix().astype(np.float32), q.face_matrix()); mesh.fix_normals(); mesh.export(TMP / f"{k}.glb"); (TMP / f"{k}.glb").rename(OUT / f"{k}.glb"); say(f"تم {k}: {len(mesh.vertices)} نقطة، {len(mesh.faces)} وجه")
+say("انتهت الدفعة")
