@@ -347,12 +347,12 @@ def test_joints_keep_planted_foot_still(tmp_path):
     """الشخصية ذات المفاصل: ملفاتها كاملة، وقدمها المرتكزة لا تنزلق، وركبتها تنثني للخلف وحدها."""
     import json, subprocess
     from studio import cast, config
-    m = cast.meta("ahmed"); assert {"side_leg", "side_arm", "q_arm0", "q_arm1"} <= set(m["rig"])
-    assert all(cast.file("ahmed", f"{p}.webp") and f"pup:ahmed:{p}" in cast.assets(["ahmed"]) for p in cast.RIG)
+    m = cast.meta("ahmed"); assert {"side_leg", "side_arm", "q_arm0", "q_arm1"} <= set(m["rig"]) and len(cast.every()) >= 19 and all(x.get("rig") for x in cast.every().values() if not x["own"])
+    assert all(all(cast.file(i, f"{p}.webp") and f"pup:{i}:{p}" in cast.assets([i]) for i, x in cast.every().items() for p in (x.get("rig") or {}).get("parts", [])) for _ in [0])
     js = (config.ROOT / "engine/core.js").read_text("utf8").split("const FILM")[0] + (config.ROOT / "engine/puppet.js").read_text("utf8")
-    (tmp_path / "t.js").write_text(js + f";const Q={json.dumps(m['rig']['side_leg'])},L=Q.j[1]-Q.root[1],D=1.28*L;" + """
-const w=[];for(let i=2;i<=11;i++){const q=i/30,s=step(q,0,L);w.push(s[0]+q*D)}
-const bend=[];for(let i=0;i<40;i++){const s=step(i/40,0,L);bend.push(reach(Q,s[0],L*.95-s[1])[1])}
+    (tmp_path / "t.js").write_text(js + f";const Q={json.dumps(m['rig']['side_leg'])},L=legLen(Q),D=1.28*L;" + """
+const w=[];for(let i=2;i<=11;i++){const q=i/30,s=step(q,0,L,Q);w.push(s[0]+q*D)}
+const bend=[];for(let i=0;i<40;i++){const s=step(i/40,0,L,Q);bend.push(reach(Q,s[0],L*.95-s[1])[1])}
 console.log(JSON.stringify([Math.max(...w)-Math.min(...w),Math.max(...bend),Math.min(...bend)]))""", "utf8")
     slide, hi, lo = json.loads(subprocess.run(["node", str(tmp_path / "t.js")], capture_output=True, text=True, check=True).stdout)
     assert slide < 1 and hi <= .01 and lo < -.6
