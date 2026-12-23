@@ -13,3 +13,6 @@
 التثبيت: `bash tools3d/install.sh`. التشغيل بـ `/workspaces/tools3d/venv/bin/python`. النماذج تُحفظ حيث يشير `HF_HOME`.
 
 الرخص: MapAnything Apache-2.0 (نموذج map-anything-apache)، Blender MCP GPL-3.0، UniRig MIT، Poly Haven CC0. Hunyuan3D برخصة Tencent ولا تسري في الاتحاد الأوروبي وبريطانيا وكوريا الجنوبية.
+
+## المفاصل (rig.py)
+`python tools3d/rig.py ahmed` يقص الذراع والساق من رسوم الشخصية ويكتب مواضع الكتف والكوع والورك والركبة في `meta.json`. الشخصية التي لها `rig` تمشي بركبة وكوع، وتشير بيدها مع الكلمات، وتلتفت برسومها الأصلية. لإضافة شخصية: أضف حدود أطرافها إلى `RIGS`.

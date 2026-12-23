@@ -338,6 +338,21 @@ def test_3d_turn_passes_through_real_angles():
     b, _ = board.clean({"title": "x", "style": "stars", "characters": [{"id": "a", "name": "أ", "voice": "m", "look": {"puppet": "ahmed"}}], "scenes": [{"type": "story", "narration": "التفت الولد إلى الخلف", "actors": [{"id": "a", "x": 50, "dir": "right", "actions": [{"do": "turn", "at": .4, "dir": "back"}]}]}]}, style="stars")
     f, _ = board.compile(b, [{"dur": 4, "words": [[.3 + i * .8, .9 + i * .8] for i in range(4)]}], quality=360, end=False); a = f["scenes"][0]["actors"][0]["actions"][0]["a"]
     with Stage(f) as s:
-        s.shot(.1); got = s.pg.evaluate("([a])=>{const A=SCN&&F.scenes[0]._o.actors[0],M=pupOf(A.L);return Array.from({length:24},(_,i)=>pupSpin(A,a-.1+i*.03,M))}", [a]); assert not s.errors
+        s.shot(.1); got = s.pg.evaluate("([a])=>{const A=SCN&&F.scenes[0]._o.actors[0],M={...pupOf(A.L),rig:null};return Array.from({length:24},(_,i)=>pupSpin(A,a-.1+i*.03,M))}", [a]); assert not s.errors
     seq = [x for x in got if x is not None]; assert len(set(seq)) >= 4 and seq == sorted(seq) and got[0] is None and got[-1] is None, got
 
+
+
+def test_joints_keep_planted_foot_still(tmp_path):
+    """الشخصية ذات المفاصل: ملفاتها كاملة، وقدمها المرتكزة لا تنزلق، وركبتها تنثني للخلف وحدها."""
+    import json, subprocess
+    from studio import cast, config
+    m = cast.meta("ahmed"); assert {"side_leg", "side_arm", "q_arm0", "q_arm1"} <= set(m["rig"])
+    assert all(cast.file("ahmed", f"{p}.webp") and f"pup:ahmed:{p}" in cast.assets(["ahmed"]) for p in cast.RIG)
+    js = (config.ROOT / "engine/core.js").read_text("utf8").split("const FILM")[0] + (config.ROOT / "engine/puppet.js").read_text("utf8")
+    (tmp_path / "t.js").write_text(js + f";const Q={json.dumps(m['rig']['side_leg'])},L=Q.j[1]-Q.root[1],D=1.28*L;" + """
+const w=[];for(let i=2;i<=11;i++){const q=i/30,s=step(q,0,L);w.push(s[0]+q*D)}
+const bend=[];for(let i=0;i<40;i++){const s=step(i/40,0,L);bend.push(reach(Q,s[0],L*.95-s[1])[1])}
+console.log(JSON.stringify([Math.max(...w)-Math.min(...w),Math.max(...bend),Math.min(...bend)]))""", "utf8")
+    slide, hi, lo = json.loads(subprocess.run(["node", str(tmp_path / "t.js")], capture_output=True, text=True, check=True).stdout)
+    assert slide < 1 and hi <= .01 and lo < -.6

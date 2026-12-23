@@ -9,6 +9,7 @@ from .net import ApiError
 DIRS = lambda: (config.ROOT / "cast", config.DATA / "cast")
 AGES = {"child": "طفل", "adult": "بالغ", "old": "مسن", "animal": "حيوان", "robot": "روبوت"}
 POSES = "cross thumb wave point cheer run sit lie crouch book kick fire".split()
+RIG = ("q_body", "q_arm0", "q_arm1", "side_body", "side_pelvis", "side_leg")  # أجزاء الشخصية ذات المفاصل
 STAND = ("front", "q", "side", "back")
 
 
@@ -40,6 +41,7 @@ def assets(ids):
     out = {}
     for i in ids:
         if (meta(i) or {}).get("spin"): out[f"pup:{i}:spin"] = f"/cast/{i}/spin.webp"
+        if (meta(i) or {}).get("rig"): out.update({f"pup:{i}:{v}": f"/cast/{i}/{v}.webp" for v in RIG})
         for v, q in (meta(i) or {"v": {}})["v"].items():
             out[f"pup:{i}:{v}"] = f"/cast/{i}/{v}.webp"
             for k in range(len((q.get("face") or {}).get("brows") or [])): out[f"pup:{i}:{v}:b{k}"] = f"/cast/{i}/{v}_b{k}.webp"
