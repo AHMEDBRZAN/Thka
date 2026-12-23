@@ -4,9 +4,11 @@
 |---|---|---|
 | MapAnything | تعمل، نحو دقيقتين للصورة | `world.py خرج.ply صورة.png` |
 | Blender MCP | تعمل عبر xvfb | `mcp_check.py` يتأكد منها |
-| Hunyuan3D-2mini Turbo | تعمل ببطء، نحو 35 دقيقة للشخصية، شكل بلا خامات | `mesh.py صورة.png خرج.glb` |
+| Hunyuan3D-2mini Turbo | تعمل، نحو 9 دقائق للشخصية | `bash cast.sh` لكل الممثلين، ثم `paint.py مجلد` |
 | UniRig | الكود فقط: يلزمها CUDA بذاكرة 8GB | — |
 | Poly Haven | 8 خامات و4 إضاءات CC0 | `haven.py مجلد` |
+
+المسار: `mesh.py` ينحت الشكل، و`paint.py` يلبسه رسومه الأصلية ويصوّر 24 زاوية في `cast/<id>/spin.webp`، والمحرك (`engine/puppet.js`) يمر بها عند الالتفات. النحت يتوقف وحده ما دام الاستوديو يصنع فيديو. المجسّمات نفسها في الفرع `models3d`.
 
 التثبيت: `bash tools3d/install.sh`. التشغيل بـ `/workspaces/tools3d/venv/bin/python`. النماذج تُحفظ حيث يشير `HF_HOME`.
 

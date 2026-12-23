@@ -26,7 +26,7 @@ def meta(i): return every().get(str(i))
 def file(i, name):
     if not re.fullmatch(r"[a-z0-9_]{2,24}", str(i)) or not re.fullmatch(r"[a-z0-9_]{1,16}\.webp", str(name)): return None
     return next((f for d in DIRS() if (f := d / i / name).is_file()), None)
-def listing(): return [{"id": k, "name": m["name"], "voice": m["voice"], "age": AGES.get(m["age"], ""), "about": m["about"], "own": m["own"], "views": len([v for v in m["v"] if v in STAND]), "poses": len([v for v in m["v"] if v not in STAND])} for k, m in every().items()]
+def listing(): return [{"id": k, "name": m["name"], "voice": m["voice"], "age": AGES.get(m["age"], ""), "about": m["about"], "own": m["own"], "views": len([v for v in m["v"] if v in STAND]), "poses": len([v for v in m["v"] if v not in STAND]), "spin": m.get("spin")} for k, m in every().items()]
 # أدوات مجسّمة: ارتفاع كل واحدة بوحدات المشهد (320 وحدة = متر، قبل مضاعف الحجم الحقيقي)
 THINGS = dict(oven=300, coldoven=300, nestoven=300, birdnest=70, bread=74, chest=135, table=236, chair=300, bed=300, door=560, opendoor=560, lantern=130, lamp=170, book=46, openbook=52, key=100, coin=90, well=320, tent=240, boat=330, crown=80, cup=80, flower=130, sword=210, scroll=130, candle=150, box=150, rock=110, heart=110, star=110, crystal=150, sign=250, ball=90, car=230, tree=480, palm=480, house=350, streetlight=540)
 def things(b):
@@ -39,6 +39,7 @@ def assets(ids):
     """ملفات الصور التي يحمّلها محرك الرسم لشخصيات هذا الفيديو."""
     out = {}
     for i in ids:
+        if (meta(i) or {}).get("spin"): out[f"pup:{i}:spin"] = f"/cast/{i}/spin.webp"
         for v, q in (meta(i) or {"v": {}})["v"].items():
             out[f"pup:{i}:{v}"] = f"/cast/{i}/{v}.webp"
             for k in range(len((q.get("face") or {}).get("brows") or [])): out[f"pup:{i}:{v}:b{k}"] = f"/cast/{i}/{v}_b{k}.webp"

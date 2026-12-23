@@ -43,3 +43,5 @@ video{width:100%;max-height:70vh;background:#000;border-radius:var(--r);display:
 .asleep{position:fixed;inset:0;z-index:60;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center;overflow:auto}.asleep>div{max-width:420px;display:grid;gap:14px}.asleep h2{margin:0}
 
 .story h4{margin:14px 0 4px}.story details p{margin:6px 0}
+
+.cards [data-spin]{cursor:grab;touch-action:pan-y;background:#efe7d6}.spin{height:100%;background-repeat:no-repeat}

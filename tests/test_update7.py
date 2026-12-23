@@ -325,3 +325,19 @@ def test_rate_route():
     from studio import server, pipeline as pl
     c = server.app.test_client(); p = pl.create({"topic": "x", "style": "stars", "aspect": "9:16", "seconds": 60, "voice": "none"}); H = {"X-Alf": "1"}
     assert c.post(f"/api/projects/{p['id']}/rate", json={"up": False, "why": ["voice"]}, headers=H).status_code == 200 and pl.load(p["id"])["rate"]["why"] == ["voice"] and memory.taste() and "growth" in c.get("/api/channel", headers=H).json and c.get("/api/state", headers=H).json["learn"]["auto"]
+
+
+def test_3d_turn_passes_through_real_angles():
+    """من له مجسّم يلتفت بزوايا متتالية، ومن ليس له يبقى على طريقته."""
+    from PIL import Image
+    from studio import cast
+    from studio.render import Stage
+    have = [k for k, m in cast.every().items() if m.get("spin")]; assert {"ahmed", "dragon"} <= set(have)
+    for k in have:
+        m = cast.meta(k)["spin"]; im = Image.open(cast.file(k, "spin.webp")); assert im.size == (m["w"] * m["cols"], m["h"] * -(-m["n"] // m["cols"])) and im.mode == "RGBA" and f"pup:{k}:spin" in cast.assets([k])
+    b, _ = board.clean({"title": "x", "style": "stars", "characters": [{"id": "a", "name": "أ", "voice": "m", "look": {"puppet": "ahmed"}}], "scenes": [{"type": "story", "narration": "التفت الولد إلى الخلف", "actors": [{"id": "a", "x": 50, "dir": "right", "actions": [{"do": "turn", "at": .4, "dir": "back"}]}]}]}, style="stars")
+    f, _ = board.compile(b, [{"dur": 4, "words": [[.3 + i * .8, .9 + i * .8] for i in range(4)]}], quality=360, end=False); a = f["scenes"][0]["actors"][0]["actions"][0]["a"]
+    with Stage(f) as s:
+        s.shot(.1); got = s.pg.evaluate("([a])=>{const A=SCN&&F.scenes[0]._o.actors[0],M=pupOf(A.L);return Array.from({length:24},(_,i)=>pupSpin(A,a-.1+i*.03,M))}", [a]); assert not s.errors
+    seq = [x for x in got if x is not None]; assert len(set(seq)) >= 4 and seq == sorted(seq) and got[0] is None and got[-1] is None, got
+
