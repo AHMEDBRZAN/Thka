@@ -461,7 +461,7 @@ export const figAt = (t: Track, f: number, all: Track[]): Fig => {
     case "sit":
     case "read": {
       const u = t.low ? 1 : t.act === "read" ? 0 : smooth((f - H) / 12);
-      pose = { ...pose, sit: u, bob: breath, lh: mix2(REST.lh, [-122, -112], u), rh: mix2(REST.rh, [122, -112], u), turn: 0.3 };
+      pose = { ...pose, sit: u, bob: breath, lh: mix2(REST.lh, [-128, -150], u), rh: mix2(REST.rh, [128, -150], u), turn: 0.3 };
       if (t.act === "read") { const r = smooth((f - H) / 9); pose = { ...pose, rh: mix2(REST.rh, [40, -196], r), lh: mix2(REST.lh, [-52, -188], r), elR: mix2(REST.elR, [96, -176], r), elL: mix2(REST.elL, [-96, -170], r), look: [0.3, 0.75], tilt: 5 * r, turn: 0.15 }; }
       break;
     }

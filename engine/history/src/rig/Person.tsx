@@ -331,6 +331,16 @@ export const Person: React.FC<{ x: number; y: number; s: number; face?: 1 | -1; 
               <path d={`M ${-16 + dx} -298 Q ${dx} -270 ${16 + dx} -298 M ${dx} -284 L ${dx * 1.2} -200`} stroke={INK} strokeWidth={4} fill="none" opacity={0.45} />
             )}
           </g>
+          {/* الجالس متربّع: ركبتان على الجانبين، وساقان متقاطعتان أمامه، فلا يبدو مقطوعاً */}
+          {sit > 0.5 ? (
+            <g opacity={Math.min(1, (sit - 0.5) * 6)}>
+              <path d="M -96 -70 Q -178 -66 -176 -24 Q -172 2 -110 0 L 8 -2 Q 20 -30 -20 -40 Z" fill={L.robe} stroke={INK} strokeWidth={5.5} strokeLinejoin="round" />
+              <path d="M 96 -70 Q 178 -66 176 -24 Q 172 2 110 0 L -8 -2 Q -20 -30 20 -40 Z" fill={L.robe} stroke={INK} strokeWidth={5.5} strokeLinejoin="round" />
+              <path d="M -120 -40 Q -80 -30 -46 -30 M 120 -40 Q 80 -30 46 -30" stroke={INK} strokeWidth={3} opacity={0.35} fill="none" strokeLinecap="round" />
+              <ellipse cx={-44} cy={-6} rx={36} ry={13} fill="#6b4a2a" stroke={INK} strokeWidth={4} transform="rotate(8 -44 -6)" />
+              <ellipse cx={46} cy={-2} rx={36} ry={13} fill="#7a5632" stroke={INK} strokeWidth={4} transform="rotate(-8 46 -2)" />
+            </g>
+          ) : null}
         </g>
         {/* the head sits on the neck; a child's head is bigger for the body */}
         <g transform={`translate(0 ${(-300 + bob) * bk}) scale(${hk}) translate(0 300)`}>
