@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, cast, channel, config, director, inputs, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
+from . import board, cast, channel, config, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -153,6 +153,12 @@ def sk_install():
     skills.parse(str(b.get("url", ""))); return task("تثبيت " + b["url"], lambda log: skills.install(b["url"], log))
 @app.post("/api/skills/upload")
 def sk_up(): f = request.files["file"]; return jsonify(skills.install_file(f.filename or "skill", f.stream.read(60_000_000)))
+@app.get("/api/skills/<i>/text")
+def sk_text(i): return jsonify(text=skills.read(i))
+@app.post("/api/skills/learn")
+def sk_learn():
+    """يشاهد فيديو ويحوّل ما فيه إلى مهارة يقرؤها المخرج."""
+    b = request.get_json() or {}; url, fid = str(b.get("url") or "").strip(), str(b.get("file") or ""); learn.check(url, fid); return task("أتعلم من فيديو", lambda log: learn.run(url, fid, str(b.get("goal") or "")[:300], log))
 @app.post("/api/skills/<i>/<a>")
 def sk_act(i, a):
     if a == "remove": skills.remove(i); return jsonify(ok=True)

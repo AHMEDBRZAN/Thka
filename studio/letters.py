@@ -25,7 +25,7 @@ def judge(R, w, h):
     return out
 
 
-SCROLL = {"timeline", "newspaper", "evidence"}  # بطاقات تتحرك فوقها الكاميرا، فخروج بعضها مقصود
+SCROLL = {"timeline", "newspaper", "evidence", "map"}  # بطاقات تتحرك فوقها الكاميرا، فخروج بعضها مقصود
 LOOSE = set("في من على إلى عن مع أن إن و أو ثم التي الذي هذا هذه بن ابن ما لا كل بعد قبل بين".split())
 
 

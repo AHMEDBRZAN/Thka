@@ -36,6 +36,13 @@ WHEN = {
     "trader-skill": {"only": 1, "say": "سهم|أسهم|بورصة|تداول|استثمار|سوق المال|عملات رقمية|بيتكوين|ذهب|اقتصاد|تضخم|ميزانية|أموال|شركة"},
     "claude-video-vision": {"only": 1, "say": "فيديو مرفق|النوع=\"video\"|مرجعي"},
     "stickman-shorts": {"only": 1, "say": "عصا|عصي|ستيك|stick|خطوط بسيطة|chalk"},
+    "khaam-stickman": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"}, "sawweeha-stickman": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"},
+    "khaam-whatif": {"only": 1, "say": "ماذا لو|كيف لو|شنو لو|شنو يصير لو|ماذا يحدث لو|وش يصير لو"}, "khaam-qanoon": {"only": 1, "say": "قانون غريب|قانون واحد|هالمدينة|مدينة يمنع|قاعدة غريبة|عالم بلا"},
+    "khaam-tahweel": {"only": 1, "say": "يتحول|تتحول|تحوّل|تطور|اختراع"}, "khaam-cities": {"only": 1, "say": "مدينة|بغداد|قبل ألف|عبر الزمن|عمران"},
+    "khaam-maps": {"only": 1, "say": "خريطة|خرائط|دول|حدود|قارة|رحلة"}, "sawweeha-mapstory": {"only": 1, "say": "خريطة|خرائط|رحلة|رحال|حدود|قافلة"},
+    "khaam-documentary": {"only": 1, "say": "وثائقي|documentary|قصة حقيقية|تاريخ"}, "khaam-styles": {"only": 1, "say": "ليش|لماذا|كيف يعمل"}, "khaam-cartoon": {"only": 1, "say": "كرتون|cartoon|وش تسوي|ماذا تفعل"},
+    "khaam-reminder": {"only": 1, "say": "تذكير|دعاء|حديث|ذكر الله|خاطرة"}, "khaam-motion": {"p": 1.4, "say": "إعلان|شرح|نصائح|درس|فكرة|كتاب"}, "sawweeha-race": {"only": 1, "say": "سباق|بطولة"},
+    "sawweeha-studio": {"only": 1, "say": "جريمة|محقق|لغز|سرقة|قصّاص"}, "sawweeha-cartoon": {"only": 1, "say": "history|تاريخ|خليفة|سلطان"}, "watch": {"only": 1, "say": "فيديو مرفق|النوع=\"video\""},
     "video-skill": {"only": 1, "say": "مونتاج|تقطيع|بودكاست|مقابلة|تسجيل|فيديو مرفق|النوع=\"video\""},
 }
 EN = {"قتال|معرك|ضرب|بطل|نينجا|مبارز": "fight action impact hit anticipation smear", "رعب|مخيف|شبح|ظلام": "horror suspense tension dark reveal", "حزن|وداع|رحيل|دموع": "emotional slow quiet hold", "ضحك|مضحك|كوميد": "comedy playful bounce overshoot", "شرح|كيف|لماذا|علم": "explainer diagram process step reveal", "أرقام|إحصا|مقارنة": "chart data number comparison", "تاريخ|قديم|وثائق": "documentary archive history timeline", "فضاء|كوكب|نجوم": "space cinematic scale", "سهم|تداول|استثمار|اقتصاد": "market risk thesis research"}
@@ -54,6 +61,7 @@ def licence(d):
     f = next((p for p in sorted(d.iterdir()) if p.is_file() and re.match(r"(?i)(licen[cs]e|copying)", p.name)), None); t = f.read_text("utf8", "ignore")[:9000].lower() if f else ""
     for k, n in (("attribution-noncommercial", "CC BY-NC"), ("gnu affero", "AGPL-3.0"), ("gnu general public", "GPL"), ("apache license", "Apache-2.0"), ("mozilla public", "MPL-2.0"), ("permission is hereby granted, free of charge", "MIT"), ("permission to use, copy, modify, and/or distribute", "ISC"), ("redistribution and use in source", "BSD"), ("creative commons", "Creative Commons")):
         if k in t: return n
+    if re.search(r"may not[^.]{0,160}(redistribut|publish|resell|sell|share)|(without|no)[^.]{0,40}(permission|resale)|do not[^.]{0,60}(redistribut|resell|republish)|غير مسموح|تبيع المهارة|تعيد نشر|إعادة نشر", t): return "مجانية لاستعمالك، ولا يُعاد نشرها"
     return "غير واضحة" if f else "بلا رخصة"
 
 
@@ -119,7 +127,23 @@ def install_file(name, data):
         b = io.BytesIO()
         with zipfile.ZipFile(b, "w") as z: z.writestr("SKILL.md", data[:600_000])
         data = b.getvalue()
+    else:  # الاسم المكتوب داخل المهارة أصدق من اسم الملف: «khaam-motion-2.0.4 (1).zip» هي khaam-motion
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                f = min((n for n in z.namelist() if n.lower().endswith("skill.md")), key=lambda n: n.count("/"), default=None); m = re.search(r"^name:\s*[\"']?([\w-]{2,50})[\"']?\s*$", z.read(f)[:4000].decode("utf8", "ignore"), re.M) if f else None
+                if m: meta.update(id=m[1].lower(), title=m[1])
+        except zipfile.BadZipFile: pass
     return _from_zip(data, meta)
+
+
+def add_text(sid, title, md, when=()):
+    """مهارة كتبها الاستوديو نفسه من فيديو تعلّم منه."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z: z.writestr("SKILL.md", md)
+    return _from_zip(b.getvalue(), {"id": sid, "url": "", "repo": "تعلّمها من فيديو", "title": title, **({"when": list(when)} if when else {})})
+
+
+def read(sid): f = _dir(sid) / "SKILL.md"; return f.read_text("utf8", "ignore")[:12000] if f.exists() else ""
 
 
 def installed():
@@ -153,6 +177,8 @@ STAGE_Q = {"concept": "story hook idea audience style choose treatment brief met
 tok = lambda s: re.findall(r"[a-z]{3,}|[\u0621-\u064a]{3,}", s.lower())
 
 
+CMD = re.compile(r"npx |npm |node \$|\$S/|\.mjs|pip install|winget|brew |unzip|\*\*send\*\*|API_KEY|PATH\b|--[a-z]{3,}")
+TALK = re.compile(r"Talk (in|short)|(his|user's|chat's) folder|messages? marked \*\*send|\*\*send\*\* [A-Z]|slash command|ثبّت المهارة")
 def chunks(sid, d):
     st = (d / "_alf.json").stat().st_mtime if (d / "_alf.json").exists() else 0
     if sid in _CACHE and _CACHE[sid][0] == st: return _CACHE[sid][1]
@@ -163,6 +189,7 @@ def chunks(sid, d):
             part = part.strip()
             for i in range(0, min(len(part), 7200), 1800):
                 p = part[i:i + 1800]
+                if len(CMD.findall(p)) > 2 or TALK.search(p): continue  # خطوات تثبيت وأوامر طرفية: لا تنفع المخرج
                 if len(p) > 40: w = tok(p); out.append((str(f.relative_to(d)), p, {x: w.count(x) for x in set(w)}, len(w)))
         if len(out) > 5000: break
     _CACHE[sid] = (st, out); return out
@@ -202,7 +229,7 @@ def choose(stage, brief, only=None, most=3):
         if not m.get("enabled") or (only and m["id"] not in only): continue
         cat = next((c for c in CATALOG if c["id"] == m["id"]), None)
         if stage not in (cat["stages"] if cat else ["concept", "script", "board"]): continue
-        w = WHEN.get(m["id"]) or {"p": 1.5, "say": ""}; hit = len(set(re.findall(w["say"], brief))) if w["say"] else 0
+        w = {"only": 1, "say": "|".join(re.escape(x) for x in m["when"])} if m.get("when") else WHEN.get(m["id"]) or {"p": 1.5, "say": ""}; hit = len(set(re.findall(w["say"], brief))) if w["say"] else 0
         if not w["say"]:  # مهارة أضفتها أنت: تُقاس بكلمات وصفها
             hit = len(set(tok(m.get("description", "") + " " + m.get("title", ""))) & set(tok(brief)))
         if w.get("only") and not hit and not only: continue

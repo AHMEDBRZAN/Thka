@@ -160,13 +160,19 @@ def stickman(br): return "\n\n" + guide("stickman") if stick(br) else ""
 
 MODES = {  # موضوع الفيديو أو أسلوبه ← الدليل الذي يقرؤه الكاتب والمخرج
     "history": re.compile(r"كرتون (ال)?تاريخ|تاريخ(ي|ية)? كرتون"),
+    "whatif": re.compile(r"(ماذا|شنو|وش|كيف|ايش|إيش) (يحدث |يصير |يصبح |سيحدث )?لو\b"),
+    "rule": re.compile(r"قانون (واحد|غريب|عجيب)|(مدينة|عالم|قرية|هالمدينة)[^.؟]{0,30}(قانون|يمنع|ممنوع|لا أحد (فيها|يستطيع)|كل من يكذب)"),
+    "evolve": re.compile(r"(كيف|شلون)[^.؟]{0,30}(تحو[ّ]?ل|يتحول|تتحول|تطور|صار|أصبح)"),
+    "city": re.compile(r"(تاريخ|قصة) (مدينة|بغداد|البصرة|الموصل|دمشق|القاهرة|دبي|الرياض)|مدينة[^.؟]{0,20}(عبر الزمن|قبل)|كيف كانت"),
+    "map": re.compile(r"خريط[ةه]|خرائط|رحل[ةه] |رحالة|ابن بطوطة|ابن جبير|حدود|أكبر[^.؟]{0,12}دول|دول[ةه]? (العالم|العرب|الخليج|أفريقيا|أوروبا)|قاف(لة|له)|طريق الحرير|نهر "),
     "evidence": re.compile(r"لغز|ألغاز|الغاز|جريم[ةه]|اختف(ى|ت|اء)|مفقود|تحقيق|غامض|غموض|سرق[ةه]|لوح[ةه] (ال)?أدل[ةه]"),
     "explainer": re.compile(r"(^|\s)(كيف|لماذا|ليش|شلون)\b|شرح|خطوات|نصائح|طريق[ةه] |أخطاء|عادات|الفرق بين"),
     "reminder": re.compile(r"تذكير|خاطر[ةه]|دعاء|أدعي[ةه]|حديث (شريف|نبوي|قدسي)|استغفار|أذكار")}
 def modes(br, con=None):
     t = f"{br.get('topic') or ''} {br.get('notes') or ''} {br.get('title') or ''}"; st = br.get("style") or (con or {}).get("style")
     M = [m for m, r in MODES.items() if (r.search(t) if m != "history" else st == "history" or not st and r.search(t))]
-    return [m for m in M if not ("reminder" in M and m in ("evidence", "explainer"))]
+    M = [m for m in M if not ("reminder" in M and m != "reminder" and m != "history") and not (m == "explainer" and {"whatif", "evolve"} & set(M))]
+    return M[:3]  # أكثر من ثلاثة أدلة يشتت الكاتب
 def mode_guides(br, con=None): return "".join("\n\n" + guide(m) for m in modes(br, con))
 
 
