@@ -351,8 +351,33 @@ def test_joints_keep_planted_foot_still(tmp_path):
     assert all(all(cast.file(i, f"{p}.webp") and f"pup:{i}:{p}" in cast.assets([i]) for i, x in cast.every().items() for p in (x.get("rig") or {}).get("parts", [])) for _ in [0])
     js = (config.ROOT / "engine/core.js").read_text("utf8").split("const FILM")[0] + (config.ROOT / "engine/puppet.js").read_text("utf8")
     (tmp_path / "t.js").write_text(js + f";const Q={json.dumps(m['rig']['side_leg'])},L=legLen(Q),D=1.28*L;" + """
-const w=[];for(let i=2;i<=11;i++){const q=i/30,s=step(q,0,L,Q);w.push(s[0]+q*D)}
-const bend=[];for(let i=0;i<40;i++){const s=step(i/40,0,L,Q);bend.push(reach(Q,s[0],L*.95-s[1])[1])}
+const w=[];for(let i=2;i<=11;i++){const q=i/30,s=pupStep(q,0,L,Q);w.push(s[0]+q*D)}
+const bend=[];for(let i=0;i<40;i++){const s=pupStep(i/40,0,L,Q);bend.push(pupReach(Q,s[0],L*.95-s[1])[1])}
 console.log(JSON.stringify([Math.max(...w)-Math.min(...w),Math.max(...bend),Math.min(...bend)]))""", "utf8")
     slide, hi, lo = json.loads(subprocess.run(["node", str(tmp_path / "t.js")], capture_output=True, text=True, check=True).stdout)
     assert slide < 1 and hi <= .01 and lo < -.6
+
+
+def test_stickman_lead_and_guide():
+    """طلب ستيك مان يجلب دليله وبطله ألوف، ولا يظهر ألوف وحده في القصص الأخرى."""
+    from studio import cast, director
+    m = cast.meta("alouf"); assert m["solo"] and {"wave", "sit", "lie", "cheer", "run"} <= set(m["v"]) and "face" in m["v"]["side"]
+    br = {"topic": "فيديو ستيك مان عن آخر الشهر", "style": ""}; assert director.stick(br) and "ألوف" in director.stickman(br)
+    assert not director.stick({"topic": "مات ألوف الجنود في المعركة"}) and not director.stick({"topic": "ستيك مان", "style": "noir"})
+    j = director.lead_stick({"characters": [{"id": "narrator"}, {"id": "a", "look": {"kind": "human"}}]}); assert j["characters"][1]["look"]["puppet"] == "alouf"
+    c = [{"id": f"k{i}", "voice": "m", "look": {"kind": "human", "scale": .7, "beard": "none", "hair": "#222222"}} for i in range(4)]; assert "alouf" not in {x["look"]["puppet"] for x in cast.assign(c)}
+
+
+def test_engine_names_do_not_collide_and_every_place_draws():
+    """ملفات المحرك تتشارك الأسماء: دالة باسم مكرر تعطل ما قبلها بصمت. وكل مكان يُرسم مع شخصية ذات مفاصل بلا خطأ."""
+    import collections, re
+    from studio import board, config
+    from studio.render import Stage
+    html = (config.ROOT / "engine/index.html").read_text("utf8"); names = [n for f in sorted((config.ROOT / "engine").glob("*.js")) if f.name in html for n in re.findall(r"(?m)^\s*(?:async )?function (\w+)", f.read_text("utf8"))]
+    assert not [n for n, k in collections.Counter(names).items() if k > 1]
+    b, _ = board.clean({"title": "t", "style": "stars", "characters": [{"id": "a", "name": "أ", "voice": "m", "look": {"kind": "puppet", "puppet": "alouf"}}], "scenes": [{"type": "story", "narration": "هذا مكان جميل جدا", "set": {"name": p}, "actors": [{"id": "a", "x": 50, "actions": [{"do": "walk", "to": 70}]}]} for p in board.SETS]}, style="stars")
+    f, _ = board.compile(b, [{"dur": 2, "words": [[.2 + i * .3, .45 + i * .3] for i in range(4)]}] * len(b["scenes"]), quality=360, end=False)
+    for s, p in zip(f["scenes"], board.SETS): s["set"] = {**s["set"], "name": p}
+    with Stage(f) as st:
+        for s in f["scenes"]: st.shot(s["start"] + 1)
+        assert not st.errors

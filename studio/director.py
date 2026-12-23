@@ -51,7 +51,7 @@ def _src(src): return "\n\n".join(f"[{i + 1}] {s['title']} ({s['url']})\n{s['tex
 
 
 def concept(br, src, mats, log):
-    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += stars(br) + lessons() + "\n\n" + guide("story"); past = channel.past()
+    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += stars(br) + lessons() + "\n\n" + guide("story") + stickman(br); past = channel.past()
     def chk(j):
         c = [x for x in j.get("concepts", []) if isinstance(x, dict) and x.get("title") and x.get("hook")]
         thin = [x["title"] for x in c if len([k for k in PLOT if len(words_of(board.text(x.get(k), 300))) >= 2]) < len(PLOT)]
@@ -152,6 +152,11 @@ def stars(br):
     return '\n\n# الممثلون المصوّرون (أسلوب stars)\nاختر الشخصيات منهم فقط، وضع معرّف الممثل في look.puppet و kind="puppet". اسم الشخصية في القصة حرّ. ارسم الأماكن بروح فيلم عائلي مجسّم.\n' + cast.guide() if br.get('style') == 'stars' else ''
 
 
+STICK = re.compile(r"ستيك ?مان|ستك ?مان|رجل العصا|شخصيات العصا|stick ?man|stick ?figure|«ألوف»|بطل\w* ألوف|شخصية ألوف|\balouf\b", re.I)
+def stick(br): return bool(STICK.search(f"{br.get('topic') or ''} {br.get('notes') or ''} {br.get('title') or ''} {(br.get('script') or '')[:600]}")) and br.get("style") in (None, "", "stars")
+def stickman(br): return "\n\n" + guide("stickman") if stick(br) else ""
+
+
 def lessons():
     """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
     from . import memory
@@ -167,7 +172,7 @@ def style_note(style):
 
 
 def script(br, con, src, mats, log):
-    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + guide("story"); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
+    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + guide("story") + stickman(br); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
     def chk(j):
         S = [x for x in j.get("lines", []) if isinstance(x, dict) and board.text(x.get("say"))]
         n = sum(len(words_of(x["say"])) for x in S); j["lines"] = S
@@ -186,8 +191,15 @@ def script(br, con, src, mats, log):
     return j
 
 
+def lead_stick(j):
+    """في فيديو الستيك مان يكون البطل «ألوف» ولو نسيه المخرج."""
+    C = [c for c in j.get("characters") or [] if isinstance(c, dict) and c.get("id") != "narrator"]
+    if C and not any((c.get("look") or {}).get("puppet") == "alouf" for c in C): C[0]["look"] = {**(C[0].get("look") or {}), "kind": "puppet", "puppet": "alouf"}
+    return j
+
+
 def storyboard(br, con, scr, mats, log, tick=None):
-    docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += stars(br) + lessons(); L, out, cast = scr["lines"], [], json.loads(json.dumps((br.get("_saga") or {}).get("cast") or []))
+    docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += stars(br) + lessons() + stickman(br); L, out, cast = scr["lines"], [], json.loads(json.dumps((br.get("_saga") or {}).get("cast") or []))
     if docu: g += "\n\n" + guide("documentary")
     g += style_note(br.get("style") or con.get("style"))
     batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}
@@ -196,6 +208,7 @@ def storyboard(br, con, scr, mats, log, tick=None):
         if tick: tick(f"أوزّع المشاهد والحركة {n + 1}/{len(batch)}", .62 + .26 * n / len(batch))
         def chk(j, part=part, n=n):
             if cast: j["characters"] = cast
+            elif stick(br): lead_stick(j)
             b, fx = board.clean(j, style=br.get("style") or None); said = {norm(w) for s in b["scenes"] for w in words_of(s["narration"])}; want = [norm(w) for x in part for w in words_of(x["say"])]; miss = [w for w in want if w not in said]
             if len(miss) > len(want) * .25: raise ValueError(f"أسقطت جزءاً من النص المنطوق. انقل كل الجمل حرفياً إلى narration. كلمات ناقصة: {' '.join(miss[:15])}")
             own = set(want); keep = [s for s in b["scenes"] if not words_of(s["narration"]) or sum(norm(w) in own for w in words_of(s["narration"])) >= .6 * len(words_of(s["narration"]))]

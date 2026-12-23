@@ -59,7 +59,7 @@ def assign(chars):
         l = c["look"]
         if c["id"] == "narrator" or l.get("puppet"): continue
         k = l["kind"]; age = "robot" if k == "robot" else "animal" if k not in ("human", "shadow") else "child" if l["scale"] < .87 else "old" if l["beard"] == "long" or l["hair"].lower() in ("#ffffff", "#d8d4cc", "#e8e4da") else "adult"
-        def far(i): m = every()[i]; return (i in used, m["voice"] != c["voice"], m["age"] != age, m["age"] not in ("child", "adult"), k in ("fox", "wolf", "dog") and i != "fox", k == "dino" and i != "dragon")
+        def far(i): m = every()[i]; return (bool(m.get("solo")), i in used, m["voice"] != c["voice"], m["age"] != age, m["age"] not in ("child", "adult"), k in ("fox", "wolf", "dog") and i != "fox", k == "dino" and i != "dragon")
         if every(): l["puppet"] = min(every(), key=far); l["kind"] = "puppet"; used.add(l["puppet"])
     return chars
 
