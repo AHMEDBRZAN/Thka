@@ -316,8 +316,8 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 y["w"].insert(0, x["w"].pop()); t9 = x["s"].pop(); y["s"].insert(0, t9); m9 = len(x["w"]); y["k"] = [k + 1 for k in y["k"]] + ([0] if m9 in x["k"] else []); x["k"] = [k for k in x["k"] if k != m9]; x["b"] = y["a"] = round(t9 - .06, 3)
         vox.append({"file": v.get("file"), "start": t0 + lead, "words": [[t0 + lead + a, t0 + lead + z] for a, z in T]}); scenes.append(q); t0 += dur
     if end: scenes.append({"type": "end", "start": round(t0, 4), "dur": 3.2, "transition": "fade", "sfx": [{"name": "bell", "a": .3, "gain": .35}], "noCaptions": True}); t0 += 3.2
-    assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups))
-    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": "cartoon" if b["style"] == "stars" else b["style"], "puppets": {i: cast.meta(i) for i in pups}, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
+    assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups)); th = cast.things(b) if pups or b["style"] == "stars" else {}; assets.update({"thing:" + n: f"/things/{n}.webp" for n in th})
+    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": "cartoon" if b["style"] == "stars" else b["style"], "puppets": {i: cast.meta(i) for i in pups}, "things": th, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
 
 
 def np_ceil(t, beat):

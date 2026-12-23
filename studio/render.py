@@ -59,6 +59,7 @@ class Stage:
         elif path.startswith("/engine/"): f = config.ROOT / "engine" / pathlib.PurePosixPath(path).name
         elif path.startswith("/fonts/"): f = config.font_file("bold" in path)
         elif path.startswith("/cast/"): f = cast.file(*path[6:].split("/", 1)) if path.count("/") == 3 else None
+        elif path.startswith("/things/"): f = config.ROOT / "things" / pathlib.PurePosixPath(path).name
         elif path == "/logo": f = next((p for p in (config.DATA / "logo.png", config.ROOT / "assets/channel/logo.png") if p.exists()), None)
         elif path.startswith("/p/"):
             q = (self.folder / path[3:]).resolve()

@@ -270,3 +270,9 @@ def test_places_need_no_quota(monkeypatch):
     for st, mode in (("stars", "auto"), ("cartoon", "ai")):  # النجوم دائماً، وغيرهم حين تنتهي الحصة
         b = board.clean({**_bd(), "style": st})[0]; p = pl.create({"topic": "x", "board": b, "voice": "none", "aspect": "9:16"}); w = pl.Job(p["id"]).dir / "work"; w.mkdir()
         im, cr = pl.Job(p["id"]).art(b, {**p["brief"], "images": mode}, [{"dur": 2}], w, config.settings(), 1080, 1920, []); assert "place_village_day_p" in im[0] and cr[0]["hz"] == .5 and (w / im[0].split("/")[-1]).exists()
+
+
+def test_solid_things_replace_flat_ones(tmp_path):
+    n = list(cast.THINGS); b, _ = board.clean({"title": "x", "style": "stars", "characters": [{"id": "a", "look": {"puppet": "fox"}}], "scenes": [{"type": "story", "narration": "", "set": {"name": "village", "time": "day"}, "actors": [{"id": "a", "x": 20}], "props": [{"name": k, "x": 70}]} for k in n]}); b["scenes"] = b["scenes"][:60]
+    f, _ = board.compile(b, [voice.caption("")] * len(b["scenes"]), aspect="9:16", quality=360); assert set(f["things"]) == set(n) and "things" in f and not board.compile(_bd(), [voice.caption("سار سعد")])[0]["things"]
+    with render.Stage(f, tmp_path) as st: st.shot(1); st.shot(f["dur"] / 2); assert not st.errors and not st.warnings

@@ -30,11 +30,11 @@ dragon: لا! سأحرق القرية كلها. :: -ahmed ; dragon@68< scared ; 
 salem: اسمع يا صغيري. النار التي تخيفك، هي نفسها التي تخبز الخبز. :: salem@36 happy ; dragon@68< curious ; *snow ; ~medium.salem.push ; =نفسها
 salem: لا تنفخ بقوة. تنفّس كأنك تهمس بسرّ. :: salem@36 happy ; dragon@68< worried ; *snow ; ~close.salem.push ; =تهمس
 ر: أغمض تنّون عينيه، وتذكّر العصفور. ثم نفخ نفخة صغيرة، كالهمسة. :: -salem ; dragon@34 determined roar#نفخ ; *snow ; ~medium.dragon.push ; !whoosh#نفخ ; =كالهمسة
-ر: واشتعل الفرن! :: dragon@34 surprised ; +oven@84*1.2 ; *snow ; *embers ; ~wide.dragon.push ; !success#الفرن ; =الفرن
+ر: واشتعل الفرن! :: dragon@34 surprised ; +oven@84*.95 ; *snow ; *embers ; ~wide.dragon.push ; !success#الفرن ; =الفرن
 laila: فعلتها يا تنّون! :: -prop:oven ; laila@62< happy cheer ; dragon@34 surprised ; *embers ; ~medium.laila.push ; =فعلتها
 dragon: لم أحرق أحداً؟ :: dragon@34 curious ; laila@62< happy ; *embers ; ~close.dragon.push ; =أحداً
 ahmed: بل أدفأتنا جميعاً. :: -laila ; ahmed@64< happy ; dragon@34 happy ; *embers ; ~medium.ahmed.push ; =أدفأتنا
 @ village night warm | old stone village square at night, warm glowing windows, tall houses, light snow on roofs
-ر: تلك الليلة نامت القرية دافئة. ومن يومها، صار للفرن حارس صغير. :: dragon@40 happy ; +oven@80*1.2 ; *embers ; ~wide.dragon.push ; =حارس
+ر: تلك الليلة نامت القرية دافئة. ومن يومها، صار للفرن حارس صغير. :: dragon@40 happy ; +oven@80*.95 ; *embers ; ~wide.dragon.push ; =حارس
 salem: ما تخاف منه في نفسك يا بني، قد يكون ما يحتاجه الناس منك. :: salem@68< happy ; dragon@36 happy ; -prop:oven ; ~medium.salem.push ; =يحتاجه
-ر: وفي الربيع، عاد العصفور، وبنى عشّه فوق الفرن الدافئ. :: -salem ; dragon@40 happy look.up ; +oven@80*1.2 ; ~medium.dragon.pull ; =عاد
+ر: وفي الربيع، عاد العصفور، وبنى عشّه فوق الفرن الدافئ. :: -salem ; dragon@40 happy look.up ; +oven@80*.95 ; ~medium.dragon.pull ; =عاد
