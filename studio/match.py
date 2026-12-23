@@ -194,7 +194,7 @@ def cuts(s, dur, stops, wide=False):
     cam = s["camera"]
     if s["type"] != "story": return cam
     ids = [a["id"] for a in s["actors"]]; sp = s.get("speaker") if s.get("speaker") in ids else None
-    look = [n for n, _, _ in things(s) if n in {p["name"] for p in s["props"]} and n not in ("rails", "lake", "bridge")]
+    have = [p["name"] for p in s["props"]]; look = [n if n in have else next((h for h in have if h.endswith(n)), None) for n, _, _ in things(s) if n not in ("rails", "lake", "bridge")]; look = [n for n in dict.fromkeys(look) if n]  # الفرن المذكور قد يكون «فرناً مطفأً» أو «فرناً عليه عش»
     blow = next(((a, z) for a in s["actors"] for z in a["actions"] if z["do"] in ("punch", "kick", "power")), None)
     if blow and len(cam) < 3 and dur > 2.6 and (hit := blow[1]["a"] + (.4 if blow[1]["do"] != "power" else .9)) < dur - .5:  # هدوء، وجه، قبضة، ضربة، ثم أثرها
         me = blow[0]["id"]; other = next((i for i in ids if i != me), me); q = [{"a": 0, "shot": "wide", "move": "push"}]
@@ -220,7 +220,7 @@ def cuts(s, dur, stops, wide=False):
     who = sp or max(s["actors"], key=lambda a: len(a["actions"]))["id"] if ids else None; other = next((i for i in ids if i != who), None); seq = []
     if sp: seq = [{"shot": "medium", "target": sp}, {"shot": "close", "target": sp}] + ([{"shot": "close", "target": other}] if other and dur > 7 else [])
     else:
-        seq = ([{"shot": "medium", "target": who}] if who else []) + [{"shot": "close", "prop": n} for n in look[:1]] + ([{"shot": "close", "target": who}] if who else []) + ([{"shot": "medium", "target": other}] if other else []) + [{"shot": "wide", "target": None}]
+        seq = [{"shot": "close", "prop": n} for n in look[-1:]] + ([{"shot": "medium", "target": who}] if who else []) + ([{"shot": "close", "target": who}] if who else []) + ([{"shot": "medium", "target": other}] if other else []) + [{"shot": "wide", "target": None}]
         if len(seq) == 1: seq = [{"shot": "medium", "target": None}, {"shot": "wide", "target": None}]
     out, k = [], 0; edge = [c["a"] for c in C] + [dur]
     for j, c in enumerate(C):

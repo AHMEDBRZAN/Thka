@@ -282,3 +282,8 @@ def test_short_scene_never_freezes_a_character():
     b, _ = tales.build(tales.every()["dragon"], 0); V = [{"file": None, "dur": voice.silent(s["narration"])[1], "words": voice.silent(s["narration"])[0], "engine": "caption"} for s in b["scenes"]]
     f, _ = board.compile(b, V, aspect="9:16", fps=24, quality=720, brand={"name": "ألف"})
     assert all(a["actions"] for s in f["scenes"] for a in s.get("actors", []) if s["dur"] > 1.4) and "coldoven" in f["things"]
+
+
+def test_camera_shows_what_the_narrator_names():
+    s = {"type": "story", "narration": "عاد العصفور وبنى عشه فوق الفرن الدافئ", "actors": [{"id": "a", "x": 40, "actions": []}], "props": [{"name": "nestoven", "x": 80}], "camera": [{"a": 0, "shot": "wide", "target": "a", "move": "push"}]}
+    c = match.cuts(s, 7, []); assert c[1].get("prop") == "nestoven"
