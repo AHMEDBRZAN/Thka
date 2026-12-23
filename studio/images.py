@@ -40,6 +40,16 @@ def backdrop_prompt(prompt, place, when, props=(), old=False):
     return f"empty background scenery: {', '.join(ok[:4]) or PLACE.get(place, place)}, {'' if ok and place == 'city' else PLACE.get(place, place)}, {WHEN.get(when, '')}, " + ("eye-level wide view, large empty flat ground across the lower third, deserted, nobody" if old else f"wide shot from adult eye level, horizon exactly at mid height, doors and furniture at human scale{'' if place in INDOOR else ', buildings and trees rise far above eye level'}, clear empty flat ground in front, deserted, nobody")
 
 
+PLACES = lambda: config.ROOT / "places"
+NEAR = {"alley": "village", "station": "city", "office": "library", "lab": "classroom", "spaceship": "space", "stage": "palace", "sea": "shore"}
+def place(name, when, asp):
+    """مكان مجسّم جاهز داخل النظام: لا يحتاج إنترنت ولا حصة، وأفقه عند العين تماماً."""
+    n = NEAR.get(name, name); o = "p" if asp == "9:16" else "l"
+    for t in ({"dawn": "dusk", "storm": "night"}.get(when, when), "night", "day"):
+        if (f := PLACES() / f"{n}_{t}_{o}.webp").is_file(): return f
+    return None
+
+
 def horizon(path):
     """أين خط الأفق في الخلفية؟ (0 أعلى الصورة، 1 أسفلها). عليه تُضبط أحجام الناس."""
     from . import llm

@@ -268,6 +268,14 @@ class Job:
                 except (ApiError, OSError, KeyError, subprocess.SubprocessError) as e: self.log(str(e))
         # خلفية واحدة لكل مكان. المرفوضة تُعاد وحدها بوصف أبسط، والمقبولة تبقى
         spots = self.spots(S, imgs)
+        def ready(sp, ix):
+            f = images.place(*sp, br["aspect"])
+            if f:
+                g = w / f"place_{f.stem}.webp"; g.exists() or shutil.copy(f, g)
+                for i in ix: imgs[i] = f"/p/work/{g.name}"; cr[i] = {"source": "أماكن الاستوديو المجسّمة", "license": "صُنعت لهذا النظام", "provider": "places", "ai": False, "hz": .5}
+            return bool(f)
+        if b["style"] == "stars" and mode != "ai":  # الممثلون المجسّمون في أماكن مجسّمة، والصور المولّدة عند الطلب فقط
+            spots = {sp: ix for sp, ix in spots.items() if not ready(sp, ix)}
         if spots and (mode == "ai" or (mode == "auto" and keyed)) and b["style"] not in board.PLAIN:
             got = {}; kin = self.kin(br, b["style"])
             def borrow(sp, x, k): f = w / f"{k}.jpg"; shutil.copy(x[2], f); config.write_json(f.with_suffix(".json"), x[3]); got[sp] = (f, x[3])
@@ -295,6 +303,7 @@ class Job:
                 for sp in got:
                     for i in spots[sp]: imgs[i] = f"/p/work/{got[sp][0].name}"; cr[i] = got[sp][1]
                 if done < total: self.log(f"{total - done} مشاهد خلفيتها مرسومة بالكود")
+            elif b["style"] not in ("documentary", "noir") and all(images.place(*sp, br["aspect"]) for sp in spots): [ready(sp, ix) for sp, ix in spots.items()]; self.log("انتهت حصة الصور؛ استعملت أماكن الاستوديو المجسّمة بدل الرسم المسطّح")
             elif got or spots: self.log("أغلب الخلفيات لم تتوفر؛ رسمتها كلها بالكود ليبقى الأسلوب واحداً")
         return imgs, cr
 

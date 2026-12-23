@@ -258,3 +258,15 @@ def test_new_character_from_picture(monkeypatch, tmp_path):
     Image.effect_noise((500, 900), 200).convert("RGB").save(tmp_path / "n.png")
     with pytest.raises(net.ApiError): cast.add(tmp_path / "n.png", "س", "m", "child", print)
     with pytest.raises(net.ApiError): cast.remove("fox")
+
+
+def test_places_need_no_quota(monkeypatch):
+    from studio import pipeline as pl, images
+    from PIL import Image
+    for n in ("village", "forest", "alley", "office", "sea", "cave", "stage"):
+        for t in board.TIMES:
+            for a in ("9:16", "16:9", "1:1"): f = images.place(n, t, a); assert f and Image.open(f).size[0 if a == "9:16" else 1] >= 1000
+    monkeypatch.setattr(images, "get", lambda *a, **k: None)
+    for st, mode in (("stars", "auto"), ("cartoon", "ai")):  # النجوم دائماً، وغيرهم حين تنتهي الحصة
+        b = board.clean({**_bd(), "style": st})[0]; p = pl.create({"topic": "x", "board": b, "voice": "none", "aspect": "9:16"}); w = pl.Job(p["id"]).dir / "work"; w.mkdir()
+        im, cr = pl.Job(p["id"]).art(b, {**p["brief"], "images": mode}, [{"dur": 2}], w, config.settings(), 1080, 1920, []); assert "place_village_day_p" in im[0] and cr[0]["hz"] == .5 and (w / im[0].split("/")[-1]).exists()

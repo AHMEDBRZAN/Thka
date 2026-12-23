@@ -64,7 +64,7 @@ class Stage:
             q = (self.folder / path[3:]).resolve()
             if q.is_relative_to(self.folder): f = q
         if f and f.is_file():
-            route.fulfill(status=200, body=f.read_bytes(), content_type=mimetypes.guess_type(f.name)[0] or "application/octet-stream",
+            route.fulfill(status=200, body=f.read_bytes(), content_type=("image/webp" if f.suffix == ".webp" else mimetypes.guess_type(f.name)[0]) or "application/octet-stream",
                           headers={"access-control-allow-origin": "*"})
         else: route.fulfill(status=404, body="")
 
