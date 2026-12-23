@@ -10,6 +10,18 @@ from hy3dgen.shapegen.pipelines import instantiate_from_config, retrieve_timeste
 
 SUB, RES, FACES = "hunyuan3d-dit-v2-mini-turbo", 192, 44000; OUT = pathlib.Path(sys.argv[1]); TMP = OUT / "_tmp"; TMP.mkdir(parents=True, exist_ok=True); T0 = time.time()
 say = lambda m: print(f"[{time.time() - T0:5.0f}s] {m}", flush=True)
+try: open("/proc/self/oom_score_adj", "w").write("1000")  # إن ضاقت الذاكرة يُغلق النحت لا الاستوديو
+except OSError: pass
+
+
+def rest():
+    """فيديو صاحب القناة أولاً: إن كان الاستوديو يعمل نخرج، ويعيدنا cast.sh بعد انتهائه."""
+    import urllib.request
+    try: busy = any(p["status"] in ("working", "queued") for p in json.load(urllib.request.urlopen("http://127.0.0.1:7860/api/projects", timeout=20)))
+    except Exception: busy = False
+    if busy: say("الاستوديو يصنع فيديو، أنتظره"); sys.exit(75)
+
+
 CAST = pathlib.Path(__file__).resolve().parent.parent / "cast"
 
 
@@ -49,22 +61,23 @@ def field(a, q):
     return G
 
 
+rest()
 with torch.inference_mode():
     need = [k for k in jobs if not (TMP / f"{k}.z").exists()]
     if any(not (TMP / f"{k}.c").exists() for k in need):
         c = part("conditioner", True); [e.set_attn_implementation("sdpa") for e in c.modules() if hasattr(e, "set_attn_implementation")]; proc = instantiate_from_config(cfg["image_processor"])
-        for k in need: x = proc(jobs[k]()); torch.save(c(image=x["image"], mask=x["mask"]), TMP / f"{k}.c"); say(f"فهمت {k}")
+        for k in [k for k in need if not (TMP / f"{k}.c").exists()]: rest(); x = proc(jobs[k]()); torch.save(c(image=x["image"], mask=x["mask"]), TMP / f"{k}.c"); say(f"فهمت {k}")
         del c; gc.collect()
     if need:
         m = part("model"); v = cfg["vae"]["params"]
         for k in need:
             cond = torch.load(TMP / f"{k}.c"); sch = instantiate_from_config(cfg["scheduler"]); ts, _ = retrieve_timesteps(sch, 5, "cpu", sigmas=np.linspace(0, 1, 5)); torch.manual_seed(7); z = torch.randn(1, v["num_latents"], v["embed_dim"])
-            for t in ts: z = sch.step(m(z, t.expand(1).float() / sch.config.num_train_timesteps, cond, guidance=torch.tensor([5.])), t, z).prev_sample
+            for t in ts: rest(); z = sch.step(m(z, t.expand(1).float() / sch.config.num_train_timesteps, cond, guidance=torch.tensor([5.])), t, z).prev_sample
             torch.save(z, TMP / f"{k}.z"); say(f"نحتّ {k}")
         del m; gc.collect()
     a = part("vae"); import trimesh, pymeshlab; from skimage.measure import marching_cubes
     for k in jobs:
-        G = field(a, a(torch.load(TMP / f"{k}.z") / a.scale_factor)); V, F, _, _ = marching_cubes(G, 0.); mesh = trimesh.Trimesh(V / RES * 2.02 - 1.01, F[:, ::-1])
+        rest(); G = field(a, a(torch.load(TMP / f"{k}.z") / a.scale_factor)); V, F, _, _ = marching_cubes(G, 0.); mesh = trimesh.Trimesh(V / RES * 2.02 - 1.01, F[:, ::-1])
         P = max(mesh.split(only_watertight=False), key=lambda p: len(p.faces)); mesh = P if len(P.faces) > .5 * len(mesh.faces) else mesh
         s = pymeshlab.MeshSet(); s.add_mesh(pymeshlab.Mesh(mesh.vertices, mesh.faces)); s.apply_coord_taubin_smoothing(stepsmoothnum=6); s.meshing_decimation_quadric_edge_collapse(targetfacenum=FACES, preservenormal=True); q = s.current_mesh()
         mesh = trimesh.Trimesh(q.vertex_matrix().astype(np.float32), q.face_matrix()); mesh.fix_normals(); mesh.export(TMP / f"{k}.glb"); (TMP / f"{k}.glb").rename(OUT / f"{k}.glb"); say(f"تم {k}: {len(mesh.vertices)} نقطة، {len(mesh.faces)} وجه")
