@@ -11,7 +11,7 @@ function gait(x,x0,v,d,run){const D=DLEN*(1+run*.55),ph=((x-x0)*d/D%1+1)%1,w=ES(
 const EMO={neutral:{},happy:{eye:{open:.95,brow:.5},mouth:{w:22,c:1.4}},sad:{eye:{open:.78,brow:.1,ang:-.8},mouth:{w:13,c:-1},tilt:.12},cry:{eye:{open:.5,brow:.1,ang:-1,tear:1},mouth:{w:15,c:-1.2,open:.12},tilt:.16},angry:{mark:'vein',eye:{open:.8,brow:-.4,ang:-1.1*-1},mouth:{w:14,c:-.9}},scared:{mark:'sweat',eye:{open:1.34,pupil:.52,brow:1.4,ang:-.6},mouth:{w:13,open:.55}},surprised:{mark:'excl',eye:{open:1.36,pupil:.7,brow:1.6},mouth:{w:11,open:.75}},proud:{eye:{open:.8,brow:.5},mouth:{w:19,c:1.1},tilt:-.1},shy:{eye:{open:.72,brow:.5,ang:-.5},mouth:{w:9,c:.8},tilt:.16},smug:{eye:{open:.58,brow:.4,ang:.3},mouth:{w:17,c:1.2},tilt:.06},worried:{mark:'sweat',eye:{open:1,brow:.6,ang:-.9},mouth:{w:12,c:-.8}},curious:{eye:{open:1.12,brow:.8},mouth:{w:10,c:.3},tilt:.1},tired:{mark:'gloom',eye:{open:.45,brow:-.2,ang:-.3},mouth:{w:12,c:-.4},tilt:.08},determined:{eye:{open:.86,brow:-.2,ang:.6},mouth:{w:15,c:.1}}};
 const mixo=(a,b,u)=>{const r={...a};for(const k in b)r[k]=typeof b[k]=='number'?lerp(a[k]??(k=='open'&&a===r?1:k=='pupil'?1:0),b[k],u):b[k];return r};
 class Actor{
- constructor(d,look,X,dur){this.d=d;this.L={...LOOK0,...look};this.s=this.L.scale||1;this.kind=look.kind||'human';const s=this.s;let x=X(d.x??50)/s,t0=0;this.xk=[[0,x]];let dir=d.dir=='left'?-1:1;this.dk=[[0,dir]];this.runs=[];this.dashes=[];this.moves=[];this.acts=[];
+ constructor(d,look,X,dur){this.d=d;this.L={...LOOK0,...look};this.kind=look.kind||'human';const pm=this.kind=='puppet'&&FILM.puppets?.[look.puppet];this.s=(this.L.scale||1)*(pm?pm.h/560:1);const s=this.s;let x=X(d.x??50)/s,t0=0;this.xk=[[0,x]];let dir=d.dir=='left'?-1:1;this.dk=[[0,dir]];this.runs=[];this.dashes=[];this.moves=[];this.acts=[];
   const face=(t,q,quick)=>{if(q!=dir){this.dk.push([Math.max(this.dk.at(-1)[0]+.001,t-.12),dir],[Math.max(this.dk.at(-1)[0]+.002,t+(quick?.26:.62)),q]);dir=q}};
   for(const a of (d.actions||[]).slice().sort((p,q)=>p.a-q.a)){let to=a.to;
    if(a.do=='enter'){const L=a.from!='right';x=X(L?-22:122)/s;this.xk=[[0,x]];dir=L?1:-1;this.dk=[[0,dir]];to=a.to??(d.x??(L?35:65))}
@@ -25,6 +25,7 @@ class Actor{
  wx(t){return this.X(t)*this.s}
  draw(t,env,film){const s=this.s;c.save();if(this.d.ghost)c.globalAlpha=.5+.08*S(t*3);c.scale(s,s);if(this.d.y)c.translate(0,-this.d.y/s);
   const x=this.X(t),v=(this.X(t+.02)-this.X(t-.02))/.04,run=this.runs.reduce((m,r)=>Math.max(m,winU(t,r[0],r[1],.25,.25)),0);
+  if(this.kind=='puppet'){puppet(this,x,v,t,run,env);c.restore();return}
   if(this.kind!='human'&&this.kind!='shadow'){beast(this,x,v,t,run,env);c.restore();return}
   const hp=this.hop&&t>this.hop[0]&&t<this.hop[1]?S(P(t,this.hop[0],this.hop[1])*PI):0,turn=K(t,this.dk),dir=turn>=0?1:-1,g=gait(x,this.x0,hp?0:v,dir,run);
   const m=md(),hs=HIP0()/257,ts=m.tor,xs=m.leg<.7?.7:1,lean=(.07*g.w+.2*run)*dir,hip=257*hs-19*g.w*hs+g.bob-10*run,sx=x+S(lean)*150*ts,sy=-hip-150*ts;

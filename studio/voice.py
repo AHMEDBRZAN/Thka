@@ -243,7 +243,7 @@ def speak(text, out, *, engine="auto", name="auto", rate="+0%", gender=None, pit
 
 def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dialect="msa", mood=None, log=print, tick=None):
     """كل أسطر الفيديو بخدمة واحدة من أوله إلى آخره. إن نفد حدها في المنتصف أعيد الفيديو كله بالتالية، فلا يتبدل صوت الراوي."""
-    from . import memory
+    from . import cast, memory
     folder = pathlib.Path(folder); C = {c["id"]: c for c in chars}; best = []
     for e in voices.chain(want, engine):
         if not COOL.ready("tts:" + e): continue
@@ -252,7 +252,7 @@ def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dia
             if tick: tick(i, e)
             t = memory.voiced(l["text"])  # ما صُحح نطقه مرة يُنطق صحيحاً دائماً
             if not words_of(t): out.append(caption(t)); continue
-            c = C.get(l.get("speaker")); nm = who[c["id"]] if c else nar; look = c["look"] if c else None
+            c = C.get(l.get("speaker")); nm = who[c["id"]] if c else nar; look = cast.as_look(c) if c else None
             st = voices.style(dialect, emotion=l.get("emotion"), mood=mood, look=look, narrator=not c, first=i == 0); sm = ton[c["id"]] if c else 0; rt = voices.pace(rate, l.get("emotion")) if c and e != "gemini" else rate
             key = hashlib.sha1(json.dumps([t, nm, rt, st if e == "gemini" else sm if e == "edge" else [sm, dialect] if e == "hamsa" else sm or ""] + ([l["take"]] if l.get("take") else []), ensure_ascii=False).encode()).hexdigest()[:14]; f = folder / f"v_{key}.wav"; v = config.read_json(folder / f"v_{key}.json")
             if not v or not f.exists():

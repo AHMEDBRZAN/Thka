@@ -10,7 +10,7 @@ def fresh(tmp_path, monkeypatch):
 
 
 def test_every_tale_is_whole():
-    T = tales.every(); assert len(T) == 12 and sum(len(t["parts"]) for t in T.values()) == 18
+    T = tales.every(); assert len(T) == 13 and sum(len(t["parts"]) for t in T.values()) == 19
     for t in T.values():
         assert t["style"] in board.STYLES and t["music"] in audio.MOODS and t["lesson"] and t["from"] and t["about"]; N = len(t["parts"])
         for k, p in enumerate(t["parts"]):
@@ -85,7 +85,7 @@ def test_own_idea_in_parts(monkeypatch):
 
 def test_story_routes():
     from studio import server
-    c = server.app.test_client(); H = {"Origin": "http://localhost", "Host": "localhost"}; L = c.get("/api/stories", headers=H).get_json(); assert len(L) == 12 and L[0]["parts"][0]["text"][3][0] == "نور"
+    c = server.app.test_client(); H = {"Origin": "http://localhost", "Host": "localhost"}; L = c.get("/api/stories", headers=H).get_json(); assert len(L) == 13 and L[0]["parts"][0]["text"][3][0] == "نور"
 
 
 def test_crash_resumes_alone(monkeypatch):

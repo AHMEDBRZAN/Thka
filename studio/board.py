@@ -1,11 +1,11 @@
 """لوحة الفيديو: المفردات المسموحة، تصحيح ما يكتبه الذكاء، ثم تحويلها إلى فيلم بتوقيت دقيق."""
 from __future__ import annotations
 import datetime, difflib, re
-from . import match
+from . import match, cast
 from .voice import norm, words_of, silent
 from .audio import SFX, MOODS
 
-STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي", "chibi": "تشيبي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "neon": "نيون", "hologram": "هولوغرام", "blueprint": "مخطط هندسي"}
+STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي", "chibi": "تشيبي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "neon": "نيون", "hologram": "هولوغرام", "blueprint": "مخطط هندسي", "stars": "نجوم مجسّمة"}
 PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
 SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley".split()
 TIMES = "day dusk night dawn storm".split()
@@ -18,7 +18,7 @@ HATS = "none hijab ghutra turban tarboosh cap crown helmet warrior".split()
 HAIRS = "short spiky long curly bun bald ponytail bob wavy braid".split()
 BEARDS = "none short long mustache".split()
 SKINS = "light medium tan brown dark".split()
-KINDS = "human cat dog wolf fox lion horse camel sheep cow elephant dino bird robot shadow".split()
+KINDS = "human cat dog wolf fox lion horse camel sheep cow elephant dino bird robot shadow puppet".split()
 TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup".split()
 CLOSE = "lock watch telephone typewriter letter key camera footprints hook".split()
 SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane orbit dutch crash handheld".split()
@@ -30,7 +30,7 @@ ALIAS = {"market": "village", "old_city": "village", "baghdad": "village", "beac
          "fear": "scared", "shocked": "surprised", "excited": "happy", "confident": "proud", "embarrassed": "shy", "hit": "punch", "attack": "punch", "charge": "power", "rotate": "spin", "twirl": "spin", "sprint": "dash", "giggle": "laugh", "jacket": "coat", "sweater": "hoodie", "explosion": "impact", "electricity": "energy", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "deer": "horse", "tiger": "lion", "rabbit": "cat", "bear": "lion"}
 
 SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music":"{'|'.join(MOODS)}",
-"characters":[{{"id":"latin_id","name":"اسم","voice":"m|f","look":{{"kind":"{'|'.join(KINDS)}","skin":"{'|'.join(SKINS)}","hair":"#hex","hairStyle":"{'|'.join(HAIRS)}","outfit":"{'|'.join(OUTFITS)}","top":"#hex","pants":"#hex","hat":"{'|'.join(HATS)}","hatColor":"#hex","beard":"{'|'.join(BEARDS)}","glasses":false,"lashes":false,"eyes":"#hex لون العينين","stripes":false,"aura":"#hex لون الطاقة، اختياري","scale":1.0,"color":"#hex للحيوان"}}}}],
+"characters":[{{"id":"latin_id","name":"اسم","voice":"m|f","look":{{"kind":"{'|'.join(KINDS)}","skin":"{'|'.join(SKINS)}","hair":"#hex","hairStyle":"{'|'.join(HAIRS)}","outfit":"{'|'.join(OUTFITS)}","top":"#hex","pants":"#hex","hat":"{'|'.join(HATS)}","hatColor":"#hex","beard":"{'|'.join(BEARDS)}","glasses":false,"lashes":false,"eyes":"#hex لون العينين","stripes":false,"aura":"#hex لون الطاقة، اختياري","scale":1.0,"color":"#hex للحيوان","puppet":"في أسلوب stars فقط: معرّف ممثل من قائمة الممثلين المصوّرين"}}}}],
 "scenes":[{{"type":"story","narration":"النص المنطوق","speaker":"narrator|id","set":{{"name":"{'|'.join(SETS)}","time":"{'|'.join(TIMES)}"}},
 "actors":[{{"id":"latin_id","x":30,"dir":"right|left","carry":"أداة يحملها طوال المشهد، اختياري","ghost":false,"emotion":"{'|'.join(EMOTIONS)}","actions":[{{"do":"{'|'.join(ACTIONS)}","on":"كلمة من النص تبدأ عندها الحركة","for":2.0,"to":60,"prop":"اسم أداة","dir":"up|down|left|right|camera|back","emotion":"..."}}]}}],
 "props":[{{"name":"{'|'.join(PROPS)}","x":70,"to":"رقم إن كان الشيء يتحرك مثل قطار أو قارب","y":0,"scale":1,"still":"true لساعة متجمدة","spin":"true لساعة تدور للخلف","off":"كلمة تنطفئ عندها الشمعة","drop":false,"on":"كلمة يظهر عندها، أو يسقط من الأعلى عندها إن كان drop:true"}}],"fx":["{'|'.join(FX)}"],"tone":"اختياري: {'|'.join(TONES)}","wet":false,
@@ -78,6 +78,9 @@ def clean(b, *, style=None):
             "kind": pick(l.get("kind"), KINDS, "human"), "skin": pick(l.get("skin"), SKINS, "medium"), "hair": color(l.get("hair"), "#4a2b45"), "hairStyle": pick(l.get("hairStyle"), HAIRS, "short"), "outfit": pick(l.get("outfit"), OUTFITS, "shirt"),
             "top": color(l.get("top"), ["#5fa3c4", "#c7604f", "#5f9a6d", "#8a6fb8"][i % 4]), "pants": color(l.get("pants"), "#3f5f8a"), "shoe": color(l.get("shoe"), "#7a3b3a"), "hat": pick(l.get("hat"), HATS, "none"), "hatColor": color(l.get("hatColor"), "#fff4dc"),
             "beard": pick(l.get("beard"), BEARDS, "none"), "glasses": l.get("glasses") is True, "lashes": l.get("lashes") is True, "scale": num(l.get("scale"), .5, 1.4, 1), **({"stripes": True} if l.get("stripes") is True else {}), **{z: l[z] for z in ("eyes", "aura", "tie", "belt") if color(l.get(z), None)}, **({"color": l["color"]} if color(l.get("color"), None) else {}), **({"cape": l["cape"]} if color(l.get("cape"), None) else {})}})
+        if (pm := cast.meta(l.get("puppet"))): z = out["characters"][-1]; z["look"].update(kind="puppet", puppet=str(l["puppet"])); z["voice"] = pm["voice"]
+        elif out["characters"][-1]["look"]["kind"] == "puppet": out["characters"][-1]["look"]["kind"] = "human"
+    if out["style"] == "stars": cast.assign(out["characters"])
     known = {c["id"] for c in out["characters"]}; who = lambda v: ids.get(str(v), str(v))
     for i, s in enumerate(L(b.get("scenes"))[:120]):
         s = D(s); t = pick(s.get("type"), TYPES, "story"); q = {"type": t, "narration": text(s.get("narration"), 900)}
@@ -313,8 +316,8 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 y["w"].insert(0, x["w"].pop()); t9 = x["s"].pop(); y["s"].insert(0, t9); m9 = len(x["w"]); y["k"] = [k + 1 for k in y["k"]] + ([0] if m9 in x["k"] else []); x["k"] = [k for k in x["k"] if k != m9]; x["b"] = y["a"] = round(t9 - .06, 3)
         vox.append({"file": v.get("file"), "start": t0 + lead, "words": [[t0 + lead + a, t0 + lead + z] for a, z in T]}); scenes.append(q); t0 += dur
     if end: scenes.append({"type": "end", "start": round(t0, 4), "dur": 3.2, "transition": "fade", "sfx": [{"name": "bell", "a": .3, "gain": .35}], "noCaptions": True}); t0 += 3.2
-    assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}
-    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": b["style"], "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
+    assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups))
+    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": "cartoon" if b["style"] == "stars" else b["style"], "puppets": {i: cast.meta(i) for i in pups}, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
 
 
 def np_ceil(t, beat):

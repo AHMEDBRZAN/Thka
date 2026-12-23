@@ -52,12 +52,13 @@ def audit(pr, b):
             for o in L[m + 1:]:
                 if P[k].get("ghost") or P[o].get("ghost") or P[k].get("y") or P[o].get("y") or any(z["do"] in ("hug", "carry") for w in (k, o) for z in P[w]["actions"]): continue
                 n = sum(1 for x, y in zip(T[k], T[o]) if x and y and abs(x["pc"] - y["pc"]) < (13 if k in kid or o in kid else 16)); n > .4 * tall and add("overlap", k, other=o)
+        fixed = {}
         # 3) الانتقال بين مشهدين في المكان نفسه
         if last and last["set"] == (s["set"]["name"], s["set"]["time"]) and s.get("transition") == "cut":
             for k in ids & set(last["x"]):
                 d = T[k][0]["pc"] - last["x"][k]
-                if abs(d) > 17 and -2 < last["x"][k] < 102 and 0 <= T[k][0]["pc"] <= 100: add("teleport", k, x=last["x"][k])
-        last = {"set": (s["set"]["name"], s["set"]["time"]), "x": {k: X[-1]["pc"] for k, X in T.items() if X[-1]}}
+                if abs(d) > 17 and -2 < last["x"][k] < 102 and 0 <= T[k][0]["pc"] <= 100: add("teleport", k, x=last["x"][k]); stay = not any("to" in z for z in P[k]["actions"]); fixed[k] = last["x"][k] if stay else None
+        last = {"set": (s["set"]["name"], s["set"]["time"]), "x": {k: fixed.get(k) if fixed.get(k) is not None else X[-1]["pc"] for k, X in T.items() if X[-1]}}
     return out
 
 

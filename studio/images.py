@@ -20,6 +20,7 @@ STYLE_PROMPT = {
     "clay": "handmade claymation miniature set, soft studio light, clay and felt textures, shallow depth of field",
     "paper": "layered cut paper diorama, visible paper edges, soft drop shadows, warm colors",
     "rubber": "1930s black and white cartoon background, soft ink wash, vintage film",
+    "stars": "polished 3D animated family film environment, soft global illumination, rounded friendly shapes, rich warm colors, gentle depth of field, high detail render",
     "neon": "cyberpunk night scene, magenta and cyan neon tubes, wet reflective floor, dark background, volumetric haze",
     "hologram": "dark empty room with cyan holographic grid", "blueprint": "white technical line drawing on blueprint blue paper"}
 NEGATIVE = "text, letters, watermark, logo, signature, deformed, extra limbs, blurry, low quality"

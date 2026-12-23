@@ -1,7 +1,7 @@
 """فهرس الأصوات: لكل صوت معرّف واحد مثل gemini:Charon أو orpheus:sultan أو ar-IQ-BasselNeural، ومن يصلح للراوي ومن يصلح للشخصية."""
 from __future__ import annotations
 import re, zlib
-from . import config, net
+from . import cast as cast_, config, net
 from .net import ApiError
 
 _E = """IQ-Bassel m عراقي — باسل|IQ-Rana f عراقية — رنا|SA-Hamed m سعودي — حامد|SA-Zariyah f سعودية — زارية|JO-Taim m أردني — تيم|JO-Sana f أردنية — سناء|SY-Laith m سوري — ليث|SY-Amany f سورية — أماني|EG-Shakir m مصري — شاكر|EG-Salma f مصرية — سلمى
@@ -87,7 +87,7 @@ def cast(e, chars, nar):
     for c in chars:
         if c.get("voiceAs") in out: out[c["id"]] = out[c["voiceAs"]]; continue  # الشخصية نفسها في عمر أو شكل آخر
         if c.get("voiceName") in T: out[c["id"]] = c["voiceName"]; used.add(c["voiceName"]); continue
-        g = c.get("voice", "m"); l = c.get("look") or {}; pool = [k for k, v in T.items() if v[0] == g] or list(T); pref = []
+        g = c.get("voice", "m"); l = cast_.as_look(c); pool = [k for k, v in T.items() if v[0] == g] or list(T); pref = []
         if e == "gemini":
             if l.get("scale", 1) < .85: pref = ["gemini:Leda", "gemini:Zephyr"] if g == "f" else ["gemini:Puck", "gemini:Sadachbia"]
             elif l.get("beard") == "long" or l.get("hair", "").lower() in ("#d8d4cc", "#ffffff", "#e8e4da"): pref = ["gemini:Gacrux"] if g == "f" else ["gemini:Algenib", "gemini:Schedar"]
@@ -103,7 +103,7 @@ def tints(who, nar, chars):
     out, n = {}, {nar: 1}
     for c in chars:
         if c.get("voiceAs") in out: out[c["id"]] = out[c["voiceAs"]]; continue
-        l = c.get("look") or {}; v = who[c["id"]]; k = n.get(v, 0); n[v] = k + 1; own = v.startswith("gemini:")  # Gemini يمثّل العمر بنفسه
+        l = cast_.as_look(c); v = who[c["id"]]; k = n.get(v, 0); n[v] = k + 1; own = v.startswith("gemini:")  # Gemini يمثّل العمر بنفسه
         age = 0 if own else 3 if l.get("scale", 1) < .85 else -1.5 if l.get("beard") == "long" else 2.5 if l.get("kind") in ("bird", "cat") else 0
         out[c["id"]] = age + [0, -2.5, 2.5, -4, 4][min(k, 4)]
     return out

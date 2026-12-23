@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, channel, config, director, inputs, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
+from . import board, cast, channel, config, director, inputs, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -208,6 +208,17 @@ def pfile(i, f):
     return send_file(p, conditional=True, as_attachment="dl" in request.args, download_name=f"{t}{'' if f == 'video.mp4' else ' ' + p.stem}{p.suffix}") if p.exists() else (jsonify(error="غير موجود"), 404)
 
 
+@app.get("/api/cast")
+def cast_(): return jsonify(cast=cast.listing(), ages=cast.AGES)
+@app.get("/cast/<i>/<n>")
+def cast_file(i, n): f = cast.file(i, n); return send_file(f, mimetype="image/webp", max_age=3600) if f else (jsonify(error="غير موجود"), 404)
+@app.post("/api/cast")
+def cast_add():
+    b = request.get_json() or {}; m = inputs.get(str(b.get("file") or ""))
+    if not m or m["kind"] != "image": raise ApiError("ارفع صورة الشخصية أولاً", fatal=True)
+    return task("شخصية جديدة", lambda log: cast.add(m["path"], b.get("name"), b.get("voice"), b.get("age"), log))
+@app.post("/api/cast/<i>/delete")
+def cast_del(i): cast.remove(i); return jsonify(ok=True)
 @app.post("/api/memory/forget")
 def mem_forget(): from_ = str((request.get_json(silent=True) or {}).get("k", "")); memory.forget(from_); return jsonify(ok=True)
 @app.post("/api/lessons/<int:i>/forget")

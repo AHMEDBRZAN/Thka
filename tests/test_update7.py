@@ -125,7 +125,7 @@ def test_voice_and_story_routes(monkeypatch):
         assert t["status"] == "ok", t; return t["result"]
     for v in ("gemini:Algieba", "auto", "gemini:Algieba"): u = done(c.post("/api/voice/test", json={"voice": v, "dialect": "iraqi"}, headers=H)); assert c.get(u, headers=H).data[:4] == b"RIFF"
     assert len(n) == 2 and c.post("/api/voice/test", json={"voice": "../x"}, headers=H).status_code == 400
-    assert len(c.get("/api/stories", headers=H).get_json()) == 12 and c.post("/api/settings", json={"voice": {"name": "gemini:Kore"}}, headers=H).get_json()["voice"]["name"] == "gemini:Kore"
+    assert len(c.get("/api/stories", headers=H).get_json()) == 13 and c.post("/api/settings", json={"voice": {"name": "gemini:Kore"}}, headers=H).get_json()["voice"]["name"] == "gemini:Kore"
     channel.learn("اجعل النهاية أهدأ من فضلك"); assert c.get("/api/channel", headers=H).get_json()["lessons"]; c.post("/api/lessons/0/forget", headers=H); assert not channel.lessons(); done(c.post("/api/voice/refresh", headers=H))
 
 
@@ -224,3 +224,37 @@ def test_old_backgrounds_survive_new_prompt(monkeypatch):
     from PIL import Image
     p = pl.create({"topic": "x", "board": _bd(), "voice": "none"}); job = pl.Job(p["id"]); w = job.dir / "work"; w.mkdir(); b = pl.load(p["id"])["board"]; k = job.spot(b["scenes"], [0], ("village", "day"), 0, p["brief"], b["style"], True)[1]; assert k != job.spot(b["scenes"], [0], ("village", "day"), 0, p["brief"], b["style"])[1]
     Image.new("RGB", (90, 160)).save(w / f"{k}.jpg"); config.write_json(w / f"{k}.json", {"ok": True}); monkeypatch.setattr(images, "get", lambda *a, **q: 1 / 0); im, cr = job.art(b, {**p["brief"], "images": "ai"}, [{"dur": 2}], w, config.settings(), 1080, 1920, []); assert im[0].endswith(k + ".jpg") and cr[0]["hz"] == .5
+
+
+# ---- الشخصيات المصوّرة
+from studio import cast, tales
+
+
+def test_every_star_draws_walks_and_talks(tmp_path):
+    ids = list(cast.every()); assert len(ids) >= 19
+    for m in cast.every().values(): assert m["v"]["front"]["face"]["eyes"] and m["v"]["side"] and m["v"]["back"]
+    ch = [{"id": i, "name": cast.meta(i)["name"], "voice": "m", "look": {"puppet": i}} for i in ids]
+    sc = [{"type": "story", "narration": "مرحبا يا صديقي", "speaker": i, "set": {"name": "village", "time": "day"}, "actors": [{"id": i, "x": 30, "actions": [{"do": a, "at": .1} if a != "walk" else {"do": "walk", "to": 70, "at": .1}]}]} for i in ids for a in ("walk",)] + [{"type": "story", "narration": "كلام", "set": {"name": "village", "time": "day"}, "actors": [{"id": "fox", "x": 50, "actions": [{"do": a, "at": .05}]}]} for a in board.ACTIONS]
+    b, _ = board.clean({"title": "نجوم", "style": "stars", "characters": ch[:12], "scenes": [s for s in sc if s["actors"][0]["id"] in {c["id"] for c in ch[:12]}]}); f, _ = board.compile(b, [voice.caption(s["narration"]) for s in b["scenes"]], aspect="9:16", quality=360); f["env"] = [.6] * 6000
+    assert {c["look"]["kind"] for c in b["characters"]} == {"puppet"}
+    with render.Stage(f, tmp_path) as st:
+        A = [st.shot(s["start"] + s["dur"] * .5) for s in f["scenes"][:-1]]; assert not st.errors and not st.warnings and len(set(A[:12])) == 12
+
+
+def test_stars_style_casts_everyone_and_keeps_voices_apart():
+    b, _ = board.clean({"title": "x", "style": "stars", "characters": [{"id": "j", "name": "جد", "voice": "m", "look": {"beard": "long"}}, {"id": "g", "name": "بنت", "voice": "f", "look": {"scale": .7}}, {"id": "f", "name": "ثعلب", "look": {"kind": "fox"}}], "scenes": [{"type": "title", "text": "س", "narration": "س"}]}); P = [c["look"]["puppet"] for c in b["characters"]]; assert P[0] == "salem" and P[2] == "fox" and cast.meta(P[1])["voice"] == "f"
+    w = voices.cast("orpheus", b["characters"], "orpheus:sultan"); t = voices.tints(w, "orpheus:sultan", b["characters"]); assert len({(w[c], t[c]) for c in w}) == 3 and t["g"] > 0 > t["j"]
+    assert board.clean({"title": "x", "characters": [{"id": "a", "look": {"kind": "puppet", "puppet": "../../data"}}], "scenes": [{"type": "title", "text": "س", "narration": "س"}]})[0]["characters"][0]["look"]["kind"] == "human" and cast.file("..", "keys.json") is None
+
+
+def test_new_character_from_picture(monkeypatch, tmp_path):
+    from PIL import Image, ImageDraw
+    from studio import llm
+    im = Image.new("RGB", (500, 900), "white"); d = ImageDraw.Draw(im); d.ellipse((130, 60, 370, 320), fill="#e8b48c"); d.rectangle((160, 310, 340, 600), fill="#3355aa"); d.rectangle((170, 600, 235, 860), fill="#222"); d.rectangle((265, 600, 330, 860), fill="#222"); d.line((210, 260, 290, 260), fill="#702020", width=8); im.save(tmp_path / "a.png")
+    def ask(s, u, **k): return k["check"]({"figures": [{"view": "front", "box": [200, 40, 800, 980]}]} if "locate" in s else {"eyes": [[330, 150, 60, 25], [670, 150, 60, 25]], "mouth": [500, 245, 160], "chin": 320, "legs_top": 690})
+    monkeypatch.setattr(llm, "ask", ask); i = cast.add(tmp_path / "a.png", "سعيد", "m", "child", print); m = cast.meta(i); assert m["own"] and m["v"]["front"]["face"]["mouth"]
+    q = Image.open(cast.file(i, "front.webp")).convert("RGBA"); x, y, _ = m["v"]["front"]["face"]["mouth"]; r = q.getpixel((int(x), int(y))); assert r[0] > 180 and q.getpixel((2, 2))[3] == 0  # الفم مُحي، والخلفية شفافة
+    cast.remove(i); assert cast.meta(i) is None
+    Image.effect_noise((500, 900), 200).convert("RGB").save(tmp_path / "n.png")
+    with pytest.raises(net.ApiError): cast.add(tmp_path / "n.png", "س", "m", "child", print)
+    with pytest.raises(net.ApiError): cast.remove("fox")

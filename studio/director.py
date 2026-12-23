@@ -51,7 +51,7 @@ def _src(src): return "\n\n".join(f"[{i + 1}] {s['title']} ({s['url']})\n{s['tex
 
 
 def concept(br, src, mats, log):
-    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += lessons() + "\n\n" + guide("story"); past = channel.past()
+    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += stars(br) + lessons() + "\n\n" + guide("story"); past = channel.past()
     def chk(j):
         c = [x for x in j.get("concepts", []) if isinstance(x, dict) and x.get("title") and x.get("hook")]
         thin = [x["title"] for x in c if len([k for k in PLOT if len(words_of(board.text(x.get(k), 300))) >= 2]) < len(PLOT)]
@@ -147,6 +147,11 @@ def _used(stage, used, log):
     if used: log(f"مهارات {stage}: " + "، ".join(u.split(" — ")[0] for u in used))
 
 
+def stars(br):
+    from . import cast
+    return '\n\n# الممثلون المصوّرون (أسلوب stars)\nاختر الشخصيات منهم فقط، وضع معرّف الممثل في look.puppet و kind="puppet". اسم الشخصية في القصة حرّ. ارسم الأماكن بروح فيلم عائلي مجسّم.\n' + cast.guide() if br.get('style') == 'stars' else ''
+
+
 def lessons():
     """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
     from . import memory
@@ -182,7 +187,7 @@ def script(br, con, src, mats, log):
 
 
 def storyboard(br, con, scr, mats, log, tick=None):
-    docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += lessons(); L, out, cast = scr["lines"], [], json.loads(json.dumps((br.get("_saga") or {}).get("cast") or []))
+    docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += stars(br) + lessons(); L, out, cast = scr["lines"], [], json.loads(json.dumps((br.get("_saga") or {}).get("cast") or []))
     if docu: g += "\n\n" + guide("documentary")
     g += style_note(br.get("style") or con.get("style"))
     batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}

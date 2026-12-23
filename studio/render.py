@@ -1,7 +1,7 @@
 """الرسم: يفتح محرّك الرسوم في متصفح مخفي، ويلتقط كل إطار ويضغطه بـ ffmpeg على أكثر من عملية."""
 from __future__ import annotations
 import base64, concurrent.futures as cf, hashlib, json, mimetypes, multiprocessing as mp, os, pathlib, shutil, subprocess, sys, threading, urllib.parse
-from . import config
+from . import cast, config
 
 BASE = "http://alf.local"
 LOCK, GOOD = threading.Lock(), set()
@@ -58,6 +58,7 @@ class Stage:
         if path == "/": f = config.ROOT / "engine/index.html"
         elif path.startswith("/engine/"): f = config.ROOT / "engine" / pathlib.PurePosixPath(path).name
         elif path.startswith("/fonts/"): f = config.font_file("bold" in path)
+        elif path.startswith("/cast/"): f = cast.file(*path[6:].split("/", 1)) if path.count("/") == 3 else None
         elif path == "/logo": f = next((p for p in (config.DATA / "logo.png", config.ROOT / "assets/channel/logo.png") if p.exists()), None)
         elif path.startswith("/p/"):
             q = (self.folder / path[3:]).resolve()
