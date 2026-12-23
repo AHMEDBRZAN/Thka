@@ -4,6 +4,7 @@ import gc, os, sys, time, yaml, numpy as np, torch
 from PIL import Image
 from huggingface_hub import snapshot_download
 from safetensors import safe_open
+from slim import lift
 from hy3dgen.shapegen.pipelines import instantiate_from_config, export_to_trimesh, retrieve_timesteps
 from hy3dgen.shapegen.models.autoencoders.volume_decoders import HierarchicalVolumeDecoding, VanillaVolumeDecoder
 from hy3dgen.shapegen.models.autoencoders.surface_extractors import MCSurfaceExtractor
@@ -14,25 +15,11 @@ d = os.path.join(snapshot_download("tencent/Hunyuan3D-2mini", allow_patterns=[f"
 cfg = yaml.safe_load(open(f"{d}/config.yaml")); W = f"{d}/model.fp16.safetensors"; torch.manual_seed(7)
 
 
-def slim(m):
-    """الطبقات الخطية تُخزّن بنصف الدقة، وتُوسّع لحظة حسابها فقط: نصف الذاكرة تقريباً."""
-    def up(l, _): l._half = [p.data for p in l.parameters(recurse=False)]; [setattr(p, "data", p.data.float()) for p in l.parameters(recurse=False)]
-    def down(l, _, o): [setattr(p, "data", h) for p, h in zip(l.parameters(recurse=False), l._half)]; l._half = None
-    for l in m.modules():
-        if isinstance(l, torch.nn.Linear): l.half(); l.register_forward_pre_hook(up); l.register_forward_hook(down)
-    return m
-
-
 def part(name):
     torch.set_default_dtype(torch.float16)  # البناء نفسه بنصف الحجم
     try: m = instantiate_from_config(cfg[name]).eval()
     finally: torch.set_default_dtype(torch.float32)
-    for l in m.modules():
-        if not isinstance(l, torch.nn.Linear):
-            for p in l.parameters(recurse=False): p.data = p.data.float()
-            for k, b in l.named_buffers(recurse=False):
-                if b.is_floating_point(): l._buffers[k] = b.float()
-    slim(m); gc.collect(); S = m.state_dict(); n = 0
+    lift(m); gc.collect(); S = m.state_dict(); n = 0
     with safe_open(W, "pt") as f:
         for k in f.keys():
             if k.startswith(name + "."): S[k[len(name) + 1:]].copy_(f.get_tensor(k)); n += 1
