@@ -95,7 +95,7 @@ const shotsFor = (s: any, film: any, seen: Set<string>, n0: number, last0?: Shot
     if (!ids.length) { cam = "place"; on = Object.keys(info.places)[(n0 + k) % Object.keys(info.places).length]; }
     else if (walker && cam !== "close" && !c.thumb) { cam = "follow"; on = [walker.id]; }
     if (cam === "group") on = ids;
-    let shot: Shot = { say: "", set, time: s.set?.time ?? "day", cam, on, cast };
+    let shot: Shot = { say: "", set, variant: s.set?.name, time: s.set?.time ?? "day", cam, on, cast };
     // ولا لقطتان متشابهتان متتاليتان، ولو بين مشهدين
     const prev = out[out.length - 1]?.shot ?? last0;
     if (prev && (same(prev, shot) || (!k && !speech && prev.cam === shot.cam && ids.length > 1)) && ids.length) {

@@ -57,6 +57,7 @@ export type Shot = {
   voice?: string; // what the voice reads, when it differs (tashkeel on a risky word); never shown
   set: SetName;
   time?: "day" | "dusk" | "night" | "dawn" | "storm";
+  variant?: string; // اسم المكان الأصلي: يفرّق بين القصر والمكتبة والبيت، وبين بغداد والبلدة
   thumb?: 1 | -1; // صورة مصغّرة: الوجه كبير في جهة والعنوان في الأخرى
   things?: { n: string; x: number; s: number; at?: number }[]; // أشياء على الأرض
   cam: CamName;

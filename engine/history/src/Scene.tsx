@@ -195,7 +195,7 @@ export const StoryVideo: React.FC<{ story: Story; shots: ShotT[] }> = ({ story, 
   return (
     <AbsoluteFill style={{ background: SETS[shot.set].bg, overflow: "hidden" }}>
       <Defs />
-      <Set f={f} cam={cam} vw={vw} vh={vh} time={shot.time} stage={<>{birds}{drawCast(stage, f)}</>} front={<>{ground1}{drawCast(front, f)}</>} />
+      <Set variant={shot.variant} f={f} cam={cam} vw={vw} vh={vh} time={shot.time} stage={<>{birds}{drawCast(stage, f)}</>} front={<>{ground1}{drawCast(front, f)}</>} />
       <Light time={shot.time} lamps={[...(info.lamps ?? []), ...glows]} cam={cam} f={f} vw={vw} vh={vh} inside={info.inside} />
       {place ? <Cartouche text={place} f={f} at={st.from + 6} x={portrait ? (vw - placeW) / 2 : 70} y={portrait ? 290 : vw < vh * 1.3 ? 176 : 56} size={50 * k} /> : null}
       {who?.name ? <Scroll name={plainText(who.name)} sub={who.sub ? plainText(who.sub) : who.sub} f={f} at={st.from + 8} x={portrait ? 140 : 110} y={portrait ? (place ? 420 : 300) : place ? (vw < vh * 1.3 ? 290 : 170) : vw < vh * 1.3 ? 180 : 80} k={portrait ? 0.95 : 1} /> : null}

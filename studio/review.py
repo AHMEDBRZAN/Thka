@@ -96,12 +96,15 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4):
 مفردات اللوحة:
 {board.SCHEMA}
 أعد JSON بهذه الصيغة: {FORM}"""
+    code = b["style"] in board.PLAIN  # خلفياته مرسومة بالكود: «إعادة توليد الصورة» لا تغيّر فيه شيئاً
+    if code: user += f"\nصور هذا الأسلوب مرسومة بالكود، ولا توجد صورة مولّدة: لا تقترح redraw. لتغيير المكان غيّر set (الأماكن: {', '.join(board.SETS)}) أو الوقت أو props أو camera." + (" في كرتون التاريخ: city بغداد، village بلدة على نهر ونخيل، palace قصر بستائر، library رفوف كتب، room بيت بسيط، sea ميناء، desert صحراء، forest تل ونهر." if b["style"] == "history" else "")
     say = {}
     def chk(j): say["s"] = board.text(j.get("summary") if isinstance(j, dict) else "", 240); return {"items": items(j, b, who, film, locked, limit)}
     def note(m):
         if m.startswith("العقل: "): say["by"] = m[7:]
         log(m)
     r = llm.ask(sys, user, js=True, images=images, temp=.2, log=note, check=chk, role="review", only=only, total=120)
+    if code: r["items"] = [x for x in r["items"] if not any(o["do"] == "redraw" for o in x["ops"])]
     return r["items"], say.get("s", ""), say.get("by", "")
 
 

@@ -7,7 +7,7 @@ import { Cam, INK, camT, rnd } from "../lib/util";
 import { Sky, type Time } from "./light";
 import { Bird, Cloud, Rock, Shrub, Tufts, loop } from "./common";
 
-export type SetProps = { f: number; cam: Cam; vw: number; vh: number; stage?: React.ReactNode; front?: React.ReactNode; time?: Time };
+export type SetProps = { f: number; cam: Cam; vw: number; vh: number; stage?: React.ReactNode; front?: React.ReactNode; time?: Time; variant?: string };
 
 const House: React.FC<{ x: number; y: number; w: number; h: number; i: number }> = ({ x, y, w, h, i }) => (
   <g>

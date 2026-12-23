@@ -22,6 +22,25 @@ const Shanasheel: React.FC<{ x: number; y: number; w: number; i: number }> = ({ 
   );
 };
 const CLOTH = [["#a5533a", "#f0e2c2"], ["#3f6f6a", "#f0e2c2"], ["#c98a2c", "#7a2f2f"], ["#4f5d82", "#e9d29a"]];
+// نهر يمرّ خلف الدكاكين، وقارب صغير عليه
+const River: React.FC<{ f: number }> = ({ f }) => (
+  <g>
+    <rect x={-3500} y={690} width={9000} height={130} fill="#8fb7ae" /><path d="M -3500 690 L 5500 690" stroke="#5f8f88" strokeWidth={5} />
+    {Array.from({ length: 40 }, (_, k) => { const ph = (f * 0.7 + k * 41) % 200; return <path key={k} d={`M ${-2600 + k * 200 + ph} ${712 + (k % 4) * 22} q 18 -8 36 0 q 18 8 36 0`} stroke="#d2e6dc" strokeWidth={5} fill="none" strokeLinecap="round" opacity={0.85 * Math.min(1, ph / 30, (200 - ph) / 30)} />; })}
+    {[-700, 640, 1500].map((x, k) => <g key={k} transform={`translate(${x + Math.sin(f / 60 + k) * 26} ${742 + Math.sin(f / 19 + k) * 3})`}><path d="M -96 -26 Q 0 6 96 -26 Q 70 22 0 22 Q -70 22 -96 -26 Z" fill="#7a4f30" {...L} strokeWidth={4} /><path d="M 0 -4 L 0 -120" stroke="#5f3d25" strokeWidth={7} /><path d="M 5 -116 Q 66 -74 70 -22 L 5 -22 Z" fill="#f1e6cc" {...L} strokeWidth={3} /></g>)}
+  </g>
+);
+const Mud: React.FC<{ x: number; i: number }> = ({ x, i }) => {
+  const w = 230, h = 150 + rnd(i + 3) * 60, y = 812, [a, b] = CLOTH[i % 4];
+  return (
+    <g>
+      <path d={`M ${x} ${y} L ${x + 8} ${y - h} L ${x + w - 8} ${y - h} L ${x + w} ${y} Z`} fill={i % 2 ? "#cfa26a" : "#dbb47e"} {...L} strokeWidth={4} />
+      {[0, 1, 2, 3].map((k) => <path key={k} d={`M ${x + 34 + k * 54} ${y - h + 18} l 0 14`} stroke="#6b4428" strokeWidth={9} strokeLinecap="round" />)}
+      <path d={arch(x + 26, y, 70, 100)} fill="#4a3426" {...L} strokeWidth={4} /><path d={`M ${x + 118} ${y - 88} l 100 0 l 10 34 l -118 0 Z`} fill={a} {...L} strokeWidth={3} /><path d={`M ${x + 142} ${y - 88} l 24 0 l 2 34 l -30 0 Z M ${x + 192} ${y - 88} l 24 0 l 8 34 l -30 0 Z`} fill={b} />
+      {[0, 1].map((k) => <g key={k}><path d={`M ${x + 124 + k * 48} ${y} l 5 -26 l 34 0 l 5 26 Z`} fill="#9c7140" {...L} strokeWidth={3} /><path d={`M ${x + 128 + k * 48} ${y - 26} q 19 -26 38 0 Z`} fill={["#d9b25a", "#a9b8b4"][(k + i) % 2]} {...L} strokeWidth={3} /></g>)}
+    </g>
+  );
+};
 const House: React.FC<{ x: number; i: number }> = ({ x, i }) => {
   const w = 330, h = 330 + rnd(i) * 90, y = 800, c = ["#dcb784", "#d2a873", "#e2c090"][i % 3], [a, b] = CLOTH[i % 4];
   return (
@@ -36,7 +55,8 @@ const House: React.FC<{ x: number; i: number }> = ({ x, i }) => {
     </g>
   );
 };
-export const SouqSet: React.FC<SetProps> = ({ f, cam, vw, vh, stage, front, time }) => {
+export const SouqSet: React.FC<SetProps> = ({ f, cam, vw, vh, stage, front, time, variant }) => {
+  const town = variant === "village";
   const T = (p: number) => camT(cam, p, vw, vh);
   return (
     <svg width={vw} height={vh} viewBox={`0 0 ${vw} ${vh}`} style={{ position: "absolute", inset: 0 }}>
@@ -48,15 +68,16 @@ export const SouqSet: React.FC<SetProps> = ({ f, cam, vw, vh, stage, front, time
       </g>
       <g transform={T(0.3)}>
         {Array.from({ length: 40 }, (_, k) => { const x = -1900 + k * 145 + rnd(k) * 40, h = 70 + rnd(k + 9) * 90; return <rect key={k} x={x} y={690 - h} width={120} height={h + 40} fill={k % 2 ? "#e6caa0" : "#dcbd90"} stroke="#b2935f" strokeWidth={2} />; })}
-        {[-900, 260, 1000, 1900].map((x, k) => <g key={k} transform={`translate(${x} 640)`}><rect x={-80} y={-70} width={160} height={110} fill="#e0c397" stroke="#a5834f" strokeWidth={3} /><path d="M -74 -70 Q -96 -150 0 -196 Q 96 -150 74 -70 Z" fill={k % 2 ? "#4f8f94" : "#4b7fa0"} stroke="#35606e" strokeWidth={3} /><path d="M 0 -196 l 0 -34" stroke="#c98a2c" strokeWidth={6} />
+        {(town ? [] : [-900, 260, 1000, 1900]).map((x, k) => <g key={k} transform={`translate(${x} 640)`}><rect x={-80} y={-70} width={160} height={110} fill="#e0c397" stroke="#a5834f" strokeWidth={3} /><path d="M -74 -70 Q -96 -150 0 -196 Q 96 -150 74 -70 Z" fill={k % 2 ? "#4f8f94" : "#4b7fa0"} stroke="#35606e" strokeWidth={3} /><path d="M 0 -196 l 0 -34" stroke="#c98a2c" strokeWidth={6} />
           <path d="M 128 40 L 132 -250 L 164 -250 L 168 40 Z" fill="#e3c08a" stroke="#a5834f" strokeWidth={3} /><rect x={120} y={-206} width={56} height={14} fill="#c79c5e" stroke="#a5834f" strokeWidth={2} /><path d="M 130 -250 Q 148 -300 166 -250 Z" fill="#4f8f94" stroke="#35606e" strokeWidth={3} /></g>)}
         {[-1200, -500, 0, 620, 1420, 2300].map((x, k) => <Palm key={k} x={x} y={660} s={1.05} f={f} i={k} />)}
         {[0, 1, 2, 3].map((k) => <Bird key={k} x={loop(f, k * 90 + 300, 1.7, -1100, 2900)} y={300 + (k % 2) * 26 + Math.sin(f / 20 + k) * 10} f={f} s={0.9} seed={k * 3} />)}
       </g>
       <g transform={T(0.72)}>
         <rect x={-3500} y={796} width={9000} height={1500} fill="#c9a676" />
-        {Array.from({ length: 16 }, (_, k) => <House key={k} x={-2100 + k * 372} i={k} />)}
-        {Array.from({ length: 15 }, (_, k) => { const x = -1750 + k * 372; return <g key={k}><path d={`M ${x - 40} 560 Q ${x} 590 ${x + 44} 560`} stroke={INK} strokeWidth={3} fill="none" /><path d={`M ${x - 13} 582 l 26 0 l 8 36 l -21 18 l -21 -18 Z`} fill="#ffd56e" {...L} strokeWidth={3} /></g>; })}
+        {town ? <><River f={f} />{Array.from({ length: 13 }, (_, k) => <Palm key={k} x={-1900 + k * 330 + rnd(k) * 60} y={816} s={1.7 + rnd(k + 5) * 0.4} f={f} i={k} />)}{Array.from({ length: 12 }, (_, k) => <Mud key={k} x={-1960 + k * 420} i={k} />)}</> : null}
+        {(town ? [] : Array.from({ length: 16 })).map((_, k) => <House key={k} x={-2100 + k * 372} i={k} />)}
+        {(town ? [] : Array.from({ length: 15 })).map((_, k) => { const x = -1750 + k * 372; return <g key={k}><path d={`M ${x - 40} 560 Q ${x} 590 ${x + 44} 560`} stroke={INK} strokeWidth={3} fill="none" /><path d={`M ${x - 13} 582 l 26 0 l 8 36 l -21 18 l -21 -18 Z`} fill="#ffd56e" {...L} strokeWidth={3} /></g>; })}
       </g>
       <g transform={T(1)}>
         <path d="M -3500 850 L 5500 850 L 5500 2400 L -3500 2400 Z" fill="#d9ba87" stroke={INK} strokeWidth={4} />

@@ -9,7 +9,7 @@
 - سطر الشخصية تسع كلمات أو أقل، فيظهر على ورقة بجانب رأسها. ما زاد يصير ترجمة عادية.
 - شخصيتان أو ثلاث في المشهد، لا أكثر. من يتكلم موجود في actors.
 ## ما يعرفه هذا الأسلوب
-- أماكن: city و village و alley = سوق بغداد القديمة بشناشيل ودكاكين. forest و mountains = تل فوق مدينة ونهر. desert = كثبان وخيمة وقافلة. shore و sea = ميناء وسفن. room و library و palace و classroom و office = مجلس بأقواس ورفوف كتب.
+- أماكن: city و alley = سوق بغداد القديمة بشناشيل وقباب. village = بلدة على نهر بنخيل وبيوت طين وقوارب. forest و mountains = تل فوق مدينة ونهر. desert = كثبان وخيمة وقافلة. shore و sea = ميناء وسفن. library و classroom و office = رفوف كتب. palace = قصر بستائر ونجوم مذهبة. room = بيت بسيط بجرار. لا تجعل مكانين مختلفين في القصة بالاسم نفسه.
 - الأوقات كلها تعمل: day و dusk و night و dawn و storm. الليل فيه قمر ونجوم وقناديل مضيئة.
 - حركات: walk run enter exit talk point think cheer laugh scared cry sit read write give raise hold shrug wave fight jump sleep. حركة واحدة واضحة لكل شخصية في المشهد.
 - باليد (carry أو prop): book openbook scroll lantern candle key coin sword cup bread flower crystal necklace crown map pen box. على الأرض (props): chest وما سبق. لا تعتمد على أداة غيرها.

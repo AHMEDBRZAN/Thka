@@ -41,6 +41,17 @@ def test_history_is_human_and_has_thumbs(tmp_path):
     b, f = film(BOARD); assert len(publish.thumbs(f, b, tmp_path, ["حبس نفسه مع الكتب"], 6)) == 2
 
 
+def test_places_do_not_repeat(tmp_path):
+    """القصر ليس المكتبة، وبلدة النهر ليست بغداد. ومدقق الصورة لا يقترح إعادة توليد صورة مرسومة بالكود."""
+    from studio import review
+    got = {}
+    for p in ("city", "village", "palace", "library", "room"):
+        _, f = film({**BOARD, "scenes": [{"type": "story", "narration": "هنا", "set": {"name": p, "time": "day"}, "actors": []}]}, end=False)
+        with render.Stage(f, tmp_path) as st: got[p] = list(Image.open(io.BytesIO(st.shot(1))).convert("L").resize((24, 40)).tobytes()); assert not st.errors
+    d = lambda a, b: sum(abs(x - y) for x, y in zip(got[a], got[b])) / 960; assert d("city", "village") > 12 and d("palace", "library") > 12 and d("room", "library") > 8
+    src = (ROOT / "studio/review.py").read_text("utf8"); assert "لا تقترح redraw" in src and "history" in board.PLAIN
+
+
 def test_evidence_and_hero(tmp_path):
     b, f = film({"title": "x", "style": "documentary", "scenes": [
         {"type": "evidence", "text": "أين الخاتم؟", "narration": "غرفة مقفلة من الداخل. مفتاح تحت السجادة. رسالة بلا توقيع.", "items": [{"kind": "photo", "text": "غرفة مقفلة", "prop": "lock"}, {"kind": "zzz", "text": "مفتاح تحت السجادة", "prop": "key"}, {"kind": "paper", "text": "رسالة بلا توقيع", "mark": True}]},
