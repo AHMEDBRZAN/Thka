@@ -14,18 +14,35 @@ d = os.path.join(snapshot_download("tencent/Hunyuan3D-2mini", allow_patterns=[f"
 cfg = yaml.safe_load(open(f"{d}/config.yaml")); W = f"{d}/model.fp16.safetensors"; torch.manual_seed(7)
 
 
+def slim(m):
+    """الطبقات الخطية تُخزّن بنصف الدقة، وتُوسّع لحظة حسابها فقط: نصف الذاكرة تقريباً."""
+    def up(l, _): l._half = [p.data for p in l.parameters(recurse=False)]; [setattr(p, "data", p.data.float()) for p in l.parameters(recurse=False)]
+    def down(l, _, o): [setattr(p, "data", h) for p, h in zip(l.parameters(recurse=False), l._half)]; l._half = None
+    for l in m.modules():
+        if isinstance(l, torch.nn.Linear): l.half(); l.register_forward_pre_hook(up); l.register_forward_hook(down)
+    return m
+
+
 def part(name):
-    m = instantiate_from_config(cfg[name]).eval().float(); S = m.state_dict(); n = 0
+    torch.set_default_dtype(torch.float16)  # البناء نفسه بنصف الحجم
+    try: m = instantiate_from_config(cfg[name]).eval()
+    finally: torch.set_default_dtype(torch.float32)
+    for l in m.modules():
+        if not isinstance(l, torch.nn.Linear):
+            for p in l.parameters(recurse=False): p.data = p.data.float()
+            for k, b in l.named_buffers(recurse=False):
+                if b.is_floating_point(): l._buffers[k] = b.float()
+    slim(m); gc.collect(); S = m.state_dict(); n = 0
     with safe_open(W, "pt") as f:
         for k in f.keys():
             if k.startswith(name + "."): S[k[len(name) + 1:]].copy_(f.get_tensor(k)); n += 1
     if not n: raise SystemExit(f"لا أوزان للجزء {name}")
-    say(f"حمّلت {name}: {n} طبقة"); return m
+    say(f"حمّلت {name}: {n} طبقة، الذاكرة {int(open('/proc/self/statm').read().split()[1]) * 4096 / 1e9:.1f}GB"); return m
 
 
 with torch.inference_mode():
     im = Image.open(src).convert("RGBA"); x = instantiate_from_config(cfg["image_processor"])(im)
-    c = part("conditioner"); cond = c(image=x["image"], mask=x["mask"]); del c; gc.collect(); say("فهمت الصورة")
+    c = part("conditioner"); [e.set_attn_implementation("sdpa") for e in c.modules() if hasattr(e, "set_attn_implementation")]; cond = c(image=x["image"], mask=x["mask"]); del c; gc.collect(); say("فهمت الصورة")
     m = part("model"); sch = instantiate_from_config(cfg["scheduler"]); N = 5; ts, N = retrieve_timesteps(sch, N, "cpu", sigmas=np.linspace(0, 1, N)); v = cfg["vae"]["params"]; z = torch.randn(1, v["num_latents"], v["embed_dim"]); g = torch.tensor([5.])
     for t in ts: z = sch.step(m(z, t.expand(1).float() / sch.config.num_train_timesteps, cond, guidance=g), t, z).prev_sample; say("خطوة نحت")
     del m, cond; gc.collect(); a = part("vae"); q = a(z / a.scale_factor); say("أستخرج السطح"); a.surface_extractor = MCSurfaceExtractor(); a.volume_decoder = (HierarchicalVolumeDecoding if res > 128 else VanillaVolumeDecoder)()

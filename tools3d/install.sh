@@ -7,6 +7,7 @@ export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 TMPDIR=/tmp
 # 2) Blender MCP في بيئة مستقلة
 [ -x venv-mcp/bin/python ] || python3 -m venv venv-mcp
 venv-mcp/bin/pip install -q ./mcp-for-blender && say "OK install blender-mcp" || say "FAIL install blender-mcp"
+ldconfig -p | grep -q libOpenGL.so.0 || (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq libopengl0) >/dev/null 2>&1
 # 1 و3) بيئة واحدة، PyTorch للمعالج
 [ -x venv/bin/python ] || python3 -m venv venv
 venv/bin/pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu && say "OK torch cpu" || say "FAIL torch"
