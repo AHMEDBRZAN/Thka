@@ -276,3 +276,9 @@ def test_solid_things_replace_flat_ones(tmp_path):
     n = list(cast.THINGS); b, _ = board.clean({"title": "x", "style": "stars", "characters": [{"id": "a", "look": {"puppet": "fox"}}], "scenes": [{"type": "story", "narration": "", "set": {"name": "village", "time": "day"}, "actors": [{"id": "a", "x": 20}], "props": [{"name": k, "x": 70}]} for k in n]}); b["scenes"] = b["scenes"][:60]
     f, _ = board.compile(b, [voice.caption("")] * len(b["scenes"]), aspect="9:16", quality=360); assert set(f["things"]) == set(n) and "things" in f and not board.compile(_bd(), [voice.caption("سار سعد")])[0]["things"]
     with render.Stage(f, tmp_path) as st: st.shot(1); st.shot(f["dur"] / 2); assert not st.errors and not st.warnings
+
+
+def test_short_scene_never_freezes_a_character():
+    b, _ = tales.build(tales.every()["dragon"], 0); V = [{"file": None, "dur": voice.silent(s["narration"])[1], "words": voice.silent(s["narration"])[0], "engine": "caption"} for s in b["scenes"]]
+    f, _ = board.compile(b, V, aspect="9:16", fps=24, quality=720, brand={"name": "ألف"})
+    assert all(a["actions"] for s in f["scenes"] for a in s.get("actors", []) if s["dur"] > 1.4) and "coldoven" in f["things"]

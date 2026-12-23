@@ -23,14 +23,14 @@ laila: لم تقصد ذلك. ما اسمك؟ :: laila@22 sad ; ahmed@46 sad ; dr
 dragon: تنّون. :: dragon@74< shy ; laila@22 happy ; ahmed@46 happy ; ~close.dragon.still ; =تنّون
 ahmed: تعال معنا يا تنّون. الجد سالم يعرف كل شيء عن النار. :: ahmed@46 happy wave ; laila@20 happy ; dragon@74< curious ; ~medium.ahmed.push ; =النار
 @ village dusk cold | old stone village square at cold blue dusk, tall houses, light snow on roofs
-ر: لكن الجد سالم كان يرتجف. انطفأ فرن القرية، والثلج يقترب. :: salem@36 worried ; *snow ; ~wide.salem.push ; =انطفأ
-salem: ابتلّ الحطب كله يا أولاد. الليلة ستكون طويلة وباردة. :: salem@36 worried ; ahmed@68< worried ; *snow ; ~medium.salem.push ; =طويلة
+ر: لكن الجد سالم كان يرتجف. انطفأ فرن القرية، والثلج يقترب. :: salem@36 worried ; +coldoven@82*.95 ; *snow ; ~wide.salem.push ; =انطفأ
+salem: ابتلّ الحطب كله يا أولاد. الليلة ستكون طويلة وباردة. :: -prop:coldoven ; salem@36 worried ; ahmed@68< worried ; *snow ; ~medium.salem.push ; =طويلة
 ahmed: عندنا تنين يا جدي! :: ahmed@68< happy point ; salem@36 surprised ; *snow ; ~medium.ahmed.push ; =تنين
 dragon: لا! سأحرق القرية كلها. :: -ahmed ; dragon@68< scared ; salem@36 curious ; *snow ; ~close.dragon.push ; =سأحرق
 salem: اسمع يا صغيري. النار التي تخيفك، هي نفسها التي تخبز الخبز. :: salem@36 happy ; dragon@68< curious ; *snow ; ~medium.salem.push ; =نفسها
 salem: لا تنفخ بقوة. تنفّس كأنك تهمس بسرّ. :: salem@36 happy ; dragon@68< worried ; *snow ; ~close.salem.push ; =تهمس
-ر: أغمض تنّون عينيه، وتذكّر العصفور. ثم نفخ نفخة صغيرة، كالهمسة. :: -salem ; dragon@34 determined roar#نفخ ; *snow ; ~medium.dragon.push ; !whoosh#نفخ ; =كالهمسة
-ر: واشتعل الفرن! :: dragon@34 surprised ; +oven@84*.95 ; *snow ; *embers ; ~wide.dragon.push ; !success#الفرن ; =الفرن
+ر: أغمض تنّون عينيه، وتذكّر العصفور. ثم نفخ نفخة صغيرة، كالهمسة. :: -salem ; dragon@34 determined roar#نفخ ; +coldoven@84*.95 ; *snow ; ~wide.dragon.push ; !whoosh#نفخ ; =كالهمسة
+ر: واشتعل الفرن! :: dragon@34 surprised ; -prop:coldoven ; +oven@84*.95 ; *snow ; *embers ; ~wide.dragon.push ; !success#الفرن ; =الفرن
 laila: فعلتها يا تنّون! :: -prop:oven ; laila@62< happy cheer ; dragon@34 surprised ; *embers ; ~medium.laila.push ; =فعلتها
 dragon: لم أحرق أحداً؟ :: dragon@34 curious ; laila@62< happy ; *embers ; ~close.dragon.push ; =أحداً
 ahmed: بل أدفأتنا جميعاً. :: -laila ; ahmed@64< happy ; dragon@34 happy ; *embers ; ~medium.ahmed.push ; =أدفأتنا

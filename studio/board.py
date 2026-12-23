@@ -9,7 +9,7 @@ STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينما
 PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
 SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley".split()
 TIMES = "day dusk night dawn storm".split()
-PROPS = "book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace".split()
+PROPS = "coldoven book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace".split()
 FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh impact debris energy lightleak".split()
 ACTIONS = "enter exit walk run flee dodge turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar spin punch kick dash power dance shrug facepalm crossarms hips salute stumble stretch wink laugh sigh hug sneak".split()
 EMOTIONS = "neutral happy sad cry angry scared surprised curious tired determined proud shy smug worried".split()
@@ -204,8 +204,6 @@ def review(b, seconds=None):
     """ملاحظات إخراجية تُعاد إلى المخرج ليصلحها."""
     n, S = [], b["scenes"]; spoken = sum(len(words_of(s["narration"])) for s in S); est = sum(silent(s["narration"])[1] + .8 for s in S)
     if seconds and not .6 <= est / seconds <= 1.45: n.append(f"المدة المقدّرة {est:.0f} ثانية والمطلوب {seconds}؛ عدّل طول النص")
-    still = [i + 1 for i, s in enumerate(S) if s["type"] == "story" and s["actors"] and not any(a["actions"] for a in s["actors"])]
-    if still: n.append(f"شخصيات بلا أي حركة في المشاهد {still[:8]}")
     if len(S) > 4 and sum(s["type"] in ("story", "clip") for s in S) < len(S) * (.2 if b["style"] == "documentary" else .45): n.append("أكثر الفيديو بطاقات؛ حوّل بعضها إلى مشاهد story فيها شخصيات تتحرك")
     for i in range(len(S) - 3):
         if len({(s["type"], (s.get("set") or {}).get("name"), tuple(c["shot"] for c in s.get("camera") or []), tuple(a["id"] for a in s.get("actors") or [])) for s in S[i:i + 4]}) == 1: n.append(f"أربعة مشاهد متتالية بالمكان واللقطة والشخصيات نفسها بدءاً من {i + 1}؛ غيّر حجم اللقطة"); break
@@ -260,6 +258,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 for A, B in busy + [(dur, dur)]:
                     while A - cur > 3: acts.append({**IDLE[k % len(IDLE)], "a": round(cur + 1, 3), "b": round(cur + 2.2, 3)}); cur += 4; k += 1
                     cur = max(cur, B)
+                if not acts and dur > 1.4: acts.append({**IDLE[k % len(IDLE)], "a": round(dur * .3, 3), "b": round(min(dur, dur * .3 + 1.3), 3)})  # لا تقف شخصية جامدة مشهداً كاملاً، ولو كان قصيراً
                 q["actors"].append({**a, "actions": acts, "speaks": a["id"] == s["speaker"]})
             cam = s["camera"] or [{"shot": ("medium" if any(a["id"] == s["speaker"] for a in s["actors"]) else ["wide", "medium", "wide", "medium"][i % 4]) if s["actors"] else "wide", "target": s["speaker"] if any(a["id"] == s["speaker"] for a in s["actors"]) else None, "move": "push"}]
             q["camera"] = [{**{k2: v2 for k2, v2 in z.items() if k2 not in ("on", "at") and v2 is not None}, "a": 0 if n == 0 else round(when(z, dur * n / len(cam)), 3)} for n, z in enumerate(cam)]
