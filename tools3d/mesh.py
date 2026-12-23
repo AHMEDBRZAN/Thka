@@ -33,10 +33,12 @@ def whole(i):
     return im
 
 
-jobs = {p.name: (lambda n=p.name: whole(n)) for p in sorted(CAST.iterdir()) if p.is_dir()} if sys.argv[2:] == ["cast"] else {pathlib.Path(f).stem: (lambda f=f: Image.open(f).convert("RGBA")) for f in sys.argv[2:]}
+jobs = {p.name: (lambda n=p.name: whole(n)) for p in sorted(CAST.iterdir()) if p.is_dir() and (len(sys.argv) < 4 or p.name in sys.argv[3:])} if sys.argv[2:3] == ["cast"] else {pathlib.Path(f).stem: (lambda f=f: Image.open(f).convert("RGBA")) for f in sys.argv[2:]}
 jobs = {k: v for k, v in jobs.items() if not (OUT / f"{k}.glb").exists()}
-if not jobs: raise SystemExit("كل المجسّمات جاهزة")
-d = os.path.join(snapshot_download("tencent/Hunyuan3D-2mini", allow_patterns=[f"{SUB}/config.yaml", f"{SUB}/*.safetensors"]), SUB); cfg = yaml.safe_load(open(f"{d}/config.yaml")); W = f"{d}/model.fp16.safetensors"
+if not jobs: print("كل المجسّمات جاهزة"); raise SystemExit(0)
+d = os.path.join(snapshot_download("tencent/Hunyuan3D-2mini", allow_patterns=[f"{SUB}/config.yaml", f"{SUB}/*.safetensors"]), SUB); cfg = yaml.safe_load(open(f"{d}/config.yaml")); W = f"{d}/model.fp16.safetensors"; torch.set_num_threads(os.cpu_count())
+# الصورة أصلاً 512، والنموذج يكبّرها قبل قراءتها فيتضاعف الحساب بلا تفاصيل جديدة: نقرؤها قرب حجمها
+SEE = int(os.environ.get("SEE", 518)); E9 = cfg["conditioner"]["params"]["main_image_encoder"]["kwargs"]; say(f"حجم القراءة {E9.get('image_size')} ← {SEE}"); E9["image_size"] = SEE
 
 
 def part(name, thin=False):
