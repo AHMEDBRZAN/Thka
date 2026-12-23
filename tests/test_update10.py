@@ -39,3 +39,15 @@ def test_learn_waits_when_busy(monkeypatch):
         if not n: raise net.ApiError(net.explain(503, "Gemini", '{"error": 1}'), 503)
         return R()
     monkeypatch.setattr(net, "call", call); assert learn.watch("https://youtu.be/CEvIs9y1uog", log.append) and n == [30] and not any("{" in x for x in log)
+
+
+def test_report_sends_the_whole_file(monkeypatch, tmp_path):
+    import base64, subprocess
+    from studio import inputs
+    f = tmp_path / "a.mp4"; subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=1080x1920:d=3", "-f", "lavfi", "-i", "sine=d=3", "-pix_fmt", "yuv420p", str(f)], check=True)
+    m = inputs.add("a.mov", open(f, "rb"), 0); config.save_keys({"gemini": "AIzaTESTTESTTESTTESTTESTTESTTEST"}); sent = []
+    class R:
+        def json(s): return {"candidates": [{"content": {"parts": [{"text": "تقرير " * 90}]}}]}
+    monkeypatch.setattr(net, "call", lambda *a, **k: sent.append(k["json"]) or R()); r = learn.report("", m["id"], lambda x: None); d = sent[0]["contents"][0]["parts"]
+    assert base64.b64decode(d[0]["inlineData"]["data"])[4:8] == b"ftyp" and "بالتوقيت" in d[1]["text"] and "mediaResolution" not in sent[0]["generationConfig"] and "قياسات" in r["text"]
+    assert learn.packed({"dur": 2000, "path": str(f)}) is None; r = learn.report("https://youtu.be/CEvIs9y1uog", "", lambda x: None); assert sent[-1]["generationConfig"]["mediaResolution"].endswith("LOW") and r["source"].startswith("https")

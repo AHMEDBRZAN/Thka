@@ -160,7 +160,9 @@ def sk_text(i): return jsonify(text=skills.read(i))
 @app.post("/api/skills/learn")
 def sk_learn():
     """يشاهد فيديو ويحوّل ما فيه إلى مهارة يقرؤها المخرج."""
-    b = request.get_json() or {}; url, fid = str(b.get("url") or "").strip(), str(b.get("file") or ""); learn.check(url, fid); return task("أتعلم من فيديو", lambda log: learn.run(url, fid, str(b.get("goal") or "")[:300], log))
+    b = request.get_json() or {}; url, fid = str(b.get("url") or "").strip(), str(b.get("file") or ""); learn.check(url, fid)
+    if b.get("report"): return task("أحلل فيديو", lambda log: learn.report(url, fid, log))
+    return task("أتعلم من فيديو", lambda log: learn.run(url, fid, str(b.get("goal") or "")[:300], log))
 @app.post("/api/skills/<i>/<a>")
 def sk_act(i, a):
     if a == "remove": skills.remove(i); return jsonify(ok=True)

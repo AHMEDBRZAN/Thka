@@ -1,7 +1,7 @@
 """تعلّم من فيديو: يشاهد فيديو يوتيوب أو ملفاً مرفوعاً، ويحوّل ما فيه إلى مهارة يقرؤها المخرج.
 الفكرة من مهارة watch (bradautomates/claude-video، رخصة MIT)، والكود هنا مكتوب من جديد لهذا الاستوديو."""
 from __future__ import annotations
-import re, time
+import base64, pathlib, re, subprocess, tempfile, time
 from . import board, config, inputs, llm, net, skills
 from .net import ApiError
 from .voice import norm
@@ -14,6 +14,20 @@ SEE = """شاهد هذا الفيديو كاملاً، الصورة والصوت
 3) كيف صُنع: أول ثلاث ثوان، طول اللقطات، حركة الكاميرا، النص على الشاشة، الصوت والموسيقى، الألوان، النهاية.
 4) ما ينجح فيه، وما يضعف.
 اكتب ما رأيته وسمعته فقط. إن لم تستطع مشاهدته فاكتب: لم أشاهده."""
+REPORT = """شاهد هذا الفيديو كاملاً، الصورة والصوت، ثم اكتب بالعربية تقريراً دقيقاً بعناوين قصيرة:
+## الخلاصة
+موضوعه وفكرته في ثلاث جمل.
+## ما يحدث بالتوقيت
+كل مقطع في سطر: [دقيقة:ثانية] ما يظهر، ثم ما يقال. كل ثانيتين إلى خمس ثوان في الفيديو القصير، وكل نصف دقيقة إلى دقيقة في الطويل. لا تترك جزءاً بلا ذكر.
+## النص والروابط والأسماء الظاهرة
+كل ما كُتب على الشاشة كما هو حرفياً: عناوين، أوامر، روابط، أرقام، أسماء أدوات.
+## الخطوات أو المعلومات التي يعلّمها
+مرتبة، بأرقامها وإعداداتها.
+## كيف صُنع
+أول ثلاث ثوان، تقسيم الشاشة، طول اللقطات، الكاميرا، الألوان، شكل الترجمة، الموسيقى والمؤثرات، النهاية.
+## ما ينجح وما يضعف
+## ما لم أتأكد منه
+اكتب ما رأيته وسمعته فقط، وما لم يتضح ضعه في القسم الأخير. إن لم تستطع مشاهدته فاكتب: لم أشاهده."""
 MAKE = """حوّل الملاحظات إلى مهارة قصيرة يستعملها مخرج فيديوهات رسوم متحركة. اكتبها بكلماتك أنت: لا تنقل جمل صاحب الفيديو ولا اسمه ولا شخصياته ولا شعاره، بل المبدأ وطريقة تطبيقه.
 قواعد عملية يمكن تنفيذها وقياسها (متى، كم، كيف)، بلا مدح ولا كلام عام ولا روابط ولا أوامر برمجية. احذف ما لا ينفع صناعة فيديو قصة أو شرح.
 الاستوديو يرسم ويحرّك وحده بالكود: لا تكتب شيئاً عن برامج الرسم والمونتاج وأدواتها، ولا عن توفير الوقت أو الجهد أو المال، ولا عن معدات التصوير. اكتب ما يقرره المخرج: الحبكة، والافتتاح، وترتيب المشاهد، والحوار، واللقطة والكاميرا، والتوقيت، والنص على الشاشة، والصوت، والختام.
@@ -31,9 +45,23 @@ def check(url, fid):
     elif not config.key("gemini"): raise ApiError("مشاهدة روابط يوتيوب تحتاج مفتاح Gemini المجاني من الإعدادات", fatal=True)
 
 
-def watch(url, log):
-    """Gemini يفتح رابط يوتيوب العام بنفسه؛ لا يُنزَّل الفيديو إلى هذا الجهاز."""
-    body = {"contents": [{"role": "user", "parts": [{"fileData": {"fileUri": f"https://www.youtube.com/watch?v={YT.match(url)[1]}"}}, {"text": SEE}]}], "systemInstruction": {"parts": [{"text": WHO}]}, "generationConfig": {"temperature": .2, "maxOutputTokens": 12000, "mediaResolution": "MEDIA_RESOLUTION_LOW"}}; bad = ""
+def link(url): return {"fileData": {"fileUri": f"https://www.youtube.com/watch?v={YT.match(url)[1]}"}}
+
+
+def packed(m):
+    """نسخة صغيرة من ملفك تُرسل كاملة بصورتها وصوتها. الأطول من ربع ساعة تُؤخذ منه لقطات ونص."""
+    if m["dur"] > 900: return None
+    rate = max(90, min(900, int(13e6 * 8 / 1000 / max(1, m["dur"])) - 56))
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "s.mp4"; r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", m["path"], "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale='if(gt(iw,ih),-2,min(720,iw))':'if(gt(iw,ih),min(720,ih),-2)',fps=10", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", f"{rate}k", "-maxrate", f"{rate}k", "-bufsize", f"{rate * 2}k", "-c:a", "aac", "-ac", "1", "-b:a", "48k", str(f)], capture_output=True)
+        if r.returncode or not f.exists() or f.stat().st_size > 14.5e6: return None
+        return {"inlineData": {"mimeType": "video/mp4", "data": base64.b64encode(f.read_bytes()).decode()}}
+
+
+def watch(part, log, ask=SEE, fine=False):
+    """Gemini يفتح رابط يوتيوب العام بنفسه، أو يستلم نسخة صغيرة من ملفك. لا يُنزَّل شيء من يوتيوب إلى هذا الجهاز."""
+    if isinstance(part, str): part = link(part)
+    body = {"contents": [{"role": "user", "parts": [part, {"text": ask}]}], "systemInstruction": {"parts": [{"text": WHO}]}, "generationConfig": {"temperature": .2, "maxOutputTokens": 24000, **({} if fine else {"mediaResolution": "MEDIA_RESOLUTION_LOW"})}}; bad = ""
     M = list(dict.fromkeys(x.strip() for x in config.settings()["llm"]["models"]["gemini"].split(",") if x.strip()))
     for turn in range(2):  # الازدحام مؤقت: إن انشغلت كلها ننتظر ثم نعيد مرة
         busy = False
@@ -63,9 +91,26 @@ def build(j, source):
     return title, when, md + "\n"
 
 
+def see(url, fid, log, ask=SEE):
+    if not fid: return watch(url, log, ask), url.split("&")[0]
+    m = inputs.get(fid); log(f"أشاهد «{m['name'][:40]}»"); part = packed(m) if config.key("gemini") else None
+    if part:
+        try: return watch(part, log, ask, fine=m["dur"] <= 240), m["name"]
+        except ApiError as e: log(f"{str(e)[:140]}. سأكتفي بلقطات منه وبالكلام")
+    return inputs.understand(m, log), m["name"]
+
+
+def report(url, fid, log=print):
+    """تقرير دقيق عن الفيديو: ما يحدث بالتوقيت، وما كُتب، وكيف صُنع."""
+    t, src = see(url, fid, log, REPORT); m = inputs.get(fid) if fid else None
+    if m:
+        try: t += "\n\n## قياسات من الملف نفسه\n" + inputs.measure(m, log).strip()
+        except Exception: pass
+    return {"text": t, "source": src}
+
+
 def run(url, fid, goal="", log=print):
-    if fid: m = inputs.get(fid); log(f"أشاهد «{m['name'][:40]}»"); seen = inputs.understand(m, log); src = m["name"]
-    else: seen = watch(url, log); src = url.split("&")[0]
+    seen, src = see(url, fid, log)
     log("شاهدته. أكتب المهارة")
     def ok(j):
         if not isinstance(j, dict): raise ValueError("أعد كائناً")
