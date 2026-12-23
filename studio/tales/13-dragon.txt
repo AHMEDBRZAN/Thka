@@ -37,4 +37,5 @@ ahmed: بل أدفأتنا جميعاً. :: -laila ; ahmed@64< happy ; dragon@34
 @ village night warm | old stone village square at night, warm glowing windows, tall houses, light snow on roofs
 ر: تلك الليلة نامت القرية دافئة. ومن يومها، صار للفرن حارس صغير. :: dragon@40 happy ; +oven@80*.95 ; *embers ; ~wide.dragon.push ; =حارس
 salem: ما تخاف منه في نفسك يا بني، قد يكون ما يحتاجه الناس منك. :: salem@68< happy ; dragon@36 happy ; -prop:oven ; ~medium.salem.push ; =يحتاجه
-ر: وفي الربيع، عاد العصفور، وبنى عشّه فوق الفرن الدافئ. :: -salem ; dragon@40 happy look.up ; +oven@80*.95 ; ~medium.dragon.pull ; =عاد
+@ village day warm | old stone village square on a bright spring day, tall houses, green plants
+ر: وفي الربيع، عاد العصفور، وبنى عشّه فوق الفرن الدافئ. :: dragon@36 happy look.up ; +nestoven@78*.95 ; *petals ; ~wide.dragon.push ; =عاد
