@@ -68,3 +68,12 @@ def test_status_says_when_a_brain_returns():
 
 def test_wrong_json_shape_is_asked_again(monkeypatch):
     A = iter(['[{"lines":1},{"lines":2}]', '[{"lines": 3}]']); monkeypatch.setattr(llm, "one", lambda *a, **k: next(A)); assert llm.ask("s", "u", js=True, check=lambda j: j.get("lines") and j)["lines"] == 3
+
+
+def test_council_waits_once_for_minute_limits(monkeypatch):
+    n = {}; naps = []
+    def F(f, u):
+        n[f] = n.get(f, 0) + 1
+        return {"pick": 1, "why": ""} if f == "Gemini" or f == "Qwen" and n[f] > 1 else ApiError("x (429)", 429)
+    def nap(s): naps.append(s); net.COOL.clear()
+    talk(monkeypatch, F); monkeypatch.setattr(net, "nap", nap); w, V = council.choose("اختر", ["أ", "ب"], lambda m: None); assert {v["by"] for v in V} == {"Gemini", "Qwen"} and len(naps) == 1

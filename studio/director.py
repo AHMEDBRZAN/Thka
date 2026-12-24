@@ -230,7 +230,7 @@ def script(br, con, src, mats, log):
 def panel(br, con, j, log):
     """المجلس يقرأ السيناريو كاملاً ويصوّت: يُنشر أو يُعدّل."""
     L = "\n".join(f"{i}. {'الراوي' if x.get('speaker') in ('', None, 'narrator') else x.get('speaker')}: {board.text(x.get('say'), 300)}" for i, x in enumerate(j["lines"], 1))
-    return council.approve("هل هذا السيناريو جاهز لفيديو عربي مدته " + f"{br['seconds']} ثانية؟ ارفض فقط إن وجدت: نهاية ناقصة أو سؤالاً بلا جواب، حدثاً غير مفهوم أو بلا سبب، افتتاحية باهتة، تكراراً، خطأ لغوياً واضحاً، أو مخالفة لأحداث الكتاب.", f"العنوان: {j.get('title')}\nالحبكة: {json.dumps({k: con.get(k) for k in (*PLOT, 'twist')}, ensure_ascii=False)[:1200]}\n{books.told(br['book'])[:3000] if br.get('book') else ''}\nالسيناريو:\n{L}", log)
+    return council.approve("هل هذا السيناريو جاهز لفيديو عربي مدته " + f"{br['seconds']} ثانية؟ ارفض فقط إن وجدت: نهاية ناقصة أو سؤالاً بلا جواب، حدثاً غير مفهوم أو بلا سبب، افتتاحية باهتة، تكراراً، خطأ لغوياً واضحاً، أو مخالفة لأحداث الكتاب.", f"العنوان: {j.get('title')}\nالحبكة: {json.dumps({k: con.get(k) for k in (*PLOT, 'twist')}, ensure_ascii=False)[:1200]}\n{books.told(br['book'])[:2400] + chr(10) + 'اختصار أحداث من الكتاب مقبول، وتغيير ما حدث أو نهايته مرفوض.' if br.get('book') else ''}\nالسيناريو:\n{L}", log)
 
 
 def rework(br, con, src, j, V, chk, log):

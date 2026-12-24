@@ -1,6 +1,6 @@
 """مجلس العقول: عقول من شركات مختلفة تصوّت على كل قرار، ولا يُعتمد إلا ما وافقت عليه الأغلبية. المجلس مجاني كله: لا يستعمل Claude المدفوع."""
 from __future__ import annotations
-import re, threading
+import re, threading, time
 from . import board, config, llm, net
 
 NAMES = (("openrouter/free", "OpenRouter"), ("gemini", "Gemini"), ("gemma", "Gemma"), ("gpt-oss", "GPT-OSS"), ("qwen", "Qwen"), ("glm", "GLM"), ("nemotron", "Nemotron"), ("intellect", "Intellect"), ("flint", "Flint"), ("kimi", "Kimi"), ("llama", "Llama"))
@@ -23,7 +23,6 @@ def seats(images=False, skip=()):
 
 def status(test=False, log=None):
     """حالة كل عقل: جاهز، أو متوقف ولماذا ومتى يعود."""
-    import time
     s = config.settings()["llm"]; on = llm.available("review") if s["claude"] != "first" else llm.available(); T = [(p, m) for p, m in llm.line([p for p in on if p != "ollama"], s, False, ())]; T += [tuple(x.split("|")) for x in s["council"] if x.split("|")[0] in on and tuple(x.split("|")) not in T]; C = set(s["council"]); out = []
     def go(x):
         try: llm.deadline(35); llm.one(x[0], x[1], "أجب بكلمة واحدة.", "قل: جاهز", temp=0); net.COOL.ok(f"llm:{x[0]}:{x[1]}"); net.COOL.ok(f"llm:{x[0]}")
@@ -40,8 +39,14 @@ def status(test=False, log=None):
 
 def _poll(question, check, want, images, log, skip=()):
     """يسأل العدد المطلوب معاً، ومن لا يردّ يُستبدل بغيره."""
-    pool, votes, had = seats(bool(images), skip), [], set(); stop = getattr(net.LOCAL, "cancel", None)
-    while len(votes) < want and pool:
+    pool, votes, had, again = seats(bool(images), skip), [], set(), True; stop = getattr(net.LOCAL, "cancel", None)
+    while len(votes) < want:
+        if not pool:  # أقل من ثلاثة أصوات؟ من بلغ حد الدقيقة يعود بعدها بقليل، فننتظره مرة واحدة
+            if len(votes) >= min(3, want) or not again: break
+            again = False; C = [tuple(x.split("|")) for x in config.settings()["llm"]["council"]]; on = set(llm.available()); C = [(p, m) for p, m in C if p in on and family(m) not in had | set(skip) and (not images or SEES.search(m))]; now = time.time()
+            W = [max(net.COOL.until.get(f"llm:{p}:{m}", 0), net.COOL.until.get(f"llm:{p}", 0)) - now for p, m in C]; soon = [(x, w) for x, w in zip(C, W) if 0 < w <= 65]
+            if not soon: break
+            log(f"المجلس ينتظر أعضاء بلغوا حد الدقيقة ({len(votes)} أصوات حتى الآن)"); net.nap(max(w for _, w in soon) + 1); pool = [x for x, _ in soon]
         pick = []
         for x in list(pool):
             if len(pick) < want - len(votes) and family(x[1]) not in had | {family(y[1]) for y in pick}: pick.append(x); pool.remove(x)
@@ -51,7 +56,7 @@ def _poll(question, check, want, images, log, skip=()):
             net.LOCAL.cancel = stop; llm.deadline(WAIT); k = f"llm:{x[0]}:{x[1]}"
             try: r = check(llm.parse_json(llm.one(x[0], x[1], SYS, question, js=True, images=images, temp=.2))); net.COOL.ok(k); box[x] = r
             except net.ApiError as e: llm.failed(x[0], x[1], e)
-            except (ValueError, TypeError, AttributeError): pass
+            except (ValueError, TypeError, AttributeError, KeyError): pass
             except BaseException as e: box["stop"] = e
         T = [threading.Thread(target=go, args=(x,), daemon=True) for x in pick]
         for t in T: t.start()
