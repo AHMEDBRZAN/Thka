@@ -2,7 +2,7 @@
 import json, subprocess, sys, time, urllib.request, urllib.error
 B = "http://127.0.0.1:7860/api/"
 def call(p, d=None):
-    r = urllib.request.Request(B + p, json.dumps(d).encode() if d is not None else None, {"Content-Type": "application/json"})
+    r = urllib.request.Request(B + p, json.dumps(d).encode() if d is not None else None, {"Content-Type": "application/json", "X-Alf": "1"})
     try: return json.load(urllib.request.urlopen(r, timeout=30))
     except urllib.error.HTTPError as e: return {"error": e.read().decode()[:200]}
 def run(p, d):
