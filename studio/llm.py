@@ -89,6 +89,17 @@ def _openai(base, key, who, model, system, user, js, images, temp, extra=None):
     return t
 
 
+def one(p, model, system, user, *, js=False, images=(), temp=.8):
+    """سؤال واحد لعقل واحد بعينه."""
+    a = (model, system, user, js, images, temp)
+    if p == "gemini": return _gemini(*a)
+    if p == "claude": return _claude(*a)
+    if p == "groq": return _openai("https://api.groq.com/openai/v1", config.key(p), "Groq", *a)
+    if p == "openrouter": return _openai("https://openrouter.ai/api/v1", config.key(p), "OpenRouter", *a)
+    if p == "cloudflare": return _openai(f"https://api.cloudflare.com/client/v4/accounts/{config.key('cloudflare_account')}/ai/v1", config.key(p), "Cloudflare", *a, {"max_tokens": 16000})
+    return _openai(config.settings()["llm"]["ollama_url"] + "/v1", "", "Ollama", *a)
+
+
 def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, role="", only=None, total=None, light=False, _again=False):
     """check: دالة تفحص الرد. الرد الخاطئ يُعاد مرة مع شرح الخطأ، ثم ننتقل للنموذج التالي، ضمن مهلة إجمالية."""
     s, errs, best, say = config.settings()["llm"], [], None, log or (lambda m: None)
@@ -112,13 +123,7 @@ def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, rol
                     if best is not None: say("انتهت المهلة؛ أخذت أفضل رد متاح"); return best
                     raise ApiError("لم يصل رد صالح خلال المهلة. " + " | ".join(dict.fromkeys(x for x in errs if x))[:300])
                 try:
-                    a = (model, system, user + note, js, images, temp)
-                    if p == "gemini": t = _gemini(*a)
-                    elif p == "claude": t = _claude(*a)
-                    elif p == "groq": t = _openai("https://api.groq.com/openai/v1", config.key(p), "Groq", *a)
-                    elif p == "openrouter": t = _openai("https://openrouter.ai/api/v1", config.key(p), "OpenRouter", *a)
-                    elif p == "cloudflare": t = _openai(f"https://api.cloudflare.com/client/v4/accounts/{config.key('cloudflare_account')}/ai/v1", config.key(p), "Cloudflare", *a, {"max_tokens": 16000})
-                    else: t = _openai(s["ollama_url"] + "/v1", "", "Ollama", *a)
+                    t = one(p, model, system, user + note, js=js, images=images, temp=temp)
                 except ApiError as e:
                     COOL.fail(k, e); errs.append(str(e)); say(f"{model}: {str(e)[:110]}"); break
                 try:
