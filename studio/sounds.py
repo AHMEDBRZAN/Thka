@@ -7,7 +7,7 @@ from .net import ApiError
 from .voice import SR, decode, save
 
 # ما كان يُولَّد بالكود ويوجد له تسجيل حقيقي أفضل: عبارة البحث، وما يجب أن يذكره عنوان التسجيل
-HITS = {"knock": ("door knock", "knock"), "door": ("creaky door", "creak|squeak|door"), "thunder": ("thunder clap", "thunder"), "splash": ("water splash", "splash"), "sword": ("sword clash", "sword|blade"),
+HITS = {"knock": ("door knock", "knock"), "gallop": ("horse gallop", "horse|gallop|hoof"), "door": ("creaky door", "creak|squeak|door"), "thunder": ("thunder clap", "thunder"), "splash": ("water splash", "splash"), "sword": ("sword clash", "sword|blade"),
         "type": ("typewriter", "typewriter|typing"), "roar": ("lion roar", "roar|growl"), "whistle": ("steam train whistle", "whistle")}
 BEDS = {"rain": ("rain ambience", "rain"), "wind": ("wind ambience", "wind"), "sea": ("ocean waves", "wave|sea|ocean|surf"), "fire": ("campfire crackling", "fire|crackl"), "night": ("crickets night", "cricket|night"), "city": ("city ambience", "city|street|traffic|urban")}
 MOST, TRIES, AGAIN = 8, 3, 7 * 86400  # أصوات جديدة لكل فيديو، محاولات لكل صوت، ومتى نعيد البحث عمّا لم نجده

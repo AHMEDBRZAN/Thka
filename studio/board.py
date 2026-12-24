@@ -7,7 +7,7 @@ from .audio import SFX, MOODS
 
 STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي", "chibi": "تشيبي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "neon": "نيون", "hologram": "هولوغرام", "blueprint": "مخطط هندسي", "stars": "نجوم مجسّمة", "history": "كرتون التاريخ"}
 PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber", "history"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
-SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley".split()
+SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley souk chamber hall terrace".split()
 TIMES = "day dusk night dawn storm".split()
 PROPS = "coldoven nestoven birdnest book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace".split()
 FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh impact debris energy lightleak".split()
@@ -26,7 +26,8 @@ SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pa
 TRANS = "fade cut iris wipe flash whip zoom".split()
 TONES = "warm cold danger dream toxic".split()  # لون العالم: يفرّق بين الواقع والعالم الآخر
 ASPECT = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
-ALIAS = {"market": "village", "old_city": "village", "baghdad": "village", "beach": "shore", "ocean": "sea", "house": "room", "bedroom": "room", "home": "room", "kitchen": "room", "school": "classroom", "castle": "palace", "jungle": "forest",
+DEEP = {"souk", "chamber", "hall", "terrace"}  # أماكن القصص القديمة، مرسومة بمنظور ثابت: لا تُولَّد لها صورة ولا تتغير بين اللقطات
+ALIAS = {"bazaar": "souk", "royal_room": "chamber", "throne_room": "hall", "balcony": "terrace", "observatory": "terrace", "market": "village", "old_city": "village", "baghdad": "village", "beach": "shore", "ocean": "sea", "house": "room", "bedroom": "room", "home": "room", "kitchen": "room", "school": "classroom", "castle": "palace", "jungle": "forest",
          "street": "city", "lane": "alley", "railway": "station", "platform": "station", "locomotive": "train", "track": "rails", "tracks": "rails", "frozen_lake": "lake", "tower": "clocktower", "planet": "space", "moon": "space", "laboratory": "lab", "sunset": "dusk", "evening": "dusk", "morning": "dawn", "sunrise": "dawn", "noon": "day", "afternoon": "day", "speak": "talk", "say": "talk", "explain": "talk", "stand": "look", "celebrate": "cheer", "crouch": "kneel",
          "fear": "scared", "shocked": "surprised", "excited": "happy", "confident": "proud", "embarrassed": "shy", "hit": "punch", "attack": "punch", "charge": "power", "rotate": "spin", "twirl": "spin", "sprint": "dash", "giggle": "laugh", "jacket": "coat", "sweater": "hoodie", "explosion": "impact", "electricity": "energy", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "deer": "horse", "tiger": "lion", "rabbit": "cat", "bear": "lion"}
 
@@ -184,8 +185,8 @@ RARE = {"cave": "كهف مغار نفق سرداب", "space": "فضاء كوكب
 WEAK = {norm(w) for w in "كيف لماذا ماذا هل قبل بعد لكن ثم حين عندما الذي التي هذا هذه كان كانت لم لن على إلى من في عن أن بل هو هي لو".split()}
 
 
-INDOOR = {"room", "office", "library", "classroom", "lab", "palace", "spaceship"}
-DOORX = {"room": 86, "office": 55, "library": 86, "classroom": 90, "lab": 86, "palace": 82.9, "spaceship": 54}  # أين يتسع الجدار لباب، ولا يغطي نافذة ولا رفاً
+INDOOR = {"chamber", "hall", "room", "office", "library", "classroom", "lab", "palace", "spaceship"}
+DOORX = {"chamber": 86, "hall": 74, "room": 86, "office": 55, "library": 86, "classroom": 90, "lab": 86, "palace": 82.9, "spaceship": 54}  # أين يتسع الجدار لباب، ولا يغطي نافذة ولا رفاً
 def doors(s, bg=False):
     """الباب جزء من الجدار: مكانه مدخل ثابت في كل غرفة، وفي الخارج هو باب بيت. لا يقف باب وحده في وسط الأرض."""
     n, out, seen = s["set"]["name"], [], False
@@ -194,6 +195,7 @@ def doors(s, bg=False):
         if n in INDOOR:
             if bg or seen: continue  # خلفية جاهزة: بابها مرسوم فيها على جدارها
             seen = True; out.append({**p, "x": DOORX[n], "y": 0, "scale": 1, "_ok": 1}); p = out[-1]; p.pop("a", None); p.pop("on", None)
+        elif n in ("souk", "terrace"): continue  # أبواب الزقاق مرسومة في جدرانه
         elif n in ("village", "alley", "city", "street", "snow", "forest", "mountains", "station") and p["name"] == "door":
             if bg or any(x["name"] == "house" for x in s["props"]): continue
             out.append({**p, "name": "house"})
@@ -283,7 +285,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
             if j is not None and T: return max(0, lead + T[j][0] - .08)
             return z["at"] * dur if z.get("at") is not None else d
         if s["type"] == "story":
-            q["actors"] = []
+            q["actors"] = []; pv = scenes[-1] if scenes and scenes[-1].get("actors") and scenes[-1]["set"] == s["set"] else None
             for a in s["actors"]:
                 acts = []; mine = [z for z in a["actions"] if z["do"] != "talk" or a["id"] == s["speaker"] or not s["narration"]]; m = len(mine)  # لا تتحرك شفتا أحد بصوت غيره
                 for n, z in enumerate(mine):
@@ -291,7 +293,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                     if z["do"] in ("walk", "run", "flee", "dash", "sneak", "enter", "exit"): o["b"] = round(min(dur - .05, A + z["for"]), 3) if z.get("for") else None
                     else: o["b"] = round(min(dur + .3, A + (z.get("for") or max(1.6, dur - A + .3))), 3)
                     acts.append({k2: v2 for k2, v2 in o.items() if k2 not in ("on", "at", "for") and v2 is not None})
-                pv = scenes[-1] if scenes and scenes[-1].get("actors") and scenes[-1]["set"] == s["set"] else None; pa = next((x for x in pv["actors"] if x["id"] == a["id"]), None) if pv else None; low = next((z["do"] for z in (pa or {}).get("actions", []) if z["do"] in ("sit", "sleep", "kneel") and z["b"] >= pv["dur"] - .3), None)
+                pa = next((x for x in pv["actors"] if x["id"] == a["id"]), None) if pv else None; low = next((z["do"] for z in (pa or {}).get("actions", []) if z["do"] in ("sit", "sleep", "kneel") and z["b"] >= pv["dur"] - .3), None)
                 for z in acts:  # من كان جالساً يبقى جالساً، ولا يجلس من جديد في كل جملة
                     if low and z["do"] == low: z["a"] = -1.5; break
                 hold = [z for z in acts if z["do"] not in ("walk", "run", "flee", "dash", "sneak", "enter", "exit", "turn", "look", "nod", "talk", "wink", "spin")]  # وضعية واحدة في كل لحظة
@@ -307,7 +309,15 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
             q["props"] = [{k2: v2 for k2, v2 in p.items() if k2 not in ("on", "off", "fade")} | ({"fade": round(when({"on": p["fade"]}, dur * .4), 3)} if p.get("fade") else {}) | ({"off": round(when({"on": p["off"]}, dur * .5), 3)} if p.get("off") else {}) | ({"m": round(when(p, .2), 3), "mb": round(min(dur, when(p, .2) + max(3.2, dur * .8)), 3)} if "to" in p else {}) | ({} if "to" in p else {}) | ({"a": round(max(0, when(p, 0) - (.3 if p.get("drop") else 0)), 3)} if p.get("on") and "to" not in p else {}) for p in s["props"]]
             q["camera"] = match.cuts({**s, "actors": q["actors"], "props": q["props"], "camera": q["camera"]}, dur, [lead + T[j][1] + .08 for j in range(len(ws) - 1) if re.search(r"[.!؟?،؛:…]$", ws[j])] if T else [])
             q["props"] = doors(q, bool(images.get(i)))
-            if s.get("outside") and s["set"]["name"] in ("room", "office", "classroom") and not images.get(i): q["outside"] = {"kind": s["outside"]["kind"], "a": round(min(when(s["outside"], dur * .5), dur - 1.2), 3)}; q["camera"] = [{"a": 0, "shot": "wide", "move": "push"}]  # النافذة والباب ومن في الغرفة في لقطة واحدة
+            if s["set"]["name"] == "chamber" and not images.get(i):  # النائم على سريره لا على الأرض
+                for a in q["actors"]:
+                    if any(z["do"] == "sleep" for z in a["actions"]) and not any("to" in z for z in a["actions"]): a["y"] = 138; a["x"] = min(max(a["x"], 34), 62); [z.update(a=-1.5) for z in a["actions"] if z["do"] == "sleep"]
+            if s["set"]["name"] in DEEP and pv and not images.get(i):  # المكان نفسه: قطع نظيف، ومن وقف في مكان يبدأ منه
+                q["transition"] = "cut"
+                for a in q["actors"]:
+                    o = next((x for x in pv["actors"] if x["id"] == a["id"]), None)
+                    if o and not any(z["do"] == "enter" for z in a["actions"]) and -5 < (e9 := next((z["to"] for z in reversed(o["actions"]) if "to" in z), o["x"])) < 105: a["x"] = e9
+            if s.get("outside") and s["set"]["name"] in ("room", "office", "classroom", "chamber") and not images.get(i): q["outside"] = {"kind": s["outside"]["kind"], "a": round(min(when(s["outside"], dur * .5), dur - 1.2), 3)}; q["camera"] = [{"a": 0, "shot": "wide", "move": "push"}]  # النافذة والباب ومن في الغرفة في لقطة واحدة
             st = [x for a in q["actors"] for x in [a["x"]] + [z["to"] for z in a["actions"] if "to" in z] if -5 < x < 105]; gap = 25 if aspect == "9:16" else 15
             for p in q["props"]:
                 if p["name"] in ("door", "opendoor", "star", "bulb") or p["name"] in match.WIDE or p.get("y"): continue

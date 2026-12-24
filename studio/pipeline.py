@@ -312,6 +312,7 @@ class Job:
                 except (ApiError, OSError, KeyError, subprocess.SubprocessError) as e: self.log(str(e))
         # خلفية واحدة لكل مكان. المرفوضة تُعاد وحدها بوصف أبسط، والمقبولة تبقى
         spots = self.spots(S, imgs)
+        if mode != "ai": spots = {sp: ix for sp, ix in spots.items() if sp[0] not in board.DEEP}
         if mode != "ai" and b["style"] != "stars":  # ما يمر خلف النافذة يحتاج نافذة مرسومة بالكود
             spots = {sp: ix for sp, ix in spots.items() if not (sp[0] in board.INDOOR and any(S[i].get("outside") for i in ix))}
         def ready(sp, ix):

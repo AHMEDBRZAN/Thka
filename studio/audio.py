@@ -77,6 +77,13 @@ def _sfx(n, rng):
     if n == "fail": return np.concatenate([_note(k, .2) for k in (67, 63)] + [_note(58, .7)]) * .35
     if n == "roar": t = T(1.3); return np.tanh(2.5 * flt((2 * ((70 + 20 * s(p2 * 1.2 * t)) * t % 1) - 1) + nz(1.3) * .7, 90, 1100) * s(np.pi * t / 1.3) ** .7) * .55
     if n == "step": t = T(.22); return (flt(nz(.22), 90, 520) * e(-t / .035) * 1.2 + flt(nz(.22), 1200, 4200) * e(-t / .012) * .16) * .55
+    if n == "gallop":  # أربع حوافر لكل خطوة: ثلاث متتابعة ثم وقفة، تقترب ثم تبتعد
+        o = np.zeros(int(SR * 3.2)); u = T(.12); a = 0.
+        while a < 2.9:
+            for j, g in ((0, 1.), (.095, .8), (.19, .95)):
+                k = int((a + j + rng.random() * .008) * SR); h = (s(p2 * (170 - 40 * g) * u) * e(-u / .018) + flt(rng.normal(size=len(u)), 500, 2600) * e(-u / .009) * .55) * g * (.35 + .65 * s(np.pi * min(1, (a + .25) / 3.1))); o[k:k + len(u)] += h[:len(o) - k]
+            a += .40
+        return o * .75
     if n == "train":  # أربع دقات بخار لكل دورة
         t = T(4.2); g = np.zeros(len(t)); k = 0.
         while k < 4: j = int(k * SR); u = T(.16); g[j:j + len(u)] += (np.exp(-u / .05) * (1.25 if round(k / .21) % 4 == 0 else .8))[:len(g) - j]; k += .21
@@ -85,7 +92,7 @@ def _sfx(n, rng):
         t = T(1.5); return sum(np.sin(2 * np.pi * f * (1 + .004 * np.sin(2 * np.pi * 6 * t)) * t) for f in (587, 698, 880)) * np.minimum(1, t / .08) * np.minimum(1, (1.5 - t) / .5) * .09
     return None
 def _note(k, d): t = T(d); return (np.sin(2 * np.pi * hz(k) * t) + .3 * np.sin(4 * np.pi * hz(k) * t)) * np.minimum(1, t / .004) * np.exp(-t / (d * .6))
-SFX = "whoosh pop hit knock door thunder bell magic splash sword tick type heartbeat riser success fail roar step train whistle".split()
+SFX = "whoosh pop hit knock door thunder bell magic splash sword tick type heartbeat riser success fail roar step train whistle gallop".split()
 
 
 def ambience(kind, d, rng):
