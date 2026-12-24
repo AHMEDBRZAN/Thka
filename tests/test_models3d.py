@@ -28,8 +28,17 @@ def test_scene_uses_model(tmp_path, monkeypatch):
     seen = {}
     monkeypatch.setattr(engines.shutil, "which", lambda n: "/x/blender")
     def run(cmd, **k):
-        import json; seen.update(json.load(open(cmd[-1]))); (tmp_path / "f_0001.png").write_bytes(b"x"); return subprocess.CompletedProcess(cmd, 0, "", "")
+        import json; seen.clear(); seen.update(json.load(open(cmd[-1]))); (tmp_path / "f_0001.png").write_bytes(b"x"); return subprocess.CompletedProcess(cmd, 0, "", "")
     monkeypatch.setattr(engines.subprocess, "run", run)
     engines.scene("blender", {"template": "model", "model": {"use": "phone"}}, tmp_path, 5, {"bg": "#101020"}, (1080, 1920), still=True)
     assert seen["model"]["shot"] == "explode" and len(seen["model"]["parts"]) == 14 and seen["w"] == 540
     with pytest.raises(engines.ApiError): engines.scene("blender", {"template": "model", "model": {"use": "phone"}}, tmp_path, 5, {"bg": "#101020"}, (1080, 1920))
+
+
+def test_model_video_is_kept(tmp_path, monkeypatch):
+    calls = []
+    def run(cmd, **k):
+        calls.append(cmd[0]); [(tmp_path / f"f_{i:04d}.png").write_bytes(b"x") for i in range(1, 51)] if cmd[0] == "blender" else (tmp_path / "out.mp4").write_bytes(b"v"); return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(engines.subprocess, "run", run); m = models3d.clean("watch")
+    for _ in range(2): engines.model(m, tmp_path, 9, {"bg": "#101020"}, (1080, 1920))
+    assert calls == ["blender", "ffmpeg"]; engines.model({**m, "shot": "orbit"}, tmp_path, 9, {"bg": "#101020"}, (1080, 1920)); assert len(calls) == 4
