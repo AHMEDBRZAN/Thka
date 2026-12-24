@@ -54,7 +54,7 @@ def _src(src): return "\n\n".join(f"[{i + 1}] {s['title']} ({s['url']})\n{s['tex
 
 
 def concept(br, src, mats, log):
-    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += stars(br) + lessons() + "\n\n" + guide("story") + stickman(br) + ("\n\n" + guide("book") if br.get("book") else ""); past = channel.past()
+    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += "\n\n" + guide("craft") + stars(br) + lessons() + "\n\n" + guide("story") + stickman(br) + ("\n\n" + guide("book") if br.get("book") else ""); past = channel.past()
     def chk(j):
         c = [x for x in j.get("concepts", []) if isinstance(x, dict) and x.get("title") and x.get("hook")]
         thin = [x["title"] for x in c if len([k for k in PLOT if len(words_of(board.text(x.get(k), 300))) >= 2]) < len(PLOT)]

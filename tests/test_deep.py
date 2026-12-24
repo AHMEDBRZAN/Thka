@@ -39,3 +39,28 @@ def test_guard_wears_a_warrior_helmet(): assert fit([S("وقف الملك")], [K
 def test_gallop_sound(): x = audio._sfx("gallop", np.random.default_rng(1)); assert len(x) > 2 * audio.SR and np.abs(x).max() > .1
 def test_no_fade_to_dark_at_end(tmp_path):
     f = film(fit([S("وقف الملك")])); e = f["scenes"][-1]; a, b = shots(f, tmp_path, [e["start"] + 2, e["start"] + e["dur"] - .04]); assert abs(a.mean() - b.mean()) < 3
+
+
+# ---- الرغيف المسروق
+from studio import tales, director
+def baker(): b, bad = tales.build(tales.every()["baker"], 0); assert not bad, bad; return b
+def test_every_loaf_is_accounted_for():
+    L = None
+    for s in baker()["scenes"]:
+        if s["set"]["name"] != "bakery": continue
+        k = s["stock"]; assert {"loaves", "ledge", "door", "lit"} <= set(k)
+        for w in ("loaves", "ledge"):
+            if "b" in k[w]: assert abs(k[w]["b"] - k[w]["a"]) <= 2 and k[w]["on"]  # يتغير على كلمة، لا بين لقطتين
+def test_theft_is_seen_before_accusation():
+    s = baker()["scenes"][0]; a = next(a for a in s["actors"] if a["id"] == "ali"); assert s["stock"]["loaves"] == {"a": 20, "b": 19, "on": "يختفي"} and [z["do"] for z in a["actions"]] == ["walk", "give", "walk"] and a["x"] > 100 and a["actions"][-1]["to"] > 100
+def test_nobody_pops_in():
+    seen = set()
+    for i, s in enumerate(baker()["scenes"]):
+        if i and s["transition"] == "cut":
+            for a in s["actors"]:  # الجديد يدخل من الطرف أو من الباب، أو في جواب من يخاطبه
+                if a["id"] not in seen: assert a["x"] > 95 or any(z["do"] == "emerge" for z in a["actions"]) or a["id"] == "um", (i, a["id"], a["x"])
+        seen = {a["id"] for a in s["actors"]}
+def test_loaf_leaves_the_rack(tmp_path):
+    f = film(baker()); f["captions"] = []; q = f["scenes"][0]; q["actors"] = []; a, b = shots(f, tmp_path, [q["start"] + q["stock"]["loaves"][2] - .05, q["start"] + q["stock"]["loaves"][2] + .05]); d = np.abs(a - b).max(2) > 40; ys, xs = np.where(d[:, 480:900]); assert 300 < d[:, 480:900].sum() < 9000 and np.ptp(xs) < 420
+def test_bread_story_moves_to_bakery(): b = fit([S("كان الخباز يخبز في الزقاق", "village", props=[{"name": "oven", "x": 80}])], [{"id": "a", "name": "الخباز", "look": {}}]); assert b["scenes"][0]["set"]["name"] == "bakery" and not b["scenes"][0]["props"]
+def test_craft_guide_is_always_given(): assert "stock" in director.guide("craft") and 'guide("craft")' in pathlib.Path(director.__file__).read_text("utf8")

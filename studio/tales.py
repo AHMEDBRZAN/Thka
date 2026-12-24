@@ -32,7 +32,7 @@ def _split(tok):
 
 def build(T, k, *, style=None):
     """جزء واحد ← لوحة مشاهد كاملة. ما وُضع في المشهد يبقى فيه حتى يخرج."""
-    P = T["parts"][k]; S, here, A, props, fresh = [], None, {}, [], True; ids = {c["id"] for c in T["cast"]}; bad = []
+    P = T["parts"][k]; S, here, A, props, fresh = [], None, {}, [], True; stock = {}; ids = {c["id"] for c in T["cast"]}; bad = []
     for l in P["lines"]:
         if "set" in l: here, A, props, fresh = l, {}, [], True; continue
         by = "narrator" if l["by"] in NARR else l["by"]; q = {"type": "story", "narration": l["say"], "speaker": by, "set": {"name": here["set"], "time": here["time"]}, "fx": [], "sfx": [], "key": [], "camera": [], "transition": ("cut" if not S else "fade") if fresh else "cut"}
@@ -46,6 +46,9 @@ def build(T, k, *, style=None):
             elif c == "=": q["key"] = r.split(",")
             elif c == "!": w, on = _split(r); q["sfx"].append({"name": w, "on": on}); (w in board.SFX) or bad.append(f"سطر {l['n']}: {w}")
             elif c == "~": w, on = _split(r); b = w.split("."); q["camera"].append({"shot": b[0], "target": b[1] if len(b) > 1 and b[1] not in board.PROPS else None, **({"prop": b[1]} if len(b) > 1 and b[1] in board.PROPS else {}), "move": b[2] if len(b) > 2 else "still", "on": ""}); on and q["camera"][-1].update(on=on) if len(q["camera"]) > 1 else on and q["camera"].insert(0, {"shot": "wide", "move": "still", "on": ""}) is None and q["camera"][-1].update(on=on)
+            elif c == "&":  # حالة المكان: &loaves=20>19#يختفي ، تبقى حتى تتغير
+                w, on = _split(r); k9, _, v9 = w.partition("="); a9, _, b9 = v9.partition(">"); (k9 in board.STOCK and re.fullmatch(r"\d+(>\d+)?", v9)) or bad.append(f"سطر {l['n']}: {d}")
+                q.setdefault("stock", {})[k9] = {"a": int(a9), **({"b": int(b9), "on": on} if b9 else {})}
             elif c == "%": q.update(type="closeup", object=r)
             elif d.startswith("-prop:"): props = [p for p in props if p["name"] != d[6:]]
             elif c == "-": A.pop(r, None)
@@ -58,7 +61,7 @@ def build(T, k, *, style=None):
                 if not m or m[1] not in ids: bad.append(f"سطر {l['n']}: {w[0]}"); continue
                 a = A.setdefault(m[1], {"id": m[1], "emotion": "neutral"}); a.update(x=float(m[2]), dir="left" if m[3] else "right"); a.pop("ghost", None); acts[m[1]] = []
                 for t in w[1:]:
-                    t, on = _split(t)
+                    t, on = _split(t); t, _, hold = t.partition("~")
                     if t in board.EMOTIONS: a["emotion"] = t; continue
                     if t == "ghost": a["ghost"] = True; continue
                     if t.startswith("carry="): a.pop("carry", None); t[6:] != "none" and a.update(carry=t[6:]); continue
@@ -67,17 +70,20 @@ def build(T, k, *, style=None):
                     if on: z["on"] = on
                     if pr: z["prop"] = pr
                     if dr: z["dir"] = dr
+                    if hold: z["for"] = float(hold)
                     if to:
                         z["to"] = float(to); moved[m[1]] = z["to"]; far = abs(z["to"] - a["x"])  # الخروج من الشاشة يأخذ معظم الجملة، والمشي بسرعة إنسان
                         z["for"] = round(min(max(1.2, silent(l["say"])[1] * .85), far / (34 if t in ("run", "flee", "dash") else 16)), 2) if 0 <= z["to"] <= 100 else round(max(1.6, silent(l["say"])[1] * .95), 2)
                     acts[m[1]].append(z)
+        if board.DEEP & {here["set"]}:
+            q["stock"] = {**stock, **q.get("stock", {})}; stock = {x: {"a": y.get("b", y["a"])} for x, y in q["stock"].items()}
         if by in ids and by not in A: bad.append(f"سطر {l['n']}: المتكلم {by} ليس في المشهد")
         for i, a in A.items():  # المتكلم يتكلم، ومن معه ينظر إليه
             x = acts.get(i) or []
             if i == by and not any(z["do"] == "talk" for z in x): x = [{"do": "talk"}] + x
             if i not in acts and by in A and by != i: a["dir"] = "right" if A[by]["x"] > a["x"] else "left"
             acts[i] = x
-        for w in q["key"] + [z.get("on") for z in q["sfx"] + q["camera"] + sum(acts.values(), [])]:
+        for w in q["key"] + [z.get("on") for z in list(q.get("stock", {}).values()) + q["sfx"] + q["camera"] + sum(acts.values(), [])]:
             if w and board.find_word(w, words_of(l["say"])) is None: bad.append(f"سطر {l['n']}: الكلمة «{w}» ليست في النص")
         if q["type"] == "story":
             q["actors"] = [{**a, "actions": acts[i]} for i, a in A.items()]; q["props"] = [dict(p) for p in props]

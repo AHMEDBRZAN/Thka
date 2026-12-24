@@ -41,6 +41,8 @@ class Actor{
   if(talk>0&&env>.03){const o=env*talk;p.mouth.open=Math.max(p.mouth.open||0,CL(.16+o*(.62+.34*Math.abs(S(t*12.5+S(t*5))))));p.mouth.w=lerp(p.mouth.w,13+4*S(t*17),.6);p.tilt+=S(t*2.7)*.03;p.hip-=o*3;const k=.5+.5*S(t*1.9+this.bo);if(!p.busy&&g.w<.3){p.hands[1][0]+=dir*(34+20*S(t*2.3))*talk;p.hands[1][1]-=(70+40*k)*talk;if(k>.55)p.hands[0][1]-=(k-.55)*120*talk}}
   if(hp){p.gy=-120*hp;p.feet=p.feet.map((f,i)=>[f[0]+dir*(i?70:40)*hp,f[1]-120*hp+i*26*hp,-.3*hp]);p.hands=[[x-dir*70,-p.hip-190-120*hp],[x+dir*150,-p.hip-200-120*hp]];p.lean=-.22*dir*hp;p.eye.open=1.3;p.mouth.open=.7;p.busy=1}
   if(this.d.carry&&!p.held&&PROPS[this.d.carry]&&!p.sit){const h=p.busy?0:1,hx=p.x+dir*(h?92:-84),hy=-p.hip-(h?34:10)+(p.gy||0)+S(t*2.1)*4;p.hands[h]=[hx,hy];p.held=heldOf(this.d.carry,1,h,t);if(['lantern','lamp','bulb'].includes(this.d.carry))lit(hx*s,hy*s+50,760*s,'#ffb35c',.95*(1+.05*S(t*13)))}
+  if(p.sit&&['bread','halves','cup','book'].includes(this.d.carry)&&!p.held){p.hands[1]=[p.x+dir*96,-p.hip-74+S(t*2)*3];p.hands[0]=[p.x+dir*74,-p.hip-66];p.held=heldOf(this.d.carry,1,1,t)}
+  if(this.L.flour)p.fxs.push(()=>{const q=RAW;RAW=true;for(let i=0;i<9;i++)el(p.x+(R(i+3)-.5)*78,-p.hip-14-R(i+9)*110,4+R(i)*9,3+R(i+5)*6,'rgba(255,255,255,.72)');RAW=q});
   // نفَس وحركة دقيقة حتى لا يتجمد أحد
   p.hands[0][1]+=S(t*1.7+this.bo)*3;p.hands[1][1]+=S(t*1.7+1+this.bo)*3;p.hip+=S(t*1.5+this.bo)*2;p.tilt+=S(t*.9+this.bo)*.018;p.look=[p.look[0]+.12*S(t*.55+this.bo),p.look[1]];
   if(p.lie){/* النائم يتوسط مكانه، فلا يخرج رأسه من الكادر */c.translate(x-dir*headY()*.5*p.lie,-60);c.rotate(-PI/2*dir*p.lie);c.translate(-x,p.lie*20)}
@@ -74,7 +76,7 @@ const POSE={
  fight(p,u,t,a,A,d){const q=S(t*8);setH(p,1,p.x+d*(140+50*q),-hipY(p)-170+90*q,u);setH(p,0,p.x+d*64,-hipY(p)-110,u);p.lean+=.14*d*u;p.held=heldOf(a.prop||'sword',u,1,t);p.fist=[1,1]},
  celebrate(...q){POSE.cheer(...q)},
  fall(p,u,t,a){p.lie=ES(P(t,a.a,a.a+.7))*(a.b-t<.4?u:1);p.eye.open=.3},
- sleep(p,u,t,a,A,d){p.lie=u;if(!A.d.y&&FILM.style!='silhouette'){const w=-headY()*.5+70,x=p.x;c.save();c.globalAlpha*=u;box(x-w,-26,w*2,24,CLOSED.has(PLACE)?'#8a5a6b':'#7d6a52',10,INK,6);box(x-d*(w-62)-58,-54,116,40,'#efe2c8',18,INK,6);c.restore()}p.eye.open=0;p.mouth={w:10,open:.1}},
+ sleep(p,u,t,a,A,d){p.lie=u;if(!A.d.y&&FILM.style!='silhouette'){const w=-headY()*.5+70,x=p.x;c.save();c.globalAlpha*=u;box(x-w,-26,w*2,24,CLOSED.has(PLACE)?'#8a5a6b':'#7d6a52',10,INK,6);box(x-d*(w-62)-58,-54,116,40,'#efe2c8',18,INK,6);c.restore()}const wk=a.wake!=null?e(t,a.wake,a.wake+.35):0;p.eye.open=1.15*wk;p.eye.brow=wk;p.mouth={w:10,open:.1+.12*wk}},
  cry(p,u,t,a,A,d){setH(p,0,p.x-d*6,-hipY(p)-236,u);setH(p,1,p.x+d*52,-hipY(p)-238,u);p.eye=mixo(p.eye,EMO.cry.eye,u);p.tilt+=.2*u*d;p.hip-=6*Math.abs(S(t*7))*u},
  bow(p,u,t,a,A,d){p.lean+=.7*d*u;p.look[1]=.9},
  pray(p,u,t,a,A,d){setH(p,0,p.x+d*58,-hipY(p)-170,u);setH(p,1,p.x+d*84,-hipY(p)-170,u);p.look[1]=-.5},
@@ -105,7 +107,8 @@ Object.assign(POSE,{
  sneak(p,u,t,a,A,d){p.hip-=46*u;p.lean+=.3*d*u;setH(p,0,p.x+d*70,-hipY(p)-120,u);setH(p,1,p.x+d*104,-hipY(p)-142,u);p.look=[S(t*2.2)*.9,0]}});
 POSE.point=(f=>(p,u,...q)=>{f(p,u,...q);if(u>.4)p.grip=[0,'point']})(POSE.point);POSE.wave=(f=>(p,u,...q)=>{f(p,u,...q);p.grip=[0,'open']})(POSE.wave);POSE.scared=(f=>(p,u,...q)=>{f(p,u,...q);p.grip=['open','open']})(POSE.scared);
 const hipY=p=>p.hip-(p.gy||0);
-const heldOf=(n,u,i,t)=>({i,fn:(x,y,d)=>{if(PROPS[n])at(x,y,0,.62*u,()=>{c.scale(d,1);c.translate(0,HOLD[n]??60);PROPS[n](t)})}});
+const HK={bread:.40,halves:.40,cheese:.5};/* الرغيف في اليد بحجمه على الرف */
+const heldOf=(n,u,i,t)=>({i,fn:(x,y,d)=>{if(PROPS[n])at(x,y,0,(HK[n]||.62)*u,()=>{c.scale(d,1);c.translate(0,HOLD[n]??60);PROPS[n](t)})}});
 /* حيوانات بأربع قوائم وطيور وروبوت */
 const BEASTS={cat:{h:86,len:150,r:44,n:34,hd:44,col:'#c9803f',ear:'tri',tail:'long'},dog:{h:120,len:190,r:54,n:60,hd:50,col:'#a9743f',ear:'flop',tail:'up',sn:26},wolf:{h:150,len:230,r:62,n:70,hd:56,col:'#7c8494',ear:'tri',tail:'bush',sn:40},fox:{h:104,len:180,r:44,n:52,hd:46,col:'#e07b35',ear:'tri',tail:'bush',sn:34},lion:{h:150,len:250,r:76,n:70,hd:70,col:'#d9a24a',ear:'round',tail:'tuft',mane:'#8a4b22',sn:26},horse:{h:240,len:300,r:86,n:190,hd:58,col:'#7a4a34',ear:'tri',tail:'hair',mane:'#2a1a20',sn:60},camel:{h:260,len:280,r:84,n:190,hd:54,col:'#cfa05e',ear:'round',tail:'tuft',hump:1,sn:54},sheep:{h:104,len:170,r:76,n:40,hd:42,col:'#f4ede0',ear:'flop',tail:'none',wool:1,face:'#4a3a42',sn:22},cow:{h:170,len:270,r:90,n:70,hd:62,col:'#f1e9df',ear:'flop',tail:'tuft',spots:'#4a3038',sn:44},elephant:{h:220,len:330,r:140,n:60,hd:110,col:'#8d95a8',ear:'big',tail:'tuft',trunk:1},dino:{h:210,len:320,r:110,n:200,hd:76,col:'#6aa35c',ear:'none',tail:'thick',sn:60}};
 function beast(A,x,v,t,run,env){if(TM.dim>.3)lit(x*A.s,-190*A.s,430*A.s,'#d5dcff',.34);const k=A.kind;if(k=='robot')return robot(A,x,v,t,env);if(k=='bird')return bird(A,x,v,t);

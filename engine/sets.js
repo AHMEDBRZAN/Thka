@@ -55,8 +55,8 @@ function sky(t,o={}){const q=o.sky||TM.sky,g=c.createLinearGradient(0,0,0,H);(FI
  if(night){for(let i=0;i<150;i++){c.globalAlpha=(.25+.6*Math.abs(S(t*.8+i*1.7)))*(R(i+3));el(R(i)*W,R(i+400)*H*.72,1+R(i+9)*2.4,1+R(i+9)*2.4,'#fff')}c.globalAlpha=1}
  if(!o.noSun&&!RAINY&&!LN()){if(TN=='night'){glow(X,Y,m*.42,'#cfd9ff',.4);el(X,Y,m*.07,m*.07,'#fbf3d0');el(X-m*.02,Y-m*.018,m*.013,m*.013,'#e6d9ae');el(X+m*.024,Y+m*.02,m*.018,m*.018,'#e6d9ae')}else if(TN!='storm'){const y=TN=='day'?Y:H*.46;glow(X,y,m*.75,TN=='day'?'#fff3c0':'#ffd08a',.6);el(X,y,m*.085,m*.085,TN=='day'?'#fff8d8':'#fff0c8')}}
  if(!o.noClouds&&!LN()){const col=TN=='night'?'#4a5b96':TN=='storm'?'#4b5265':TN=='day'?'#ffffff':'#ffc9b0';for(let i=0;i<5;i++){const x=((R(i+20)*1.4*W+t*(6+i*3))%(W*1.4))-W*.2,y=H*(.08+R(i+31)*.3),s=m*(.05+R(i+5)*.05);c.globalAlpha=TN=='night'?.5:.85;for(const q of[[-1.5,.3,1.1],[0,0,1.5],[1.4,.25,1.2],[2.6,.45,.7],[-2.5,.5,.7]])el(x+q[0]*s,y+q[1]*s,q[2]*s,q[2]*s*.62,col)}c.globalAlpha=1}RAW=false}
-let PLACE='void';let RAINY=false;const CLOSED=new Set(['chamber','hall','room','office','library','classroom','lab','palace','spaceship','stage']);
-const INDOOR=new Set(['chamber','hall','room','office','library','classroom','lab','palace','cave','spaceship','stage']);
+let PLACE='void';let RAINY=false;const CLOSED=new Set(['chamber','cottage','hall','room','office','library','classroom','lab','palace','spaceship','stage']);
+const INDOOR=new Set(['chamber','cottage','hall','room','office','library','classroom','lab','palace','cave','spaceship','stage']);
 /* كاميرا وطبقات المنظور */
 const CAM={x:1200,y:-400,z:1,gx:.5,gy:.5};
 const FLOATS=new Set(['space','underwater','sea','void','shore']),LIFT=()=>INDOOR.has(PLACE)||FLOATS.has(PLACE)?0:330;
