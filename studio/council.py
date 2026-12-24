@@ -50,7 +50,7 @@ def _poll(question, check, want, images, log, skip=()):
         pick = []
         for x in list(pool):
             if len(pick) < want - len(votes) and family(x[1]) not in had | {family(y[1]) for y in pick}: pick.append(x); pool.remove(x)
-        if not pick: break
+        if not pick: pool = []; continue  # البقية من عائلات صوّتت
         box = {}
         def go(x):
             net.LOCAL.cancel = stop; llm.deadline(WAIT); k = f"llm:{x[0]}:{x[1]}"
