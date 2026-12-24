@@ -45,6 +45,9 @@ WHEN = {
     "sawweeha-studio": {"only": 1, "say": "جريمة|محقق|لغز|سرقة|قصّاص"}, "sawweeha-cartoon": {"only": 1, "say": "history|تاريخ|خليفة|سلطان"}, "watch": {"only": 1, "say": "فيديو مرفق|النوع=\"video\""},
     "paper-cut-animation": {"only": 1, "say": "ورق|قصاصات|paper|papercut"}, "grow-research": {"only": 1, "say": "الوجه الآخر|ظلمنا|السلحفاة|الأرنب|حكاية معروفة|وجهة نظر"}, "voggle-master-skill": {"only": 1, "say": "طريف|مضحك|ساخر|طرائف|أغرب"},
     "grow-edge-master-documentary": {"only": 1, "say": "وثائقي|documentary|لغز|تحقيق|غامض|قضية"}, "grow-edge-meanwhile": {"only": 1, "say": "خرافة|هل صحيح|صحة|جسم|علمي|معلومة"}, "grow-edge-radar": {"only": 1, "say": "هندس|جسر|نفق|برج|سد |محرك|سفينة|طائرة|بناء"}, "tech-grow-voiceover-editor": {"only": 1, "say": "تنظيف الصوت"}, "find-skills": {"only": 1, "say": "ابحث عن مهارة"},
+    "seecode": {"only": 1, "say": "مخطط|مراحل|خطوات|شجرة|تسلسل|علاقة بين|مقارنة"}, "teardown": {"only": 1, "say": "كيف (يعمل|تعمل|يشتغل|تشتغل)|محرك|آلة|ماكينة|تفكيك|أجزاء|ساعة ميكانيكية"}, "machine": {"only": 1, "say": "كيف (يعمل|تعمل|يشتغل|تشتغل)|محرك|آلة|ماكينة|توربين|مضخة"},
+    "glass-ui-explainer-reel": {"only": 1, "say": "تطبيق|برنامج|أداة|ذكاء اصطناعي|شاشة"}, "neon-glow-explainer-shorts": {"only": 1, "say": "نيون|فضاء|كون|علمي|ذرة|كيف يعمل"},
+    "trickat-stickman": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"}, "stickman-story-shorts": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"}, "evidence-board-flyover": {"only": 1, "say": "لغز|جريمة|اختفاء|تحقيق|غامض|لوحة أدلة"},
     "video-skill": {"only": 1, "say": "مونتاج|تقطيع|بودكاست|مقابلة|تسجيل|فيديو مرفق|النوع=\"video\""},
 }
 EN = {"قتال|معرك|ضرب|بطل|نينجا|مبارز": "fight action impact hit anticipation smear", "رعب|مخيف|شبح|ظلام": "horror suspense tension dark reveal", "حزن|وداع|رحيل|دموع": "emotional slow quiet hold", "ضحك|مضحك|كوميد": "comedy playful bounce overshoot", "شرح|كيف|لماذا|علم": "explainer diagram process step reveal", "أرقام|إحصا|مقارنة": "chart data number comparison", "تاريخ|قديم|وثائق": "documentary archive history timeline", "فضاء|كوكب|نجوم": "space cinematic scale", "سهم|تداول|استثمار|اقتصاد": "market risk thesis research"}
@@ -135,8 +138,27 @@ def _from_zip(data, meta, sub=""):
     finally: shutil.rmtree(tmp, ignore_errors=True)
 
 
-def install_file(name, data):
-    """ملف .md أو ‎.zip أو ‎.skill يرفعه المستخدم."""
+def _pack(data):
+    """حزمة واحدة فيها عدة مهارات مضغوطة، ليرفعها صاحب القناة من هاتفه مرة واحدة."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            N = [i for i in z.infolist() if not i.is_dir() and not re.search(r"(^|/)(__MACOSX|\.)", i.filename)]
+            if len(N) < 2 or any(not i.filename.lower().endswith((".zip", ".skill")) for i in N if not i.filename.lower().endswith((".txt", ".md"))) or any(pathlib.PurePosixPath(i.filename).name.lower() == "skill.md" for i in N): return []
+            P = [i for i in N if i.filename.lower().endswith((".zip", ".skill"))]
+            if len(P) > 60 or sum(i.file_size for i in P) > 200_000_000: raise ApiError("الحزمة كبيرة جداً", fatal=True)
+            return [(pathlib.PurePosixPath(i.filename).name, z.read(i)) for i in P]
+    except zipfile.BadZipFile: return []
+
+
+def install_file(name, data, _in=False):
+    """ملف .md أو ‎.zip أو ‎.skill يرفعه المستخدم، أو حزمة فيها عدة مهارات."""
+    if not _in and name.lower().endswith((".zip", ".skill")) and (P := _pack(data)):
+        ok, bad = [], []
+        for n, d in P:
+            try: ok.append(install_file(n, d, True))
+            except ApiError as e: bad.append(f"{n}: {e}")
+        if not ok: raise ApiError("لم تُثبت أي مهارة من الحزمة. " + "؛ ".join(bad)[:200], fatal=True)
+        return {**ok[0], "title": f"{len(ok)} مهارة: " + "، ".join(m["title"] for m in ok) + (f" (لم تُثبت: {'؛ '.join(bad)[:200]})" if bad else ""), "count": len(ok)}
     sid = re.sub(r"[^\w-]+", "-", pathlib.Path(name).stem).strip("-").lower()[:50] or "skill"; meta = {"id": sid, "url": "", "repo": "ملف مرفوع", "title": pathlib.Path(name).stem}
     if name.lower().endswith((".md", ".txt")):
         b = io.BytesIO()
