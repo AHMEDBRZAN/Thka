@@ -140,12 +140,12 @@ def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
 
 def model(m, folder, dur, pal, wh, still=False, at=.8, samples=14):
     """مجسم من قطع: يُفكك أو يُجمع أو تدور حوله الكاميرا. 12 صورة حقيقية في الثانية ثم تنعيم."""
-    W, H = wh; dur = min(8, max(3, dur)); [f.unlink() for f in folder.glob("f_*.png")]; dark = pal["bg"]
+    W, H = wh; dur = min(6, max(3, dur)); [f.unlink() for f in folder.glob("f_*.png")]; dark = pal["bg"]
     (folder / "s.py").write_text(models3d.BLENDER, "utf8"); config.write_json(folder / "p.json", {"model": models3d.spec(m), "still": still, "at": at, "samples": samples, "fps": 12, "dur": dur, "w": W // 2, "h": H // 2, "floor": dark, "out": str(folder / ("f_0001.png" if still else "f_"))})
     r = subprocess.run(["blender", "-b", "--factory-startup", "-P", str(folder / "s.py"), "--", str(folder / "p.json")], env=safe_env(), capture_output=True, text=True, timeout=3000)
     if len(list(folder.glob("f_*.png"))) < (1 if still else int(dur * 12)): raise ApiError(f"Blender فشل: {(r.stderr or r.stdout)[-300:]}")
     if still: return folder / "f_0001.png"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "12", "-start_number", "1", "-i", str(folder / "f_%04d.png"), "-vf", "tpad=stop_mode=clone:stop=4,minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1", "-t", str(dur), "-pix_fmt", "yuv420p", "-crf", "15", str(folder / "out.mp4")], check=True); return folder / "out.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "12", "-start_number", "1", "-i", str(folder / "f_%04d.png"), "-vf", "tpad=stop_mode=clone:stop=4,hqdn3d=3:2:4:4,minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1", "-t", str(dur), "-pix_fmt", "yuv420p", "-crf", "15", str(folder / "out.mp4")], check=True); return folder / "out.mp4"
 
 
 def pixel(eid, out):

@@ -20,7 +20,7 @@ def test_clean_rejects_bad_parts():
 
 
 def test_board_keeps_model():
-    b = board.clean({"title": "ساعة", "scenes": [{"type": "blender", "template": "model", "model": {"use": "watch", "shot": "orbit"}, "narration": "ماذا في داخل الساعة؟"}, {"type": "blender", "template": "model", "model": {"use": "bad"}, "text": "ساعة", "narration": "تدور التروس."}]})
+    b = board.clean({"title": "ساعة", "scenes": [{"type": "blender", "template": "model", "model": {"use": "watch", "shot": "orbit"}, "narration": "ماذا في داخل الساعة؟"}, {"type": "blender", "template": "model", "model": {"use": "bad"}, "text": "ساعة", "narration": "تدور التروس."}]})[0]
     assert b["scenes"][0]["model"] == {"use": "watch", "shot": "orbit"} and "model" not in b["scenes"][1]
 
 

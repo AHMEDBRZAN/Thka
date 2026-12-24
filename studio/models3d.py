@@ -83,7 +83,7 @@ def mat(c,k):
             if x in I:I[x].default_value=v;return
     put(rgb(c),"Base Color");put({"metal":.28,"gold":.24,"glass":.05,"glow":.4,"rubber":.8,"wood":.6}.get(k,.45),"Roughness");put({"metal":.9,"gold":1}.get(k,0),"Metallic")
     if k=="glass":put(.22,"Alpha");put(.6,"Specular IOR Level","Specular")
-    if k=="glow":put(rgb(c),"Emission Color","Emission");put(1.6,"Emission Strength")
+    if k=="glow":put(rgb(c),"Emission Color","Emission");put(.8,"Emission Strength")
     MC[c,k]=m;return m
 def gear(T,h):
     V=[];F=[];r1,r0=.5,.5*(1-3.2/T);N=T*4
@@ -135,6 +135,7 @@ def level(f):  # كم المجسم مفكك في هذا الوقت
     if shot=="explode":return ez(min(1,max(0,(u-.16)/.42)))
     if shot=="assemble":return 1-ez(min(1,max(0,(u-.18)/.5)))
     return 0
+for p in M["parts"]:p["lift"]=p.get("lift",0)*(1.4 if P["h"]>P["w"] else 1)
 for p in M["parts"]:
     C=[(0,0,0)]
     if p.get("ring"):q,r=p["ring"];C=[(r*math.sin(2*PI*i/q),r*math.cos(2*PI*i/q),-2*PI*i/q) for i in range(int(q))]
@@ -156,22 +157,22 @@ for p in M["parts"]:
                     for kp in c.keyframe_points:kp.interpolation="LINEAR"
 lo=min([0]+[p["at"][2]+min(0,p.get("lift",0)) for p in M["parts"]])
 # الأرضية والضوء والخلفية
-bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,lo-.35));bpy.context.object.data.materials.append(mat(P["floor"],"rubber"))
+bpy.ops.mesh.primitive_plane_add(size=900,location=(0,0,lo-.35));bpy.context.object.data.materials.append(mat(P["floor"],"rubber"))
 for loc,en,sz in(((5,-5,8),900,4),((-6,-3,4),420,5),((-2,6,6),700,4)):
     l=bpy.data.lights.new("l","AREA");l.energy=en*(R/2.1)**2;l.size=sz;q=bpy.data.objects.new("l",l);q.location=Vector(loc)*(R/2.1);s.collection.objects.link(q);q.rotation_euler=(Vector((0,0,hi*.4))-q.location).to_track_quat("-Z","Y").to_euler()
-w=bpy.data.worlds.new("w");s.world=w;w.use_nodes=True;w.node_tree.nodes["Background"].inputs[0].default_value=[.5+.5*v for v in rgb(P["floor"])[:3]]+[1];w.node_tree.nodes["Background"].inputs[1].default_value=.55
+w=bpy.data.worlds.new("w");s.world=w;w.use_nodes=True;w.node_tree.nodes["Background"].inputs[0].default_value=[.35+.5*v for v in rgb(P["floor"])[:3]]+[1];w.node_tree.nodes["Background"].inputs[1].default_value=.55
 s.view_settings.view_transform="Standard" if "Standard" in [i.identifier for i in s.view_settings.bl_rna.properties["view_transform"].enum_items] else s.view_settings.view_transform
-c=bpy.data.cameras.new("c");c.lens=60;c.sensor_width=36;c.sensor_fit="HORIZONTAL";q=bpy.data.objects.new("c",c);s.collection.objects.link(q);s.camera=q;asp=P["h"]/P["w"];hx=math.atan(18/60);hy=math.atan(18/60*asp)
+c=bpy.data.cameras.new("c");c.lens=60;c.clip_end=2000;c.sensor_width=36;c.sensor_fit="HORIZONTAL";q=bpy.data.objects.new("c",c);s.collection.objects.link(q);s.camera=q;asp=P["h"]/P["w"];hx=math.atan(18/60);hy=math.atan(18/60*asp)
 def cam(f):
-    u=(f-1)/max(1,n-1);L=level(f);top=H1+(hi-H1)*L;el=math.radians({"push":48}.get(shot,40)-14*L);az=math.radians(-28+ (150 if shot=="orbit" else 46)*u)
-    half=top*.5*math.cos(el)+R*math.sin(el);d=max(R*1.16/math.tan(hx),half*1.34/math.tan(hy))+R*.35;d*={"push":1.12-.42*ez(u)}.get(shot,1.0);t=Vector((0,0,top*.5-half*.10))
+    u=(f-1)/max(1,n-1);L=level(f);top=H1+(hi-H1)*L;el=math.radians({"push":48}.get(shot,40)-(4 if asp>1 else 14)*L);az=math.radians(-28+ (150 if shot=="orbit" else 46)*u)
+    half=top*.5*math.cos(el)+R*math.sin(el);d=max(R*1.1/math.tan(hx),half*1.34/math.tan(hy))+R*.12;d*={"push":1.12-.42*ez(u)}.get(shot,1.0);t=Vector((0,0,top*.5-half*.10))
     q.location=t+Vector((math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)))*d;q.rotation_mode="QUATERNION";q.rotation_quaternion=(t-q.location).to_track_quat("-Z","Y")
 if P.get("still"):cam(max(1,int(n*P.get("at",.8))))
 else:
     for f in range(1,n+1,2 if n>24 else 1):cam(f);q.keyframe_insert("location",frame=f);q.keyframe_insert("rotation_quaternion",frame=f)
 s.render.engine="CYCLES"
 try:s.cycles.denoiser="OPENIMAGEDENOISE";s.cycles.use_denoising=True;s.cycles.samples=P.get("samples",14)
-except TypeError:s.cycles.use_denoising=False;s.cycles.samples=40
-s.render.use_persistent_data=True;s.cycles.max_bounces=4;s.cycles.transparent_max_bounces=6;s.cycles.use_adaptive_sampling=True;s.cycles.adaptive_threshold=.05;s.cycles.adaptive_min_samples=6;s.cycles.caustics_reflective=s.cycles.caustics_refractive=False
+except TypeError:s.cycles.use_denoising=False;s.cycles.samples=26
+s.render.use_persistent_data=True;s.cycles.max_bounces=3;s.cycles.sample_clamp_indirect=1.5;s.cycles.sample_clamp_direct=6;s.cycles.transparent_max_bounces=6;s.cycles.use_adaptive_sampling=True;s.cycles.adaptive_threshold=.05;s.cycles.adaptive_min_samples=6;s.cycles.caustics_reflective=s.cycles.caustics_refractive=False
 s.render.resolution_x,s.render.resolution_y=P["w"],P["h"];s.render.fps=FPS;s.frame_start=1;s.frame_end=n;s.render.image_settings.file_format="PNG";s.render.filepath=P["out"];bpy.ops.render.render(animation=not P.get("still"),write_still=True)
 '''
