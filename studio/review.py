@@ -76,7 +76,7 @@ def item(who, b, film, n, problem, fix, sev="warn", ops=()):
 def _sheet(b, film):
     T = {q["sid"]: q for q in film["scenes"]}; out = []
     for i, s in enumerate(b["scenes"], 1):
-        q = {k: v for k, v in s.items() if k not in ("sid", "reroll", "take", "pixel", "sprites") and v not in ("", [], None, 0)}; t = T.get(s["sid"], {}); out.append(f"المشهد {i} (الثانية {t.get('start', 0):.0f} إلى {t.get('start', 0) + t.get('dur', 0):.0f}): " + json.dumps(q, ensure_ascii=False))
+        q = {k: v for k, v in s.items() if k not in ("sid", "reroll", "take", "pixel", "sprites", "say") and v not in ("", [], None, 0)}; t = T.get(s["sid"], {}); out.append(f"المشهد {i} (الثانية {t.get('start', 0):.0f} إلى {t.get('start', 0) + t.get('dur', 0):.0f}): " + json.dumps(q, ensure_ascii=False))
     return "\n".join(out)
 
 
@@ -90,7 +90,7 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4):
 {'التعليق مسجل بصوت صاحب القناة: لا تغيّر narration ولا عدد المشاهد.' if locked else ''}
 {('أخطاء سبق إصلاحها في فيديوهات سابقة، تأكد أنها لم تعد: ' + ' | '.join(memory.rules(8))) if memory.rules(8) else ''}
 {('ملاحظات تجاهلها صاحب القناة، لا تكررها: ' + ' | '.join(past)) if past else ''}
-لوحة المشاهد:
+لوحة المشاهد (outside حيوان يمر في الخارج ويُرى من زجاج النافذة، وليس داخل الغرفة. لا تقترح إضافة شيء لا يذكره النص):
 {_sheet(b, film)}
 
 مفردات اللوحة:
@@ -192,6 +192,20 @@ def again(job, name, f):
             for k in [k for k in list(net.COOL.why) if k.startswith("llm:") and re.search(r"\(5\d\d\)|لم يردّ", net.COOL.why.get(k, ""))]: net.COOL.ok(k)
 
 
+def told(z, b):
+    """الإصلاح التلقائي ينقل ويصحح، ولا يضيف من خياله: يُحذف كل شيء أو شخصية أو حيوان جديد لم يذكره نص المشهد."""
+    old = {s["sid"]: s for s in b["scenes"]}
+    for s in z["scenes"]:
+        o = old.get(s["sid"])
+        if not o or s["type"] != "story" or o["type"] != "story": continue
+        say = {n for n, _, _ in match.things(s)}; had = {p["name"] for p in o["props"]}; ids = {a["id"] for a in o["actors"]}; names = set(match.cast_in(s, z["characters"]))
+        s["props"] = [p for p in s["props"] if p["name"] in had | say]; s["actors"] = [a for a in s["actors"] if a["id"] in ids | names or a["id"] == s["speaker"]]
+        for a in s["actors"]:
+            was = next((x.get("carry") for x in o["actors"] if x["id"] == a["id"]), None)
+            if a.get("carry") and a["carry"] != was and a["carry"] not in say: a.pop("carry"); was and a.update(carry=was)
+    return z
+
+
 def preview(b, film, shots, br, log):
     """المدقق ينظر إلى صورة من كل مشهد قبل الرسم الكامل، ويصلح الصورة فقط، لا النص."""
     S = film["scenes"][:-1]; ix = range(len(S)) if len(S) <= 12 else sorted({round(i * (len(S) - 1) / 11) for i in range(12)}); f = {"dur": film["dur"], "scenes": [{"sid": s["sid"], "start": q["start"], "dur": q["dur"]} for s, q in zip(b["scenes"], S)]}
@@ -201,7 +215,7 @@ def preview(b, film, shots, br, log):
     for x in L:
         ops = [{**o, "set": {k: v for k, v in o["set"].items() if k not in ("narration", "speaker")}} if "set" in o else o for o in x["ops"] if o["do"] in ("edit", "redraw")]
         if not ops or any(o.get("set") == {} for o in ops): continue
-        try: z = apply(out, ops)
+        try: z = told(apply(out, ops), out)
         except (ApiError, ValueError): continue
         if len(match.gaps(z)) <= len(match.gaps(out)): out = z; n += 1; memory.note(x["problem"], x["fix"], "picture"); log(f"قبل الرسم، المشهد {x['scene']}: {x['problem'][:90]} ← {x['fix'][:110]}")
     if not n: log("نظر المدقق إلى المشاهد قبل الرسم: " + (say or "لا ملاحظات")); return None
@@ -272,8 +286,9 @@ def better(p):
     for x in (p.get("review") or {}).get("items", []):
         if x["st"] != "open" or x.get("solo") or not x["ops"] or any(o["do"] in ("insert", "delete", "music") or {"narration", "speaker", "text", "type"} & set(o.get("set") or {}) for o in x["ops"]): continue
         if p["brief"].get("voice") == "user" and any(o["do"] == "voice" for o in x["ops"]): continue
-        try: z = apply(b, x["ops"])
+        try: z = told(apply(b, x["ops"]), b)
         except (ApiError, ValueError): continue
+        if z["scenes"] == b["scenes"] and z["characters"] == b["characters"]: continue
         if len(match.gaps(z)) <= len(match.gaps(b)): done.append((x, b, z)); b = z
     return b, done
 

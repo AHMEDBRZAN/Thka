@@ -9,6 +9,9 @@ B = {"title": T, "style": "cartoon", "music": "mystery", "characters": [{"id": "
     S("سمع طرقاً على الباب ثم ركض حصان في الخارج", "room", {"x": 60, "dir": "right", "emotion": "curious"}, sfx=[{"name": "knock", "on": "طرقا"}, {"find": "horse gallop", "on": "ركض"}])]}
 old = next((p for p in call("projects") if p["title"] == T), None)
 i = old["id"] if old else call("projects", {"title": T, "topic": "ملك يحب النجوم", "images": "code", "board": B})["id"]
+if old:  # اللوحة نفسها من جديد، في المشروع نفسه حتى لا ينقطع رابطه
+    import urllib.request
+    urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:7860/api/projects/{i}/board", json.dumps(B).encode(), {"Content-Type": "application/json", "X-Alf": "1"}, method="PUT"), timeout=60).read()
 if "frames" not in A:
     call(f"projects/{i}/make", {"draft": False, "images": "code"})
     while call(f"projects/{i}")["status"] in ("working", "queued"): time.sleep(5)

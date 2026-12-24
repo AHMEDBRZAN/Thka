@@ -28,3 +28,10 @@ def test_no_animal_without_reason():
 
 
 def test_animal_in_the_cast_still_runs(): assert "run" in do(film(S("ركض الحصان بعيدا", "desert", actors=[{"id": "h", "x": 20}]), cast=[{"id": "h", "name": "الحصان", "look": {"kind": "horse"}}])[2][0])
+
+
+def test_reviewers_do_not_invent():
+    from studio import review
+    b, _ = board.clean({"title": "ت", "characters": [{"id": "a", "name": "سالم"}, {"id": "z", "name": "هند"}], "scenes": [S("كان يحب علم النجوم", "village"), S("وقف عند البئر", "village")]}); board.number(b); q = b["scenes"]
+    z = review.told(review.apply(b, [{"do": "edit", "sid": q[0]["sid"], "set": {"props": [{"name": "telescope", "x": 70}], "actors": [{"id": "a", "x": 30, "carry": "book"}, {"id": "z", "x": 70}]}}, {"do": "edit", "sid": q[1]["sid"], "set": {"props": [{"name": "well", "x": 80}]}}]), b)
+    assert not z["scenes"][0]["props"] and [(a["id"], a["x"], a.get("carry")) for a in z["scenes"][0]["actors"]] == [("a", 30, None)] and [p["name"] for p in z["scenes"][1]["props"]] == ["well"]
