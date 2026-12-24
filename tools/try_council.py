@@ -9,8 +9,10 @@ print([(p["title"], p["status"]) for p in call("projects")][:1]); subprocess.run
 for _ in range(60):
     try: print(call("state")["version"], len(call("projects"))); break
     except Exception: time.sleep(1)
+s = call("state")["keys"]; print("KEYS", [k for k, v in s.items() if v["set"]])
 for x in run("brains/test", {}).get("result") or []: print("+" if x["ok"] else "-", x["by"], x["model"].split("/")[-1][:26], x["wait"] or "")
-if len(sys.argv) > 1:
+if "surprise" in sys.argv: d = run("books/read", {"surprise": True}); r = d.get("result") or {}; print("STORY", r.get("title"), "|", r.get("book"), d.get("error")); sys.argv[1] = r.get("key", "")
+if len(sys.argv) > 1 and sys.argv[1]:
     p = {"id": sys.argv[1][5:], "error": call(f"projects/{sys.argv[1][5:]}/plan", {}).get("error")} if sys.argv[1].startswith("redo:") else call("projects", {"book": sys.argv[1], "aspect": "9:16", "seconds": 90, "approve": True}); i = p.get("id"); print(i, p.get("error"))
     for _ in range(200):
         time.sleep(3); p = call("projects/" + i)

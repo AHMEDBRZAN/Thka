@@ -86,6 +86,7 @@ def _openai(base, key, who, model, system, user, js, images, temp, extra=None):
     r = r.get("result", r)
     t = ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
     if not t: raise ApiError(f"{who}: رد فارغ")
+    if len(t) < 400 and re.search(r"(?i)paid balance only|insufficient (balance|credit)", t): raise ApiError(f"{who}: هذا النموذج للرصيد المدفوع فقط", 402)
     return t
 
 
