@@ -115,6 +115,10 @@ def agreed(who, L, b, film, images, by, log):
     try: k = council.confirm(f"فيديو عربي عنوانه «{b['title']}». " + ("الصور المرفقة لقطات منه بالترتيب." if images else "لوحة مشاهده:\n" + _sheet(b, film)[:9000]), [f"المشهد {x['scene']}: {x['problem']} (الإصلاح المقترح: {x['fix']})" for x in L], log, images=images, by=by)
     except ApiError as e: log(f"المجلس: {e}"); return L
     if k is None: return L
+    if images:  # عين واحدة قد ترى ما لا تراه الأخرى: تبقى الملاحظة لصاحب القناة، ولا يصلحها النظام وحده
+        for i, x in enumerate(L):
+            if i not in k: x["solo"] = True
+        return L
     for i, x in enumerate(L):
         if i not in k: log(f"أسقط المجلس ملاحظة: {x['problem'][:110]}")
     return [L[i] for i in k]
@@ -266,7 +270,7 @@ def better(p):
     """ما يصلحه النظام وحده: الصورة والحركة والنطق فقط. النص والحذف والإضافة قرار صاحب القناة."""
     b = board.number(copy.deepcopy(p["board"])); done = []
     for x in (p.get("review") or {}).get("items", []):
-        if x["st"] != "open" or not x["ops"] or any(o["do"] in ("insert", "delete", "music") or {"narration", "speaker", "text", "type"} & set(o.get("set") or {}) for o in x["ops"]): continue
+        if x["st"] != "open" or x.get("solo") or not x["ops"] or any(o["do"] in ("insert", "delete", "music") or {"narration", "speaker", "text", "type"} & set(o.get("set") or {}) for o in x["ops"]): continue
         if p["brief"].get("voice") == "user" and any(o["do"] == "voice" for o in x["ops"]): continue
         try: z = apply(b, x["ops"])
         except (ApiError, ValueError): continue

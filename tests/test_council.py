@@ -96,3 +96,7 @@ def test_council_waits_once_for_minute_limits(monkeypatch):
         return {"pick": 1, "why": ""} if f == "Gemini" or f == "Qwen" and n[f] > 1 else ApiError("x (429)", 429)
     def nap(s): naps.append(s); net.COOL.clear()
     talk(monkeypatch, F); monkeypatch.setattr(net, "nap", nap); w, V = council.choose("اختر", ["أ", "ب"], lambda m: None); assert {v["by"] for v in V} == {"Gemini", "Qwen"} and len(naps) == 1
+
+
+def test_picture_notes_stay_visible_but_are_not_fixed_alone(monkeypatch):
+    L = [{"scene": 0, "problem": "أ", "fix": "", "st": "open", "ops": [{"do": "redraw"}]}]; talk(monkeypatch, lambda f, u: {"true": []}); r = review.agreed("picture", L, {"title": "ت", "scenes": []}, {"scenes": []}, [("image/jpeg", b"x")], "", lambda m: None); assert r[0]["solo"] and L
