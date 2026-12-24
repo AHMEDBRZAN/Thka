@@ -212,7 +212,30 @@ def script(br, con, src, mats, log):
         for n in (k.get("notes") or [])[:4]: log(f"الناقد: {board.text(n)}")
         j = {**j, **{x: y for x, y in k.items() if y}}
     except ApiError as e: log(f"تخطيت الناقد: {e}")
-    return j
+    return faithful(br, j, chk, log) if br.get("book") and (br.get("saga") or {}).get("n", 1) >= (br.get("saga") or {}).get("of", 1) else j
+
+
+def faithful(br, j, chk, log):
+    """السيناريو بجانب حكاية الكتاب: النهاية تُحكى، والأسماء والأرقام كما وردت."""
+    def ok(k):
+        chk(k); n = len(k["lines"]); e = int(board.num(k.get("ending_line"), 0, n, 0))
+        if e < n * .6: raise ValueError(f"السيناريو يجب أن يحكي نهاية الكتاب في آخره. أضف سطراً أو سطرين يقولان ما حدث في النهاية، وضع رقم السطر في ending_line. الأسطر الآن {n}")
+        return k
+    try:
+        k = llm.ask(WHO + "\nأنت الآن مدقق أمانة: تقارن السيناريو بحكاية الكتاب وتصلح ما خالفها فقط.", f"""{books.told(br['book'])}
+
+السيناريو:
+{json.dumps({x: j[x] for x in ("title", "characters", "lines") if x in j}, ensure_ascii=False)}
+
+افحص بالترتيب:
+1. النهاية: هل يحكي آخر سطرين «{br['book']['ending']}»؟ إن توقف السيناريو قبلها فأضف سطراً أو سطرين للراوي.
+2. الأسماء: كما في القائمة تماماً. اسم طويل؟ استعمل أوله أو لقبه («الأمير عبيد الله»)، ولا تركّب منه اسم شخص آخر.
+3. الأرقام: الكميات والأسعار متسقة من أول سطر إلى آخره، وكما في الأحداث.
+4. لا حدث ولا دافع يخالف الكتاب.
+لا تغيّر الأسطر السليمة. أعد JSON كاملاً: {{"title":"","characters":[…],"lines":[{{"speaker":"","say":"","see":""}}],"ending_line":رقم السطر الذي يحكي النهاية (الأول رقمه 1),"notes":["ما أصلحته"]}}""", js=True, temp=.2, log=log, check=ok)
+        for n in (k.get("notes") or [])[:4]: log(f"مدقق الكتاب: {board.text(n)}")
+        return {**j, **{x: k[x] for x in ("title", "characters", "lines") if k.get(x)}}
+    except ApiError as e: log(f"لم أستطع مطابقة السيناريو بالكتاب، فراجع النهاية بنفسك: {e}"); return j
 
 
 def lead_stick(j):

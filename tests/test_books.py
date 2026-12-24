@@ -53,3 +53,17 @@ def test_arabic_titles(monkeypatch):
 def test_book_name_from_page_title():
     assert books.clean("ج1 - ص125 - كتاب نشوار المحاضرة وأخبار المذاكرة - أصل نعمة سليمان الثلاج في بغداد - المكتب") == "نشوار المحاضرة وأخبار المذاكرة"
     assert books.clean("The Lazy Cat | Some Site") == "The Lazy Cat" and books.clean("") == ""
+
+
+def test_script_must_tell_the_book_ending(monkeypatch):
+    from studio import director
+    from studio.net import ApiError
+    bk = {**{k: "" for k in ("book", "by", "place", "original", "where", "time", "twist", "meaning", "warn")}, "people": [], "events": ["طار الغراب"], "ending": "عاد الغراب إلى عشه"}
+    j = {"title": "غ", "lines": [{"say": "أ"}, {"say": "ب"}, {"say": "ج"}]}; new = {"title": "غ", "lines": [*j["lines"], {"say": "عاد الغراب إلى عشه"}], "ending_line": 4}; bad = {**j, "ending_line": 0}; seen = []
+    def ask(s, u, check=None, **k):
+        try: check(dict(bad))
+        except ValueError as e: seen.append(str(e))
+        check(new); return new
+    monkeypatch.setattr(llm, "ask", ask); assert len(director.faithful({"book": bk}, j, lambda x: x, lambda m: None)["lines"]) == 4 and "نهاية" in seen[0]
+    def down(*a, **k): raise ApiError("مشغول")
+    monkeypatch.setattr(llm, "ask", down); assert director.faithful({"book": bk}, j, lambda x: x, lambda m: None) == j

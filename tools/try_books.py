@@ -31,3 +31,10 @@ for a in sys.argv[1:]:
     print(a, t.get("status"), t.get("sec"), t.get("error"), json.dumps(t.get("result"), ensure_ascii=False)[:1100])
     if a.startswith("https") and "make" in sys.argv and t.get("result"):
         p = call("projects", {"book": t["result"]["key"], "aspect": "9:16", "seconds": 90, "approve": True}); print("project", p.get("id"), p.get("error"))
+for a in sys.argv[1:]:
+    if a.startswith("plan:"):  # يعيد كتابة المشاهد ويطبعها
+        i = a[5:]; print(call(f"projects/{i}/plan", {}).get("error")); p = {}
+        for _ in range(160):
+            time.sleep(3); p = call("projects/" + i)
+            if p.get("status") not in ("working", "queued"): break
+        print(p["title"], p["status"], p["stage"], p["brief"]["book"]["book"]); [print("-", s["narration"]) for s in p["board"]["scenes"]]; [print("*", x["m"][:150]) for x in p["log"] if "الكتاب" in x["m"]]
