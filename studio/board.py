@@ -7,18 +7,18 @@ from .audio import SFX, MOODS
 
 STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي", "chibi": "تشيبي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "neon": "نيون", "hologram": "هولوغرام", "blueprint": "مخطط هندسي", "stars": "نجوم مجسّمة", "history": "كرتون التاريخ"}
 PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber", "history"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
-SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley souk chamber hall terrace bakery cottage".split()
+SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley souk chamber hall terrace bakery cottage glade riverside".split()
 TIMES = "day dusk night dawn storm".split()
 PROPS = "halves cheese coldoven nestoven birdnest book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace".split()
 FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh impact debris energy lightleak".split()
-ACTIONS = "emerge enter exit walk run flee dodge turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar spin punch kick dash power dance shrug facepalm crossarms hips salute stumble stretch wink laugh sigh hug sneak".split()
+ACTIONS = "reveal descend emerge enter exit walk run flee dodge turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar spin punch kick dash power dance shrug facepalm crossarms hips salute stumble stretch wink laugh sigh hug sneak".split()
 EMOTIONS = "neutral happy sad cry angry scared surprised curious tired determined proud shy smug worried".split()
 OUTFITS = "shirt suit labcoat space armor thobe robe abaya dress hoodie coat".split()
 HATS = "none hijab ghutra turban tarboosh cap crown helmet warrior".split()
 HAIRS = "short spiky long curly bun bald ponytail bob wavy braid".split()
 BEARDS = "none short long mustache".split()
 SKINS = "light medium tan brown dark".split()
-KINDS = "human cat dog wolf fox lion horse camel sheep cow elephant dino bird robot shadow puppet".split()
+KINDS = "human cat dog bear deer wolf fox lion horse camel sheep cow elephant dino bird robot shadow puppet".split()
 TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map".split()
 PINS, FEEL = "photo note paper map".split(), "good bad plain".split()  # لوحة الأدلة، وبطاقة الفكرة الواحدة
 CLOSE = "lock watch telephone typewriter letter key camera footprints hook".split()
@@ -26,11 +26,11 @@ SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pa
 TRANS = "fade cut iris wipe flash whip zoom".split()
 TONES = "warm cold danger dream toxic".split()  # لون العالم: يفرّق بين الواقع والعالم الآخر
 ASPECT = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
-STOCK = {"loaves": 24, "ledge": 4, "cheese": 1, "door": 1, "lit": 1, "key": 1}  # ما في المخبز، بعدده: يتغير على كلمة، ولا يظهر شيء من فراغ
-DEEP = {"souk", "chamber", "hall", "terrace", "bakery", "cottage"}  # أماكن القصص القديمة، مرسومة بمنظور ثابت: لا تُولَّد لها صورة ولا تتغير بين اللقطات
+STOCK = {"loaves": 24, "ledge": 4, "cheese": 1, "door": 1, "lit": 1, "key": 1, "bridge": 1}  # ما في المخبز، بعدده: يتغير على كلمة، ولا يظهر شيء من فراغ
+DEEP = {"souk", "chamber", "hall", "terrace", "bakery", "cottage", "glade", "riverside"}  # أماكن القصص القديمة، مرسومة بمنظور ثابت: لا تُولَّد لها صورة ولا تتغير بين اللقطات
 ALIAS = {"bazaar": "souk", "royal_room": "chamber", "throne_room": "hall", "balcony": "terrace", "observatory": "terrace", "market": "village", "old_city": "village", "baghdad": "village", "beach": "shore", "ocean": "sea", "house": "room", "bedroom": "room", "home": "room", "kitchen": "room", "school": "classroom", "castle": "palace", "jungle": "forest",
          "street": "city", "lane": "alley", "railway": "station", "platform": "station", "locomotive": "train", "track": "rails", "tracks": "rails", "frozen_lake": "lake", "tower": "clocktower", "planet": "space", "moon": "space", "laboratory": "lab", "sunset": "dusk", "evening": "dusk", "morning": "dawn", "sunrise": "dawn", "noon": "day", "afternoon": "day", "speak": "talk", "say": "talk", "explain": "talk", "stand": "look", "celebrate": "cheer", "crouch": "kneel",
-         "fear": "scared", "shocked": "surprised", "excited": "happy", "confident": "proud", "embarrassed": "shy", "hit": "punch", "attack": "punch", "charge": "power", "rotate": "spin", "twirl": "spin", "sprint": "dash", "giggle": "laugh", "jacket": "coat", "sweater": "hoodie", "explosion": "impact", "electricity": "energy", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "deer": "horse", "tiger": "lion", "rabbit": "cat", "bear": "lion"}
+         "fear": "scared", "shocked": "surprised", "excited": "happy", "confident": "proud", "embarrassed": "shy", "hit": "punch", "attack": "punch", "charge": "power", "rotate": "spin", "twirl": "spin", "sprint": "dash", "giggle": "laugh", "jacket": "coat", "sweater": "hoodie", "explosion": "impact", "electricity": "energy", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "tiger": "lion", "rabbit": "cat"}
 
 SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music":"{'|'.join(MOODS)}",
 "characters":[{{"id":"latin_id","name":"اسم","voice":"m|f","look":{{"kind":"{'|'.join(KINDS)}","skin":"{'|'.join(SKINS)}","hair":"#hex","hairStyle":"{'|'.join(HAIRS)}","outfit":"{'|'.join(OUTFITS)}","top":"#hex","pants":"#hex","hat":"{'|'.join(HATS)}","hatColor":"#hex","beard":"{'|'.join(BEARDS)}","glasses":false,"lashes":false,"eyes":"#hex لون العينين","stripes":false,"aura":"#hex لون الطاقة، اختياري","scale":1.0,"color":"#hex للحيوان","puppet":"في أسلوب stars فقط: معرّف ممثل من قائمة الممثلين المصوّرين"}}}}],
@@ -81,7 +81,7 @@ def clean(b, *, style=None):
         out["characters"].append({"id": cid, "name": text(c.get("name"), 40) or cid, "voice": "f" if c.get("voice") == "f" else "m", "voiceName": text(c.get("voiceName"), 40), **({"voiceAs": re.sub(r"\W+", "_", str(c["voiceAs"]))[:24]} if c.get("voiceAs") else {}), "look": {
             "kind": pick(l.get("kind"), KINDS, "human"), "skin": pick(l.get("skin"), SKINS, "medium"), "hair": color(l.get("hair"), "#4a2b45"), "hairStyle": pick(l.get("hairStyle"), HAIRS, "short"), "outfit": pick(l.get("outfit"), OUTFITS, "shirt"),
             "top": color(l.get("top"), ["#5fa3c4", "#c7604f", "#5f9a6d", "#8a6fb8"][i % 4]), "pants": color(l.get("pants"), "#3f5f8a"), "shoe": color(l.get("shoe"), "#7a3b3a"), "hat": pick(l.get("hat"), HATS, "none"), "hatColor": color(l.get("hatColor"), "#fff4dc"),
-            "beard": pick(l.get("beard"), BEARDS, "none"), "glasses": l.get("glasses") is True, "lashes": l.get("lashes") is True, "scale": num(l.get("scale"), .5, 1.4, 1), **({"flour": True} if l.get("flour") is True else {}), **({"stripes": True} if l.get("stripes") is True else {}), **{z: l[z] for z in ("eyes", "aura", "tie", "belt") if color(l.get(z), None)}, **({"color": l["color"]} if color(l.get("color"), None) else {}), **({"cape": l["cape"]} if color(l.get("cape"), None) else {})}})
+            "beard": pick(l.get("beard"), BEARDS, "none"), "glasses": l.get("glasses") is True, "lashes": l.get("lashes") is True, "scale": num(l.get("scale"), .5, 1.4, 1), **({"flour": True} if l.get("flour") is True else {}), **({"cloak": True} if l.get("cloak") is True else {}), **({"stripes": True} if l.get("stripes") is True else {}), **{z: l[z] for z in ("eyes", "aura", "tie", "belt") if color(l.get(z), None)}, **({"color": l["color"]} if color(l.get("color"), None) else {}), **({"cape": l["cape"]} if color(l.get("cape"), None) else {})}})
         if (pm := cast.meta(l.get("puppet"))): z = out["characters"][-1]; z["look"].update(kind="puppet", puppet=str(l["puppet"])); z["voice"] = pm["voice"]
         elif out["characters"][-1]["look"]["kind"] == "puppet": out["characters"][-1]["look"]["kind"] = "human"
     if out["style"] == "stars": cast.assign(out["characters"])
@@ -197,7 +197,7 @@ def doors(s, bg=False):
         if n in INDOOR:
             if bg or seen: continue  # خلفية جاهزة: بابها مرسوم فيها على جدارها
             seen = True; out.append({**p, "x": DOORX[n], "y": 0, "scale": 1, "_ok": 1}); p = out[-1]; p.pop("a", None); p.pop("on", None)
-        elif n in ("souk", "terrace", "bakery"): continue  # أبواب الزقاق مرسومة في جدرانه
+        elif n in ("souk", "terrace", "bakery", "glade", "riverside"): continue  # أبواب الزقاق مرسومة في جدرانه
         elif n in ("village", "alley", "city", "street", "snow", "forest", "mountains", "station") and p["name"] == "door":
             if bg or any(x["name"] == "house" for x in s["props"]): continue
             out.append({**p, "name": "house"})
@@ -298,7 +298,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 pa = next((x for x in pv["actors"] if x["id"] == a["id"]), None) if pv else None; low = next((z["do"] for z in (pa or {}).get("actions", []) if z["do"] in ("sit", "sleep", "kneel") and z["b"] >= pv["dur"] - .3), None)
                 for z in acts:  # من كان جالساً يبقى جالساً، ولا يجلس من جديد في كل جملة
                     if low and z["do"] == low: z["a"] = -1.5; break
-                hold = [z for z in acts if z["do"] not in ("walk", "run", "flee", "dash", "sneak", "enter", "exit", "emerge", "turn", "look", "nod", "talk", "wink", "spin")]  # وضعية واحدة في كل لحظة
+                hold = [z for z in acts if z["do"] not in ("walk", "run", "flee", "dash", "sneak", "enter", "exit", "emerge", "reveal", "descend", "turn", "look", "nod", "talk", "wink", "spin")]  # وضعية واحدة في كل لحظة
                 for x, y in zip(sorted(hold, key=lambda z: z["a"]), sorted(hold, key=lambda z: z["a"])[1:]): x["b"] = min(x["b"], y["a"] + .15)
                 busy, k = sorted((z["a"], min(dur, z.get("b") or z["a"] + 1.6)) for z in acts), i + len(q["actors"]); cur = .5
                 for A, B in busy + [(dur, dur)]:

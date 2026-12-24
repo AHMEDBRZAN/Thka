@@ -64,3 +64,18 @@ def test_loaf_leaves_the_rack(tmp_path):
     f = film(baker()); f["captions"] = []; q = f["scenes"][0]; q["actors"] = []; a, b = shots(f, tmp_path, [q["start"] + q["stock"]["loaves"][2] - .05, q["start"] + q["stock"]["loaves"][2] + .05]); d = np.abs(a - b).max(2) > 40; ys, xs = np.where(d[:, 480:900]); assert 300 < d[:, 480:900].sum() < 9000 and np.ptp(xs) < 420
 def test_bread_story_moves_to_bakery(): b = fit([S("كان الخباز يخبز في الزقاق", "village", props=[{"name": "oven", "x": 80}])], [{"id": "a", "name": "الخباز", "look": {}}]); assert b["scenes"][0]["set"]["name"] == "bakery" and not b["scenes"][0]["props"]
 def test_craft_guide_is_always_given(): assert "stock" in director.guide("craft") and 'guide("craft")' in pathlib.Path(director.__file__).read_text("utf8")
+
+
+# ---- الوعد الذي حمل السيف
+def sword(): b, bad = tales.build(tales.parse((pathlib.Path(__file__).parents[1] / "tools/sword.txt").read_text("utf8")), 0); assert not bad, bad; return b
+def test_dialogue_is_spoken_by_its_owner():
+    for s in sword()["scenes"]:
+        if s["speaker"] != "narrator": assert s["speaker"] in {a["id"] for a in s["actors"]}, s["narration"]
+def test_scenes_dissolve_without_black(tmp_path):
+    f = film(sword()); f["captions"] = []; q = next(q for q in f["scenes"][1:] if q["transition"] == "fade"); r = shots(f, tmp_path, [q["start"] + x for x in (-.2, -.02, .04, .2, .38, .8)]); assert min(x.mean() for x in r) > 90
+def test_tree_falls_over_the_river(tmp_path):
+    f = film(sword()); f["captions"] = []; q = next(q for q in f["scenes"] if q["set"]["name"] == "riverside"); t = q["stock"]["bridge"][2]; a, b, c = shots(f, tmp_path, [q["start"] + x for x in (t - 1.2, t - .1, t + 1.4)]); assert np.abs(a - c)[700:1300].mean() > 3 and np.abs(b - c)[700:1300].mean() > 1.5
+def test_bear_and_deer_are_known(): assert match.BEASTS["bear"] and "bear" in board.KINDS and board.ALIAS.get("bear") is None
+def test_forest_rules():
+    b = {"characters": [{"id": "k", "name": "كين", "look": {"outfit": "shirt"}}], "scenes": [{"type": "story", "speaker": "narrator", "narration": "سأعود إليك يا أمي", "set": {"name": "forest", "time": "day"}, "fx": ["confetti", "petals", "speedlines"], "props": [{"name": "house", "x": 40}, {"name": "tree", "x": 9}], "actors": [{"id": "k", "x": 40, "actions": [{"do": "talk"}]}]}]}
+    match.sensible(b); s = b["scenes"][0]; assert s["set"]["name"] == "glade" and not s["props"] and not s["fx"] and s["speaker"] == "k"

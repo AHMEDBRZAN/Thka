@@ -12,7 +12,7 @@ DOES = {"run": "ركض جرى اندفع هرب", "jump": "قفز", "fall": "س�
 VERB = {"run": "ركض يركض تركض جرى يجري اندفع يندفع اندفعت هرب يهرب هربت", "jump": "قفز يقفز قفزت تقفز", "fall": "تعثر تعثرت", "sleep": "نام ينام نامت تنام غفا", "sit": "جلس يجلس جلست تجلس", "cry": "بكى يبكي بكت تبكي", "walk": "مشى يمشي مشت تمشي سار يسير سارت تسير",
         "laugh": "ضحك يضحك ضحكت تضحك قهقه", "sigh": "تنهد يتنهد تنهدت", "dance": "رقص يرقص رقصت ترقص", "punch": "لكم يلكم لكمه", "kick": "ركل يركل ركلت ركله", "hug": "عانق يعانق عانقت احتضن احتضنت", "wink": "غمز يغمز غمزت",
         "sneak": "تسلل يتسلل تسللت تتسلل", "spin": "استدار يستدير استدارت", "stumble": "ترنح يترنح ترنحت", "stretch": "تمطى يتمطى استيقظ استيقظت", "power": "توهجت توهج", "cheer": "احتفل يحتفل احتفلت"}
-BEASTS = {"horse": "حصان خيل خيول فرس جواد مهر", "camel": "جمل ناقة جمال", "dog": "كلب كلاب", "cat": "قط قطة هر", "wolf": "ذئب ذئاب", "fox": "ثعلب", "lion": "أسد", "cow": "بقرة ثور", "sheep": "خروف غنم", "elephant": "فيل", "bird": "طائر عصفور غراب حمامة"}
+BEASTS = {"bear": "دب دبة دببة", "deer": "غزال غزالة غزلان", "horse": "حصان خيل خيول فرس جواد مهر", "camel": "جمل ناقة جمال", "dog": "كلب كلاب", "cat": "قط قطة هر", "wolf": "ذئب ذئاب", "fox": "ثعلب", "lion": "أسد", "cow": "بقرة ثور", "sheep": "خروف غنم", "elephant": "فيل", "bird": "طائر عصفور غراب حمامة"}
 CROWD = {norm(w) for w in "الناس الجنود الحراس الأطفال اللصوص الرجال النساء الجيش القطار الماء الدم الوقت".split()}
 NEG = {norm(w) for w in "لا لم لن ليس ليست بلا دون بدون".split()}
 HOUR = re.compile(r"(بعد|قبل|كل|منذ|خلال|نصف|لمدة|مدة|ربع|في)\s+(ال)?ساع(ة|ات)")
@@ -217,15 +217,35 @@ HEARD = re.compile(r"(سمع|يسمع|سمعت|صوت|وقع حوافر)")
 OLD = {"hats": {"tarboosh", "turban", "crown", "warrior"}, "outfits": {"armor"}}  # الثوب والغترة يُلبسان اليوم أيضاً، فلا يكفيان
 OLDEN, MODERN = re.compile(r"(الخليفة|الأمير|الوالي|السلطان|الملك|ملك|الوزير|القاضي|جارية|الجارية|درهم|دراهم|دينار|دنانير|قديم الزمان|سالف|الفارس)"), re.compile(r"(هاتف|سيارة|حاسوب|كمبيوتر|تلفاز|إنترنت|مستشفى|مدرسة|قطار|مطار|كهرباء|هولوغرام|روبوت)")
 DEEPER = {"palace": "hall", "alley": "souk", "room": "chamber"}
+# مؤثر لا يذكره النص زينة تشتّت: من «الوعد الذي حمل السيف»
+WHY = {"confetti": r"(احتف|عيد|فاز|فوز|نجح|نجاح|انتصر|نصر|عرس|زفاف|تخرج|مبروك|هدف|مليون|جائزة)", "petals": r"(زهر|زهور|ورد|وردة|بتل|ربيع|حديق|بستان|عرس|كرز)", "speedlines": r"(ركض|يركض|سرع|سريع|انطلق|اندفع|هرب|طار|قفز|سباق|لحق|ضرب|هجم|صاروخ|سيارة|قطار)", "lightleak": r"(تذكر|تذك|ذكر|ماض|حلم|طفولت|قديم)"}
+SAYS = re.compile(r"(^|\s)(أنا|إنني|إني|سأ\S+|لن أ\S+|أرى|أريد|يا (أمي|أبي|ابني|بني|ولدي|صديقي|سيدي)|ابني|أمي|أبي|هل ت\S+)(\s|،|$)")
+
+
+def forest(b):
+    """غابة فيها كوخ: مكان واحد ثابت. الكوخ بابه في جداره، والنهر في الغابة نفسها."""
+    S = [s for s in b["scenes"] if s["type"] == "story" and s["set"]["name"] == "forest"]
+    if not any({p["name"] for p in s["props"]} & {"house", "door", "opendoor"} or re.search(r"(كوخ|حطاب|حطّاب)", s["narration"]) for s in S): return []
+    for s in S:
+        s["set"]["name"] = "riverside" if re.search(r"(نهر|جسر|ضفة|جدول)", s["narration"]) else "glade"
+        s["props"] = [p for p in s["props"] if p["name"] not in ("house", "door", "opendoor", "tree", "rock", "fence", "bridge")]
+        if s["set"]["name"] == "glade": s.setdefault("stock", {}).setdefault("door", {"a": 1})
+    return ["الغابة: فسحة واحدة بكوخها وصخرتها وأشجارها في كل المشاهد"]
+
+
 def sensible(b):
     """منطق المشهد: السماء والمكان ورد الفعل تتبع ما يقوله النص. من أخطاء فيديوهات سابقة أصلحناها."""
     F = []; C = b["characters"]; old = any(c["look"].get("hat") in OLD["hats"] or c["look"].get("outfit") in OLD["outfits"] for c in C if c["look"].get("kind", "human") == "human") or bool(OLDEN.search(" ".join(s["narration"] for s in b["scenes"]))); old = old and not MODERN.search(" ".join(s["narration"] for s in b["scenes"])); pics = b.get("style") in ("stars", "history", "documentary", "noir", "silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber", "neon", "comic")
     if old:
         for c in C:  # خوذة الحارس القديم خوذة فارس لا خوذة فضاء
             if c["look"].get("hat") == "helmet" and c["look"].get("outfit") != "space": c["look"]["hat"] = "warrior"; F.append(f"{c['name']}: خوذة فارس")
+    if not pics: F += forest(b)
     for i, s in enumerate(b["scenes"], 1):
         if s["type"] != "story": continue
         t = s["narration"]; n = s["set"]["name"]; fx = s.get("fx") or []
+        name = lambda f: f if isinstance(f, str) else f["name"]; fast = any(z["do"] in ("run", "flee", "dash", "punch", "kick", "power", "dodge", "jump") for a in s["actors"] for z in a["actions"])
+        if bad := [name(f) for f in fx if name(f) in WHY and not re.search(WHY[name(f)], t) and not (name(f) == "speedlines" and fast)]: fx = s["fx"] = [f for f in fx if name(f) not in bad]; F.append(f"مشهد {i}: مؤثر بلا سبب حُذف ({'، '.join(bad)})")
+        if s.get("speaker") == "narrator" and SAYS.search(t) and len(who := [a["id"] for a in s["actors"] if any(z["do"] in ("talk", "explain") for z in a["actions"])]) == 1 and not any(c["name"].split()[0] in t for c in C if c["id"] == who[0] and c["name"] and not t.startswith("أنا")): s["speaker"] = who[0]; F.append(f"مشهد {i}: الكلام بصوت صاحبه")
         if old and not pics and n in DEEPER: s["set"]["name"] = DEEPER[n]; F.append(f"مشهد {i}: مكان ثابت من زمن القصة")
         if s["set"]["name"] in ("souk", "alley", "village") and not pics and re.search(r"(فرن|خباز|مخبز|رغيف)", " ".join(x["narration"] for x in b["scenes"])) and not MODERN.search(t):  # الفرن مبني في جدار مخبزه، لا وسط الطريق
             P9 = {p["name"] for p in s["props"]}

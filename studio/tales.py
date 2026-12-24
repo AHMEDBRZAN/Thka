@@ -57,11 +57,11 @@ def build(T, k, *, style=None):
                 if not m or m[1] not in board.PROPS: bad.append(f"سطر {l['n']}: {d}"); continue
                 props = [p for p in props if p["name"] != m[1]] + [{"name": m[1], "x": float(m[2]), **({"scale": float(m[3])} if m[3] else {}), **({"wall": True} if wall else {}), **({"drop": True} if drop else {}), **({"still": True} if still else {}), **({"on": on} if on else {})}]
             else:
-                w = d.split(); m = re.fullmatch(r"(\w+)@(\d+)(<?)", w[0])
+                w = d.split(); m = re.fullmatch(r"(\w+)@(-?\d+)(<?)", w[0])
                 if not m or m[1] not in ids: bad.append(f"سطر {l['n']}: {w[0]}"); continue
                 a = A.setdefault(m[1], {"id": m[1], "emotion": "neutral"}); a.update(x=float(m[2]), dir="left" if m[3] else "right"); a.pop("ghost", None); acts[m[1]] = []
                 for t in w[1:]:
-                    t, on = _split(t); t, _, hold = t.partition("~")
+                    t, on = _split(t); t, _, hold = t.partition("~"); on, _, h9 = on.partition("~"); hold = hold or h9
                     if t in board.EMOTIONS: a["emotion"] = t; continue
                     if t == "ghost": a["ghost"] = True; continue
                     if t.startswith("carry="): a.pop("carry", None); t[6:] != "none" and a.update(carry=t[6:]); continue
@@ -76,7 +76,7 @@ def build(T, k, *, style=None):
                         z["for"] = round(min(max(1.2, silent(l["say"])[1] * .85), far / (34 if t in ("run", "flee", "dash") else 16)), 2) if 0 <= z["to"] <= 100 else round(max(1.6, silent(l["say"])[1] * .95), 2)
                     acts[m[1]].append(z)
         if board.DEEP & {here["set"]}:
-            q["stock"] = {**stock, **q.get("stock", {})}; stock = {x: {"a": y.get("b", y["a"])} for x, y in q["stock"].items()}
+            q["calm"] = True; q["stock"] = {**stock, **q.get("stock", {})}; stock = {x: {"a": y.get("b", y["a"])} for x, y in q["stock"].items()}
         if by in ids and by not in A: bad.append(f"سطر {l['n']}: المتكلم {by} ليس في المشهد")
         for i, a in A.items():  # المتكلم يتكلم، ومن معه ينظر إليه
             x = acts.get(i) or []

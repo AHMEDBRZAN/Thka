@@ -1,0 +1,34 @@
+id: sword
+title: الوعد الذي حمل السيف
+cat: من اليابان
+style: anime
+music: epic
+from: من حكاية كينتارو اليابانية
+about: فتى قوي من جبال أسيجارا يعد أمه أن يعود فارساً.
+lesson: القوة وعدٌ تحفظه لمن تحب.
+cast: kentarou|كينتارو|m|outfit=shirt,top=#8b4513
+cast: mother|الأم|f|outfit=dress,top=#a96b3d
+cast: general|الجنرال ساداميتسو|m|outfit=suit,top=#343a3f
+cast: cutter|الحطّاب|m|as=general,outfit=suit,top=#343a3f,cloak=true
+cast: bear|الدب|m|kind=bear,scale=1.1
+cast: deer|الغزال|f|kind=deer,scale=0.9
+== القصة
+@ glade day
+ر: في جبال أسيجارا، يستيقظ كينتارو وسط غابة خضراء، والدبّ والغزال حوله. :: &door=0>1#يستيقظ ; kentarou@16 happy emerge#كينتارو walk>40#وسط ; bear@112< walk>66#والدب ; deer@-34 walk>8#والغزال ; ~wide.kentarou.push ; =كينتارو
+kentarou: متى سأعود إليك فارساً يا أمي؟ :: &door=1 ; kentarou@40 sad talk look.right ; -bear ; -deer ; ~medium.kentarou.push ; =فارساً
+mother: ابني، يوماً ما ستصبح فارساً يُفتخر بك في كل مكان. :: mother@15 proud emerge walk>20 talk ; kentarou@46< happy ; ~wide.mother.push ; =فارساً
+ر: في ساحة عشبية، ينظم كينتارو مسابقة مصارعة بين الدبّ والغزال. :: kentarou@20 happy cheer#مصارعة ; -mother ; bear@112< walk>74 ; deer@34 walk>50 ; ~wide.kentarou.push ; =مصارعة
+@ riverside day
+ر: عبر النهر السريع، اقتلع كينتارو شجرة ضخمة وجعلها جسراً. :: &bridge=0>1#وجعلها ; kentarou@20 determined walk>43 push#اقتلع~2.6 ; ~wide.kentarou.push ; !hit#جسراً ; =جسراً
+@ glade day
+ر: من على صخرة، راقب حطّاب المشهد، ثم نزل إليهم. :: &door=1 ; cutter@86< curious look.left descend#نزل walk>64#نزل ; kentarou@28 curious ; ~wide.cutter.push ; =حطاب
+cutter: أرى أن قوتك لا حدود لها. هل تجرؤ على تحدّي ذراعي؟ :: cutter@64< smug talk ; kentarou@28 determined ; ~medium.cutter.push ; =ذراعي
+kentarou: تحدّي قويّ، لكني لن أخسر. :: kentarou@28 proud talk ; cutter@64< smug ; ~medium.kentarou.push ; =أخسر
+ر: انتهت المباراة بالتعادل، فكشف الحطّاب عن هويته الحقيقية. :: kentarou@28 determined walk>38 push#المباراة~1.4 ; cutter@64< determined walk>58 push#المباراة~1.4 reveal#فكشف ; ~wide.cutter.push ; =هويته
+general: أنا ساداميتسو. سيدي يبحث عن أبطال مثلك في العاصمة. :: -cutter ; general@58< proud talk ; kentarou@38 surprised ; ~medium.general.push ; =العاصمة
+mother: اذهب يا بني. وعدك أن تعود فارساً هو كل أملي. :: mother@14 sad emerge walk>18 talk ; kentarou@42< sad ; -general ; ~medium.mother.push ; =أملي
+kentarou: سأعود، وسأبني لك بيتاً في العاصمة. :: kentarou@42< determined talk point.right#العاصمة~1.6 ; mother@18 cry ; ~medium.kentarou.push ; =بيتاً
+ر: ودّع كينتارو صديقه الدبّ، ومشى نحو العاصمة وحيداً. :: mother@18 sad wave#ومشى ; bear@76< ; kentarou@42 sad wave#ودع~1.4 walk>125#ومشى ; ~wide.kentarou.push ; =العاصمة
+@ riverside dusk
+ر: هل سيستطيع كينتارو أن يصبح فارساً في البلاط البارد؟ :: &bridge=1 ; kentarou@-14 determined walk>22 look.right#البلاط ; ~wide.kentarou.push ; =فارساً
+ر: الجواب في الجزء الثاني. :: kentarou@22 determined ; ~medium.kentarou.pull ; =الثاني

@@ -7,7 +7,11 @@ def sheet(title, name, n=40):
     p = next(p for p in call("projects") if p["title"].startswith(title)); f = pathlib.Path("data/projects") / p["id"] / "video.mp4"; d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout)
     pathlib.Path("data/check").mkdir(exist_ok=True); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-vf", f"fps={n / d:.4f},scale=240:-1,tile=10x{-(-n // 10)}", "-frames:v", "1", f"data/check/{name}.jpg"], check=True); print("sheet", name, round(d, 1))
 if A[0] == "sheet": sheet(*A[1:3]); sys.exit()
-T = tales.every()[A[0]]; b = tales.build(T, 0)[0]; old = next((p for p in call("projects") if p["title"] == b["title"]), None)
+T = tales.every().get(A[0]) or tales.parse(pathlib.Path(A[0]).read_text("utf8")); b, bad = tales.build(T, 0); assert not bad, bad
+old = next((p for p in call("projects") if p["title"] == b["title"] or A[1:] and p["title"].startswith(A[1])), None)
+if old and A[1:]:  # الشخصيات والعنوان كما هما في المشروع
+    P = json.loads((pathlib.Path("data/projects") / old["id"] / "project.json").read_text("utf8")); L = {c["id"]: c["look"] for c in P["board"]["characters"]}; b["title"] = P["title"]
+    for c in b["characters"]: c["look"] = {**c["look"], **L.get(c["id"]) or L.get(c.get("voiceAs")) or {}} | ({"cloak": True} if c["look"].get("cloak") else {})
 i = old["id"] if old else call("projects", {"title": b["title"], "topic": T["about"], "aspect": "9:16", "images": "code", "board": b})["id"]
 if old: urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:7860/api/projects/{i}/board", json.dumps(b).encode(), {"Content-Type": "application/json", "X-Alf": "1"}, method="PUT"), timeout=60).read()
 call(f"projects/{i}/make", {"draft": False, "images": "code", "aspect": "9:16"})
