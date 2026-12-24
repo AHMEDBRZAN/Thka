@@ -1,4 +1,4 @@
-"""أصوات حقيقية مسجّلة من Openverse: ملك عام أو CC0 فقط، فلا تحتاج إذناً ولا ذكر اسم. تُحفظ على الجهاز فتُنزّل مرة واحدة."""
+"""أصوات حقيقية مسجّلة من Openverse، ثم ويكيميديا إن بلغ حده: ملك عام أو CC0 فقط، فلا تحتاج إذناً ولا ذكر اسم. تُحفظ على الجهاز فتُنزّل مرة واحدة."""
 from __future__ import annotations
 import hashlib, re, subprocess, threading, time
 import numpy as np
@@ -7,11 +7,11 @@ from .net import ApiError
 from .voice import SR, decode, save
 
 # ما كان يُولَّد بالكود ويوجد له تسجيل حقيقي أفضل: عبارة البحث، وما يجب أن يذكره عنوان التسجيل
-HITS = {"knock": ("door knock", "knock"), "door": ("door creak", "creak|squeak|door"), "thunder": ("thunder", "thunder"), "splash": ("water splash", "splash"), "sword": ("sword clash", "sword|blade"),
+HITS = {"knock": ("door knock", "knock"), "door": ("creaky door", "creak|squeak|door"), "thunder": ("thunder clap", "thunder"), "splash": ("water splash", "splash"), "sword": ("sword clash", "sword|blade"),
         "type": ("typewriter", "typewriter|typing"), "roar": ("lion roar", "roar|growl"), "whistle": ("steam train whistle", "whistle")}
 BEDS = {"rain": ("rain ambience", "rain"), "wind": ("wind ambience", "wind"), "sea": ("ocean waves", "wave|sea|ocean|surf"), "fire": ("campfire crackling", "fire|crackl"), "night": ("crickets night", "cricket|night"), "city": ("city ambience", "city|street|traffic|urban")}
 MOST, TRIES, AGAIN = 8, 3, 7 * 86400  # أصوات جديدة لكل فيديو، محاولات لكل صوت، ومتى نعيد البحث عمّا لم نجده
-BAD = re.compile(r"(?i)music|song|loop|beat|melody|remix|synth|voice|speech|talk|podcast|scream|sex|gun|8.?bit|game")
+BAD = re.compile(r"(?i)music|song|loop|beat|melody|remix|synth|voice|speech|talk|podcast|scream|sex|gun|8.?bit|game|underwater|distort|spoken|pronunc|anthem|symphon|sonata|interview")
 LK = threading.Lock()
 
 
@@ -19,10 +19,33 @@ def _dir(): d = config.DATA / "sounds"; d.mkdir(parents=True, exist_ok=True); re
 def words(q): return [w for w in re.findall(r"[a-z]{3,}", str(q).lower()) if w not in ("the", "and", "sound", "effect", "with", "ambience")][:4]
 
 
+def commons(q):
+    """ملك عام أو CC0 من ويكيميديا، بالشكل الذي يعيده Openverse."""
+    r = net.call("GET", "https://commons.wikimedia.org/w/api.php", "Wikimedia", tries=2, timeout=20, params={"action": "query", "format": "json", "generator": "search", "gsrsearch": f"filetype:audio {q[:80]}", "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|size|extmetadata"}).json(); out = []
+    for p in sorted((r.get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 99)):
+        i = (p.get("imageinfo") or [{}])[0]; m = i.get("extmetadata") or {}; lic = str((m.get("LicenseShortName") or {}).get("value", ""))
+        out.append({"title": re.sub(r"^File:|\.\w{2,4}$", "", p.get("title", "")).replace("_", " "), "license": "cc0" if re.match(r"(?i)cc0", lic) else "pdm" if re.match(r"(?i)(public domain|pd\b)", lic) else lic, "duration": (i.get("duration") or 0) * 1000, "url": i.get("url"), "creator": re.sub(r"<[^>]+>", "", str((m.get("Artist") or {}).get("value", ""))), "foreign_landing_url": i.get("descriptionurl")})
+    return out
+
+
+def openverse(q): return net.call("GET", "https://api.openverse.org/v1/audio/", "Openverse", tries=1, timeout=20, params={"q": q[:80], "license": "cc0,pdm", "page_size": 20}).json().get("results") or []
+
+
 def search(q, must, bed):
     """النتائج الصالحة مرتبة: رخصة حرة تماماً، وعنوان يذكر الصوت نفسه، وطول مناسب."""
-    r = net.call("GET", "https://api.openverse.org/v1/audio/", "Openverse", tries=2, timeout=20, params={"q": q[:80], "license": "cc0,pdm", "page_size": 20}).json(); out = []
-    for n, x in enumerate(r.get("results") or []):
+    out, err = [], None
+    for f in (openverse, commons):
+        if not net.COOL.ready("sound:" + f.__name__): err = err or ApiError(net.COOL.why.get("sound:" + f.__name__, "") or "بلغ حده"); continue
+        try: out = good(f(q), must, bed)
+        except ApiError as e: net.COOL.fail("sound:" + f.__name__, e); err = e; continue
+        if out: return out
+    if err: raise err  # لا نسجّل «غير موجود» لأن الموقع كان مشغولاً
+    return []
+
+
+def good(rows, must, bed):
+    out = []
+    for n, x in enumerate(rows):
         t, s = str(x.get("title") or ""), (x.get("duration") or 0) / 1000
         if str(x.get("license")).lower() not in ("cc0", "pdm") or x.get("mature") or not x.get("url"): continue
         if not re.search(must, t, re.I) or BAD.search(t) or not (12 <= s <= 400 if bed else .15 <= s <= 14): continue
@@ -62,8 +85,8 @@ def get(q, must="", bed=False, fresh=True, log=print):
     if not fresh or m and time.time() - m.get("at", 0) < AGAIN: return None
     with LK:
         for x in search(q, must, bed)[:TRIES]:
-            tmp = _dir() / f".{k}.mp3"
-            try: tmp.write_bytes(net.download(x["url"], 25_000_000, "Openverse")); y = tidy(decode(tmp), bed)
+            tmp = _dir() / f".{k}.in"
+            try: tmp.write_bytes(net.download(x["url"], 25_000_000, "الأصوات")); y = tidy(decode(tmp), bed)
             except ApiError: continue
             finally: tmp.unlink(missing_ok=True)
             if y is None: continue

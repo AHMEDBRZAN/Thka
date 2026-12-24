@@ -8,7 +8,7 @@ from studio.voice import SR
 
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
-    import shutil; shutil.rmtree(config.DATA / "sounds", ignore_errors=True); monkeypatch.setattr(sounds, "hear", lambda *a: None); yield
+    import shutil; shutil.rmtree(config.DATA / "sounds", ignore_errors=True); [net.COOL.ok("sound:" + k) for k in ("openverse", "commons")]; monkeypatch.setattr(sounds, "commons", lambda q: []); sounds.commons.__name__ = "commons"; monkeypatch.setattr(sounds, "hear", lambda *a: None); yield
 
 
 ROW = lambda **k: {"title": "Door knock", "license": "cc0", "duration": 2000, "url": "https://x.org/a.mp3", "creator": "me", "foreign_landing_url": "https://freesound.org/1", **k}
@@ -18,7 +18,7 @@ def web(monkeypatch, rows, wave=None):
         def json(self): return {"results": rows}
     monkeypatch.setattr(sounds.net, "call", lambda *a, **k: calls.append(k["params"]) or R()); monkeypatch.setattr(sounds.net, "download", lambda *a, **k: b"mp3")
     y = wave if wave is not None else np.concatenate([np.zeros(SR), np.sin(np.arange(SR) * .05) * .3]).astype("f4"); real = sounds.decode
-    monkeypatch.setattr(sounds, "decode", lambda p: y if str(p).endswith(".mp3") else real(p)); return calls
+    monkeypatch.setattr(sounds, "decode", lambda p: y if str(p).endswith(".in") else real(p)); return calls
 
 
 def test_only_free_and_named(monkeypatch):
@@ -79,3 +79,18 @@ def test_plugin_file():
     z = io.BytesIO()
     with zipfile.ZipFile(z, "w") as f: f.writestr("skills/docu/SKILL.md", "---\nname: my-docu\ndescription: وثائقي\n---\nنص"); f.writestr("README.md", "x")
     m = skills.install_file("My-Docu-1.plugin", z.getvalue()); assert m["id"] == "my-docu"; skills.remove("my-docu")
+
+
+def test_second_source_when_first_is_full(monkeypatch):
+    web(monkeypatch, [ROW()]); n = []
+    def full(*a, **k): n.append(1); raise net.ApiError("حد", 429)
+    monkeypatch.setattr(sounds.net, "call", full); c = lambda q: [ROW(title="Knock wiki")]; c.__name__ = "commons"; monkeypatch.setattr(sounds, "commons", c)
+    assert "wiki" in sounds.get("door knock")[1]["source"]; sounds.get("knock knock"); assert len(n) == 1  # لا يُسأل المشغول مرة ثانية
+
+
+def test_wikimedia_licences(monkeypatch):
+    import importlib; f = importlib.reload(sounds).commons
+    P = {str(i): {"index": i, "title": f"File:Rain_{i}.ogg", "imageinfo": [{"url": "https://upload.wikimedia.org/a.ogg", "duration": 30, "extmetadata": {"LicenseShortName": {"value": l}}}]} for i, l in enumerate(["CC BY-SA 4.0", "Public domain", "CC0"])}
+    class R:
+        def json(self): return {"query": {"pages": P}}
+    monkeypatch.setattr(sounds.net, "call", lambda *a, **k: R()); assert [x["title"] for x in sounds.good(f("rain"), "rain", True)] == ["Rain 1", "Rain 2"]
