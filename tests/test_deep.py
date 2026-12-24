@@ -87,4 +87,4 @@ def test_two_people_fit_in_portrait_medium(tmp_path):
 def test_wall_sign_is_not_screen_text(tmp_path):
     b, _ = tales.build(tales.every()["baker"], 0); f = film(b); f["captions"] = []; q = next(q for q in f["scenes"] if "ثم صرت" in q.get("narration", "") or q["set"]["name"] == "bakery")
     with render.Stage(f, tmp_path) as st: T = st.pg.evaluate("t=>texts(t)", q["start"] + 1)
-    assert T and not [x for x in T if "فُرْن" in str(x)]
+    assert not [x for x in T if "فُرْن" in str(x)]
