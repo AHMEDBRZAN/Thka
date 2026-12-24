@@ -5,7 +5,7 @@ from try_books import call
 T = "ملك النجوم وطرقة الباب"
 S = lambda t, n, a, **k: {"type": "story", "narration": t, "speaker": "narrator", "set": {"name": n, "time": "night"}, "actors": [{"id": "a", **a}], **k}
 B = {"title": T, "style": "cartoon", "music": "mystery", "characters": [{"id": "a", "name": "الملك سالم", "look": {"hat": "crown"}}], "scenes": [
-    S("كان ملك المدينة يحب علم النجوم في ليلة ممطرة", "village", {"x": 44, "dir": "right", "emotion": "happy", "actions": [{"do": "look", "dir": "up", "on": "النجوم", "for": 2.4}]}, fx=["rain"], sfx=[{"name": "thunder", "on": "ليلة"}], camera=[{"shot": "wide", "move": "push"}]),
+    S("كان ملك المدينة يحب علم النجوم في ليلة ممطرة", "village", {"x": 44, "dir": "right", "emotion": "happy", "actions": [{"do": "look", "dir": "up", "on": "علم", "for": 4}, {"do": "point", "dir": "up", "on": "النجوم", "for": 2.6}]}, fx=["rain"], sfx=[{"name": "thunder", "on": "ليلة"}], camera=[{"shot": "wide", "move": "push"}]),
     S("سمع طرقاً على الباب ثم ركض حصان في الخارج", "room", {"x": 60, "dir": "right", "emotion": "curious"}, sfx=[{"name": "knock", "on": "طرقا"}, {"find": "horse gallop", "on": "ركض"}])]}
 old = next((p for p in call("projects") if p["title"] == T), None)
 i = old["id"] if old else call("projects", {"title": T, "topic": "ملك يحب النجوم", "images": "code", "board": B})["id"]
