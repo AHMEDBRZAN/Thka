@@ -117,6 +117,7 @@ def clean(b, *, style=None):
                 if z["x"] - a["x"] < (g9 := 27 if out["style"] == "chibi" else 17): z["x"] = min(112, a["x"] + g9)
             q["props"] = [{"name": pick(D(p).get("name") if isinstance(p, dict) else p, PROPS), "x": num(D(p).get("x"), -10, 110, 78), "y": num(D(p).get("y"), 0, 900, 0), "scale": num(D(p).get("scale"), .3, 3, 1), "on": text(D(p).get("on"), 40), **({"drop": True} if D(p).get("drop") is True else {}), **{z: True for z in ("still", "spin", "wall") if D(p).get(z) is True}, **({"to": num(D(p)["to"], -60, 160, 50)} if num(D(p).get("to"), -60, 160, None) is not None else {}), **({"off": text(D(p)["off"], 40)} if isinstance(D(p).get("off"), str) and len(D(p)["off"]) < 20 and D(p)["off"] else {}), **({"fade": text(D(p)["fade"], 40)} if isinstance(D(p).get("fade"), str) and D(p)["fade"] else {}), **({"lag": num(D(p)["lag"], 0, 2, 0)} if D(p).get("lag") else {})} for p in L(s.get("props"))[:8] if pick(D(p).get("name") if isinstance(p, dict) else p, PROPS)]
             q["camera"] = [{"shot": pick(D(z).get("shot"), SHOTS, "wide"), "target": who(D(z).get("target")) if who(D(z).get("target")) in {a["id"] for a in q["actors"]} else None, **({"prop": pick(D(z).get("prop"), PROPS)} if pick(D(z).get("prop"), PROPS) else {}), "move": pick(D(z).get("move"), MOVES, "still"), "on": text(D(z).get("on"), 40), "at": num(D(z).get("at"), 0, 1, None), "cut": D(z).get("cut") is True} for z in L(s.get("camera"))[:4]]
+            if pick(D(s.get("outside")).get("kind"), KINDS): q["outside"] = {"kind": pick(s["outside"]["kind"], KINDS), "on": text(s["outside"].get("on"), 40)}
             q["text"] = text(s.get("text"), 60)
         else: q["text"] = text(s.get("text"), 160); q["sub"] = text(s.get("sub"), 80)
         if t == "number": q.update(value=num(str(s.get("value", 0)).replace(",", ""), -1e12, 1e12, 0), prefix=text(s.get("prefix"), 8), suffix=(" " if str(s.get("suffix", "")).startswith(" ") else "") + text(s.get("suffix"), 20), year=s.get("year") is True)
@@ -181,6 +182,23 @@ LAND = set("well house tent boat portal door opendoor tunnel bridge clocktower".
 HAND = set("lantern lamp book openbook scroll map key sword phone camera pen potion".split())
 RARE = {"cave": "كهف مغار نفق سرداب", "space": "فضاء كوكب قمر نجوم مجر", "underwater": "أعماق غواص غرق تحت الماء", "spaceship": "مركبة فضاء", "snow": "ثلج جليد شتاء", "stage": "مسرح"}
 WEAK = {norm(w) for w in "كيف لماذا ماذا هل قبل بعد لكن ثم حين عندما الذي التي هذا هذه كان كانت لم لن على إلى من في عن أن بل هو هي لو".split()}
+
+
+INDOOR = {"room", "office", "library", "classroom", "lab", "palace", "spaceship"}
+DOORX = {"room": 86, "office": 55, "library": 86, "classroom": 90, "lab": 86, "palace": 82.9, "spaceship": 54}  # أين يتسع الجدار لباب، ولا يغطي نافذة ولا رفاً
+def doors(s, bg=False):
+    """الباب جزء من الجدار: مكانه مدخل ثابت في كل غرفة، وفي الخارج هو باب بيت. لا يقف باب وحده في وسط الأرض."""
+    n, out, seen = s["set"]["name"], [], False
+    for p in s["props"]:
+        if p["name"] not in ("door", "opendoor") or p.get("drop"): out.append(p); continue
+        if n in INDOOR:
+            if bg or seen: continue  # خلفية جاهزة: بابها مرسوم فيها على جدارها
+            seen = True; out.append({**p, "x": DOORX[n], "y": 0, "scale": 1, "_ok": 1}); p = out[-1]; p.pop("a", None); p.pop("on", None)
+        elif n in ("village", "alley", "city", "street", "snow", "forest", "mountains", "station") and p["name"] == "door":
+            if bg or any(x["name"] == "house" for x in s["props"]): continue
+            out.append({**p, "name": "house"})
+        else: out.append(p)
+    return out
 
 
 def sense(b):
@@ -288,9 +306,11 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
             q["camera"] = [{**{k2: v2 for k2, v2 in z.items() if k2 not in ("on", "at") and v2 is not None}, "a": 0 if n == 0 else round(when(z, dur * n / len(cam)), 3)} for n, z in enumerate(cam)]
             q["props"] = [{k2: v2 for k2, v2 in p.items() if k2 not in ("on", "off", "fade")} | ({"fade": round(when({"on": p["fade"]}, dur * .4), 3)} if p.get("fade") else {}) | ({"off": round(when({"on": p["off"]}, dur * .5), 3)} if p.get("off") else {}) | ({"m": round(when(p, .2), 3), "mb": round(min(dur, when(p, .2) + max(3.2, dur * .8)), 3)} if "to" in p else {}) | ({} if "to" in p else {}) | ({"a": round(max(0, when(p, 0) - (.3 if p.get("drop") else 0)), 3)} if p.get("on") and "to" not in p else {}) for p in s["props"]]
             q["camera"] = match.cuts({**s, "actors": q["actors"], "props": q["props"], "camera": q["camera"]}, dur, [lead + T[j][1] + .08 for j in range(len(ws) - 1) if re.search(r"[.!؟?،؛:…]$", ws[j])] if T else [])
+            q["props"] = doors(q, bool(images.get(i)))
+            if s.get("outside") and s["set"]["name"] in ("room", "office", "classroom") and not images.get(i): q["outside"] = {"kind": s["outside"]["kind"], "a": round(min(when(s["outside"], dur * .5), dur - 1.2), 3)}; q["camera"] = [{"a": 0, "shot": "wide", "move": "push"}]  # النافذة والباب ومن في الغرفة في لقطة واحدة
             st = [x for a in q["actors"] for x in [a["x"]] + [z["to"] for z in a["actions"] if "to" in z] if -5 < x < 105]; gap = 25 if aspect == "9:16" else 15
             for p in q["props"]:
-                if p["name"] in ("star", "bulb") or p["name"] in match.WIDE or p.get("y"): continue
+                if p["name"] in ("door", "opendoor", "star", "bulb") or p["name"] in match.WIDE or p.get("y"): continue
                 hop = next((a for a in q["actors"] if any(z["do"] == "dodge" for z in a["actions"])), None)
                 if p.get("drop") and hop: p["x"] = hop["x"] + (5 if hop["dir"] == "right" else -5); p["_ok"] = 1; s["sfx"] = s["sfx"] + [{"name": "hit", "at": min(1, (p.get("a", 0) + .42) / dur), "on": ""}]; continue
                 spots = sorted(range(4, 97, 2), key=lambda x: abs(x - p["x"])); taken = st + [r["x"] for r in q["props"] if r is not p and r.get("_ok")]

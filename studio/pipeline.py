@@ -272,7 +272,9 @@ class Job:
     def spot(S, ix, sp, t9, br, style, old=False):
         """وصف خلفية المكان وبصمتها. (الوصف، ملف الخلفية بلا امتداد، الأدوات)"""
         pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix)
-        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9, old); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else [])).encode()).hexdigest()[:14], pr9, desc, rr
+        indoor = sp[0] in board.INDOOR and bool({"door", "opendoor"} & set(pr9)) and not old
+        if indoor: pr9 = [p for p in pr9 if p not in ("door", "opendoor")]  # الباب يُرسم داخل الصورة على جدارها، ولا نضع فوقها باباً في الوسط
+        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9, old) + (", one closed wooden door set into the side wall" if indoor else ""); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else [])).encode()).hexdigest()[:14], pr9, desc, rr
 
     def kin(self, br, style):
         """خلفيات جاهزة من أجزاء القصة نفسها: البيت يبقى البيت نفسه، ولا تُصرف حصة الصور مرتين."""
@@ -310,6 +312,8 @@ class Job:
                 except (ApiError, OSError, KeyError, subprocess.SubprocessError) as e: self.log(str(e))
         # خلفية واحدة لكل مكان. المرفوضة تُعاد وحدها بوصف أبسط، والمقبولة تبقى
         spots = self.spots(S, imgs)
+        if mode != "ai" and b["style"] != "stars":  # ما يمر خلف النافذة يحتاج نافذة مرسومة بالكود
+            spots = {sp: ix for sp, ix in spots.items() if not (sp[0] in board.INDOOR and any(S[i].get("outside") for i in ix))}
         def ready(sp, ix):
             f = images.place(*sp, br["aspect"])
             if f:

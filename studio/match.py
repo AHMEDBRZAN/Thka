@@ -12,6 +12,8 @@ DOES = {"run": "ركض جرى اندفع هرب", "jump": "قفز", "fall": "س�
 VERB = {"run": "ركض يركض تركض جرى يجري اندفع يندفع اندفعت هرب يهرب هربت", "jump": "قفز يقفز قفزت تقفز", "fall": "تعثر تعثرت", "sleep": "نام ينام نامت تنام غفا", "sit": "جلس يجلس جلست تجلس", "cry": "بكى يبكي بكت تبكي", "walk": "مشى يمشي مشت تمشي سار يسير سارت تسير",
         "laugh": "ضحك يضحك ضحكت تضحك قهقه", "sigh": "تنهد يتنهد تنهدت", "dance": "رقص يرقص رقصت ترقص", "punch": "لكم يلكم لكمه", "kick": "ركل يركل ركلت ركله", "hug": "عانق يعانق عانقت احتضن احتضنت", "wink": "غمز يغمز غمزت",
         "sneak": "تسلل يتسلل تسللت تتسلل", "spin": "استدار يستدير استدارت", "stumble": "ترنح يترنح ترنحت", "stretch": "تمطى يتمطى استيقظ استيقظت", "power": "توهجت توهج", "cheer": "احتفل يحتفل احتفلت"}
+BEASTS = {"horse": "حصان خيل خيول فرس جواد مهر", "camel": "جمل ناقة جمال", "dog": "كلب كلاب", "cat": "قط قطة هر", "wolf": "ذئب ذئاب", "fox": "ثعلب", "lion": "أسد", "cow": "بقرة ثور", "sheep": "خروف غنم", "elephant": "فيل", "bird": "طائر عصفور غراب حمامة"}
+CROWD = {norm(w) for w in "الناس الجنود الحراس الأطفال اللصوص الرجال النساء الجيش القطار الماء الدم الوقت".split()}
 NEG = {norm(w) for w in "لا لم لن ليس ليست بلا دون بدون".split()}
 HOUR = re.compile(r"(بعد|قبل|كل|منذ|خلال|نصف|لمدة|مدة|ربع|في)\s+(ال)?ساع(ة|ات)")
 FROZE, BACK, LEAVE, GO = re.compile(r"(تجم[ّ]?د|توقف|متوقف|تتوقف|بلا عقارب)"), re.compile(r"(إلى الخلف|للخلف|للوراء|إلى الوراء|بالعكس|بجنون)"), re.compile(r"(غادر|انطلق|مرّ|عبر|انحرف|اتجه|يتجه|وصل|سار|اختفى|ابتلع|دخل|يدخل|خرج)"), re.compile(r"(ابتلع|دخل|يدخل|عبر|اختفى|يختفي)")
@@ -58,6 +60,13 @@ def _has(ws, table, skip=()):
         for n, k in K.items():
             if f & k and n not in skip and n not in {o[0] for o in out}: out.append((n, w, i))
     return out
+
+
+def doer(ws, j):
+    """من فعل الفعل؟ «ركض حصان» فاعله الحصان، فلا يركض البطل مكانه."""
+    w = ws[j + 1] if j + 1 < len(ws) else ""; f = forms(w) if w else set()
+    k = next((k for k, v in BEASTS.items() if f & {stem(x) for x in v.split()}), None)
+    return k or ("crowd" if norm(w) in CROWD else None)
 
 
 def things(s):
@@ -181,9 +190,16 @@ def fit(b):
         if A:
             for d, v in VERB.items():
                 K = {norm(x) for x in v.split()}; j = next((j for j, w in enumerate(ws) if (re.sub(r"^(و|ف)(?=\w{3})", "", norm(w)) in K or norm(w) in K) and not (j and norm(ws[j - 1]) in NEG)), None)
+                if j is not None and (k := doer(ws, j)) and k not in {next((c["look"]["kind"] for c in C if c["id"] == a["id"]), "") for a in s["actors"]}:
+                    if d == "run" and k != "crowd" and k != "bird" and inside and re.search(r"الخارج|خارج|النافذة|الشارع|الطريق", t) and not s.get("outside"):  # يُرى من النافذة، ولا يدخل الغرفة
+                        s["outside"] = {"kind": k, "on": ws[j]}; F.append(f"مشهد {i}: {ws[j + 1]} يمر خلف النافذة")
+                        for a in s["actors"]:
+                            if 10 < a["x"] < 48: a["x"] = 60
+                            a["actions"] = [z for z in a["actions"] if z["do"] not in TRAVEL] + [{"do": "look", "dir": "left", "on": ws[j], "emotion": "surprised", "for": 2.5}, {"do": "turn", "dir": "left", "on": ws[j]}]
+                    continue
                 if j is not None and not any(z["do"] in ({"run", "flee"} if d == "run" else {d, "walk", "enter"} if d == "walk" else {d}) for z in A[0]["actions"]): A[0]["actions"].append({"do": d, "on": ws[j], **({"to": 82 if A[0]["x"] < 50 else 18} if d in ("run", "walk", "sneak") else {})}); F.append(f"مشهد {i}: {A[0]['id']} ينفذ «{ws[j]}»")
         for a in s["actors"]:
-            x = a["x"]; first = next((w for w in ws if (re.sub(r"^(و|ف)(?=\w{3})", "", norm(w)) in {norm(v) for v in VERB["run"].split()})), None)
+            x = a["x"]; first = next((w for j, w in enumerate(ws) if not doer(ws, j) and (re.sub(r"^(و|ف)(?=\w{3})", "", norm(w)) in {norm(v) for v in VERB["run"].split()})), None)
             for z in a["actions"]:
                 if z["do"] == "run" and first and not z.get("for"): z["on"] = first; z["for"] = 3.2; a["x"] = x = 8 if x < 50 else 92; z["to"] = 90 if x < 50 else 10
                 if z["do"] in ("walk", "run", "flee", "dash", "sneak") and "to" in z:
