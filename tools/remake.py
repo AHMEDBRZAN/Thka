@@ -11,7 +11,7 @@ T = tales.every().get(A[0]) or tales.parse(pathlib.Path(A[0]).read_text("utf8"))
 old = next((p for p in call("projects") if p["title"] == b["title"] or A[1:] and p["title"].startswith(A[1])), None)
 if old and A[1:]:  # الشخصيات والعنوان كما هما في المشروع
     P = json.loads((pathlib.Path("data/projects") / old["id"] / "project.json").read_text("utf8")); L = {c["id"]: c["look"] for c in P["board"]["characters"]}; b["title"] = P["title"]
-    for c in b["characters"]: c["look"] = {**c["look"], **L.get(c["id"]) or L.get(c.get("voiceAs")) or {}} | ({"cloak": True} if c["look"].get("cloak") else {})
+    for c in b["characters"]: c["look"] = {**c["look"], **(L.get(c["id"]) or L.get(c.get("voiceAs")) or {})} | ({"cloak": True} if c["look"].get("cloak") else {})
 i = old["id"] if old else call("projects", {"title": b["title"], "topic": T["about"], "aspect": "9:16", "images": "code", "board": b})["id"]
 def idle():
     while call(f"projects/{i}")["status"] in ("working", "queued"): time.sleep(5)
