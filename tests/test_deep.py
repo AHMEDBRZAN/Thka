@@ -79,3 +79,8 @@ def test_bear_and_deer_are_known(): assert match.BEASTS["bear"] and "bear" in bo
 def test_forest_rules():
     b = {"characters": [{"id": "k", "name": "كين", "look": {"outfit": "shirt"}}], "scenes": [{"type": "story", "speaker": "narrator", "narration": "سأعود إليك يا أمي", "set": {"name": "forest", "time": "day"}, "fx": ["confetti", "petals", "speedlines"], "props": [{"name": "house", "x": 40}, {"name": "tree", "x": 9}], "actors": [{"id": "k", "x": 40, "actions": [{"do": "talk"}]}]}]}
     match.sensible(b); s = b["scenes"][0]; assert s["set"]["name"] == "glade" and not s["props"] and not s["fx"] and s["speaker"] == "k"
+def test_two_people_fit_in_portrait_medium(tmp_path):
+    """من يخاطبه المتكلم يظهر بجسمه كاملاً: بنطاله الأزرق لا يلمس حافة اللقطة."""
+    b = sword(); f = film(b); f["captions"] = []; i = next(i for i, s in enumerate(b["scenes"]) if s["speaker"] == "mother" and "اذهب" in s["narration"]); q = f["scenes"][i]
+    x = shots(f, tmp_path, [q["start"] + q["dur"] * .7])[0].astype(int); h, w = x.shape[:2]; x = x[int(h * .42):int(h * .72)]; blue = (x[..., 2] - x[..., 0] > 35) & (x[..., 2] < 175) & (x[..., 0] < 110); cols = np.where(blue.sum(0) > 40 * h / 1920)[0]
+    assert len(cols) > w * .04 and cols.max() < w * .95

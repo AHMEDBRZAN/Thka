@@ -6,6 +6,7 @@ from .net import ApiError
 from .voice import norm, words_of
 
 WHO = {"story": "مدقق القصة", "picture": "مدقق الصورة", "sound": "مدقق الصوت", "motion": "مدقق الحركة"}
+BUILT = {"chamber": "نافذة كبيرة في اليسار، باب في اليمين، سرير", "cottage": "نافذة، باب، سرير", "hall": "عرش وأعمدة", "terrace": "سور ونجوم ومدينة", "souk": "دكاكين وبابها في الجدار", "bakery": "فرن في الجدار، باب، رف أرغفة ودكة", "glade": "كوخ بباب ونافذة، صخرة، درب، أشجار", "riverside": "نهر وشجرة تصير جسراً"}
 KEYS = set("type narration speaker set actors props fx camera sfx key transition image text sub hold value prefix suffix year items right left data events by prop count object date".split())
 OPS = """الإصلاح في fix بكلام بسيط يفهمه صاحب القناة، وفي ops أوامر تنفذه. الأوامر المسموحة فقط:
 {"do":"edit","scene":3,"set":{الحقول التي تتغير فقط، وبمفردات اللوحة نفسها. إن غيّرت actors أو props أو camera فأعد القائمة كاملة}}
@@ -97,6 +98,7 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4):
 {board.SCHEMA}
 أعد JSON بهذه الصيغة: {FORM}"""
     code = b["style"] in board.PLAIN  # خلفياته مرسومة بالكود: «إعادة توليد الصورة» لا تغيّر فيه شيئاً
+    if built := {q["set"]["name"] for q in b["scenes"] if (q.get("set") or {}).get("name") in board.DEEP}: user += "\nهذه الأماكن مبنية بأثاثها الثابت، فلا تعدّه ناقصاً من props: " + "، ".join(f"{k}: {BUILT[k]}" for k in sorted(built) if k in BUILT)
     if code: user += f"\nصور هذا الأسلوب مرسومة بالكود، ولا توجد صورة مولّدة: لا تقترح redraw. لتغيير المكان غيّر set (الأماكن: {', '.join(board.SETS)}) أو الوقت أو props أو camera." + (" في كرتون التاريخ: city بغداد، village بلدة على نهر ونخيل، palace قصر بستائر، library رفوف كتب، room بيت بسيط، sea ميناء، desert صحراء، forest تل ونهر." if b["style"] == "history" else "")
     say = {}
     def chk(j): say["s"] = board.text(j.get("summary") if isinstance(j, dict) else "", 240); return {"items": items(j, b, who, film, locked, limit)}
