@@ -1,7 +1,7 @@
 """محرّكات خارجية اختيارية: Manim و Blender و pixelfx. القوالب مكتوبة هنا، ولا يُنفَّذ أي كود يكتبه الذكاء."""
 from __future__ import annotations
 import ast, json, os, pathlib, re, shutil, subprocess, sys, unicodedata
-from .. import config, skills
+from .. import config, models3d, skills
 from ..net import ApiError
 FN = {"sin", "cos", "tan", "exp", "sqrt", "abs", "log"}
 
@@ -120,6 +120,7 @@ def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
         if r.returncode or not f: raise ApiError(f"Manim فشل: {(r.stderr or r.stdout)[-200:]}")
         return f
     if not shutil.which("blender"): raise ApiError("Blender غير مثبت")
+    if s.get("template") == "model" and (m := models3d.clean(s.get("model"))): return model(m, folder, dur, pal, wh, still)
     # في العمودي يُقسم العنوان أسطراً قصيرة ليملأ العرض بدل سطر صغير
     rows = [""]
     for x in s.get("text", "")[:40].split():
@@ -135,6 +136,16 @@ def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
     if not list(folder.glob("f_*.png")): raise ApiError(f"Blender فشل: {(r.stderr or r.stdout)[-200:]}")
     if still: return folder / "f_0001.png"
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "12", "-start_number", "1", "-i", str(folder / "f_%04d.png"), "-vf", "tpad=stop_mode=clone:stop=4,hqdn3d=2:1:3:3,minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1", "-t", str(min(8, max(2, dur))), "-pix_fmt", "yuv420p", "-crf", "16", str(folder / "out.mp4")], check=True); return folder / "out.mp4"
+
+
+def model(m, folder, dur, pal, wh, still=False, at=.8, samples=14):
+    """مجسم من قطع: يُفكك أو يُجمع أو تدور حوله الكاميرا. 12 صورة حقيقية في الثانية ثم تنعيم."""
+    W, H = wh; dur = min(8, max(3, dur)); [f.unlink() for f in folder.glob("f_*.png")]; dark = pal["bg"]
+    (folder / "s.py").write_text(models3d.BLENDER, "utf8"); config.write_json(folder / "p.json", {"model": models3d.spec(m), "still": still, "at": at, "samples": samples, "fps": 12, "dur": dur, "w": W // 2, "h": H // 2, "floor": dark, "out": str(folder / ("f_0001.png" if still else "f_"))})
+    r = subprocess.run(["blender", "-b", "--factory-startup", "-P", str(folder / "s.py"), "--", str(folder / "p.json")], env=safe_env(), capture_output=True, text=True, timeout=3000)
+    if len(list(folder.glob("f_*.png"))) < (1 if still else int(dur * 12)): raise ApiError(f"Blender فشل: {(r.stderr or r.stdout)[-300:]}")
+    if still: return folder / "f_0001.png"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "12", "-start_number", "1", "-i", str(folder / "f_%04d.png"), "-vf", "tpad=stop_mode=clone:stop=4,minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1", "-t", str(dur), "-pix_fmt", "yuv420p", "-crf", "15", str(folder / "out.mp4")], check=True); return folder / "out.mp4"
 
 
 def pixel(eid, out):

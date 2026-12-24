@@ -1,7 +1,7 @@
 """لوحة الفيديو: المفردات المسموحة، تصحيح ما يكتبه الذكاء، ثم تحويلها إلى فيلم بتوقيت دقيق."""
 from __future__ import annotations
 import datetime, difflib, itertools, re
-from . import atlas, match, cast
+from . import atlas, match, cast, models3d
 from .voice import norm, words_of, silent
 from .audio import SFX, MOODS
 
@@ -41,7 +41,7 @@ SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music
 "sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة","find":"اختياري، لصوت غير موجود في القائمة: كلمتان بالإنجليزية لصوت حقيقي يذكره النص، مثل horse gallop"}}],"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
 {{"type":"title","text":"3 إلى 6 كلمات","sub":"","narration":""}},{{"type":"number","value":14.9,"prefix":"","suffix":" مليون","text":"وصف","year":false,"narration":""}},{{"type":"list","text":"عنوان","items":["..."],"narration":"اذكر البنود بكلماتها"}},
 {{"type":"compare","text":"","right":{{"title":"","text":"","prop":""}},"left":{{"title":"","text":"","prop":""}},"narration":""}},{{"type":"chart","text":"","suffix":"","data":[{{"label":"","value":1}}],"narration":""}},{{"type":"timeline","text":"","events":[{{"year":"1021","text":""}}],"narration":""}},
-{{"type":"quote","text":"","by":"","narration":""}},{{"type":"image","text":"","image":{{"prompt":"","real":true,"query":""}},"narration":""}},{{"type":"physics","text":"","prop":"coin","count":26,"narration":""}},{{"type":"manim","template":"function|circle_wave","expression":"sin(x)","text":"","narration":""}},{{"type":"blender","template":"text3d|planet","text":"","narration":""}},{{"type":"newspaper","text":"عنوان الجريدة","sub":"سطر تحته","date":"تاريخ من المصادر أو فارغ","object":"{'|'.join(CLOSE)}","narration":""}},{{"type":"evidence","text":"عنوان اللوحة","items":[{{"kind":"{'|'.join(PINS)}","text":"2 إلى 5 كلمات كما في النص","sub":"","prop":"اسم أداة أو شيء من closeup","mark":false}}],"narration":"يذكر الأدلة بترتيبها"}},{{"type":"map","text":"عنوان قصير","view":"المنطقة الظاهرة، مثل: الوطن العربي أو أوروبا، أو فارغ","items":[{{"place":"اسم بلد أو مدينة","text":"","value":"رقم قصير من المصادر أو فارغ"}}],"route":"true للرحلة","vehicle":"boat|train|car|rocket أو فارغ","count":false,"narration":"يذكر الأماكن بترتيبها"}},{{"type":"hero","items":[{{"text":"كلمة إلى ثلاث","sub":"","prop":"","mood":"{'|'.join(FEEL)}"}}],"narration":""}},{{"type":"closeup","object":"{'|'.join(CLOSE)} أو اسم أداة من props","text":"","narration":""}}]}}"""
+{{"type":"quote","text":"","by":"","narration":""}},{{"type":"image","text":"","image":{{"prompt":"","real":true,"query":""}},"narration":""}},{{"type":"physics","text":"","prop":"coin","count":26,"narration":""}},{{"type":"manim","template":"function|circle_wave","expression":"sin(x)","text":"","narration":""}},{{"type":"blender","template":"text3d|planet|model","model":{{"shot":"explode|assemble|orbit|push","use":"watch|phone|astrolabe أو فارغ","parts":[{{"shape":"box|cylinder|sphere|cone|torus|tube|gear","size":[1,1,0.2],"at":[0,0,0],"rot":[0,0,0],"color":"#c9ced6","mat":"matte|metal|gold|glass|glow|wood|rubber","lift":0.5,"spin":0,"ring":[12,1.5],"grid":[5,3,0.4,0.4]}}]}},"text":"","narration":""}},{{"type":"newspaper","text":"عنوان الجريدة","sub":"سطر تحته","date":"تاريخ من المصادر أو فارغ","object":"{'|'.join(CLOSE)}","narration":""}},{{"type":"evidence","text":"عنوان اللوحة","items":[{{"kind":"{'|'.join(PINS)}","text":"2 إلى 5 كلمات كما في النص","sub":"","prop":"اسم أداة أو شيء من closeup","mark":false}}],"narration":"يذكر الأدلة بترتيبها"}},{{"type":"map","text":"عنوان قصير","view":"المنطقة الظاهرة، مثل: الوطن العربي أو أوروبا، أو فارغ","items":[{{"place":"اسم بلد أو مدينة","text":"","value":"رقم قصير من المصادر أو فارغ"}}],"route":"true للرحلة","vehicle":"boat|train|car|rocket أو فارغ","count":false,"narration":"يذكر الأماكن بترتيبها"}},{{"type":"hero","items":[{{"text":"كلمة إلى ثلاث","sub":"","prop":"","mood":"{'|'.join(FEEL)}"}}],"narration":""}},{{"type":"closeup","object":"{'|'.join(CLOSE)} أو اسم أداة من props","text":"","narration":""}}]}}"""
 
 
 def pick(v, allowed, default=None):
@@ -143,7 +143,7 @@ def clean(b, *, style=None):
         if t == "newspaper": q["date"] = text(s.get("date"), 40)
         if t in ("newspaper", "closeup"): q["object"] = pick(s.get("object") or s.get("prop"), CLOSE + PROPS, "camera" if t == "newspaper" else "letter")
         if t == "physics": q["prop"] = pick(s.get("prop"), PROPS); q["count"] = int(num(s.get("count"), 4, 60, 26))
-        if t in ("manim", "blender"): q["template"] = text(s.get("template"), 20); q["expression"] = text(s.get("expression"), 80)
+        if t in ("manim", "blender"): q["template"] = text(s.get("template"), 20); q["expression"] = text(s.get("expression"), 80); q.update({"model": m9} if q["template"] == "model" and (m9 := models3d.clean(s.get("model"))) else {})
         need = {"list": "items", "evidence": "items", "hero": "items", "map": "items", "chart": "data", "timeline": "events"}.get(t)
         if (need and not q[need]) or (t in ("title", "quote", "newspaper") and not q["text"]): fixes.append(f"مشهد {i + 1}: {t} ناقص البيانات، صار عنواناً"); q["type"] = "title"; q["text"] = q["text"] or " ".join(words_of(q["narration"])[:5]) or out["title"]
         im = D(s.get("image"))

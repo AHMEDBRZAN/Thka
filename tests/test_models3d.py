@@ -1,0 +1,35 @@
+import subprocess
+import pytest
+from studio import board, models3d
+from studio.adapters import engines
+
+
+def test_library_is_valid():
+    for k, v in models3d.LIBRARY.items():
+        c = models3d.clean({"parts": v}); assert len(c["parts"]) == len(v), k
+        assert k in models3d.NAMES and models3d.spec(models3d.clean({"use": k}))["parts"] is v
+    compile(models3d.BLENDER, "b", "exec")
+
+
+def test_clean_rejects_bad_parts():
+    assert models3d.clean(None) is None and models3d.clean({"parts": [{"shape": "box"}]}) is None
+    c = models3d.clean({"shot": "import os", "parts": [{"shape": "box", "size": "x", "color": "red", "at": [1e9, float("nan"), None]}, {"shape": "gear", "grid": [99, 99, 1, 1]}, {"shape": "cone", "ring": [5, 2]}, {"shape": "x"}]})
+    assert c["shot"] == "explode" and [p["shape"] for p in c["parts"]] == ["box", "gear", "cone"]
+    assert c["parts"][0] == {"shape": "box", "size": [1, 1, 1], "at": [8, 0, 0], "rot": [0, 0, 0], "color": "#c9ced6", "mat": "matte", "lift": 0, "spin": 0}
+    assert c["parts"][1]["grid"][:2] == [20, 12] and models3d.clean({"parts": [{"shape": "box", "ring": [60, 1]}] * 9})["parts"].__len__() == 4
+
+
+def test_board_keeps_model():
+    b = board.clean({"title": "ساعة", "scenes": [{"type": "blender", "template": "model", "model": {"use": "watch", "shot": "orbit"}, "narration": "ماذا في داخل الساعة؟"}, {"type": "blender", "template": "model", "model": {"use": "bad"}, "text": "ساعة", "narration": "تدور التروس."}]})
+    assert b["scenes"][0]["model"] == {"use": "watch", "shot": "orbit"} and "model" not in b["scenes"][1]
+
+
+def test_scene_uses_model(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(engines.shutil, "which", lambda n: "/x/blender")
+    def run(cmd, **k):
+        import json; seen.update(json.load(open(cmd[-1]))); (tmp_path / "f_0001.png").write_bytes(b"x"); return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(engines.subprocess, "run", run)
+    engines.scene("blender", {"template": "model", "model": {"use": "phone"}}, tmp_path, 5, {"bg": "#101020"}, (1080, 1920), still=True)
+    assert seen["model"]["shot"] == "explode" and len(seen["model"]["parts"]) == 14 and seen["w"] == 540
+    with pytest.raises(engines.ApiError): engines.scene("blender", {"template": "model", "model": {"use": "phone"}}, tmp_path, 5, {"bg": "#101020"}, (1080, 1920))
