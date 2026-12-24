@@ -84,3 +84,7 @@ def test_two_people_fit_in_portrait_medium(tmp_path):
     b = sword(); f = film(b); f["captions"] = []; i = next(i for i, s in enumerate(b["scenes"]) if s["speaker"] == "mother" and "اذهب" in s["narration"]); q = f["scenes"][i]
     x = shots(f, tmp_path, [q["start"] + q["dur"] * .7])[0].astype(int); h, w = x.shape[:2]; x = x[int(h * .42):int(h * .72)]; blue = (x[..., 2] - x[..., 0] > 35) & (x[..., 2] < 175) & (x[..., 0] < 110); cols = np.where(blue.sum(0) > 40 * h / 1920)[0]
     assert len(cols) > w * .04 and cols.max() < w * .95
+def test_wall_sign_is_not_screen_text(tmp_path):
+    b, _ = tales.build(tales.every()["baker"], 0); f = film(b); f["captions"] = []; q = next(q for q in f["scenes"] if "ثم صرت" in q.get("narration", "") or q["set"]["name"] == "bakery")
+    with render.Stage(f, tmp_path) as st: T = st.pg.evaluate("t=>texts(t)", q["start"] + 1)
+    assert T and not [x for x in T if "فُرْن" in str(x)]
