@@ -7,7 +7,7 @@ from .net import ApiError, COOL
 
 CALL, TOTAL = 90, 210  # أقصى انتظار لردّ واحد، ولكل الأسئلة في الخطوة الواحدة
 _DL = net.threading.local()
-def _left(): return max(10, min(CALL, int(getattr(_DL, "end", 1e18) - net.time.monotonic())))
+def _left(): return max(10, min(CALL, getattr(_DL, "cap", CALL), int(getattr(_DL, "end", 1e18) - net.time.monotonic())))
 
 
 class Weak(ValueError):
@@ -15,7 +15,7 @@ class Weak(ValueError):
     def __init__(self, msg, value): super().__init__(msg); self.value = value
 
 
-VISION = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-4-scout-17b-16e-instruct"]  # نماذج ترى الصور على Cloudflare، حين ينشغل Gemini
+VISION = ["@cf/google/gemma-4-26b-a4b-it", "@cf/mistralai/mistral-small-3.1-24b-instruct", "@cf/meta/llama-4-scout-17b-16e-instruct"]  # نماذج ترى الصور على Cloudflare، حين ينشغل Gemini
 CLAUDE = {"claude-haiku-5-5": (.1, .5), "claude-sonnet-5-6": (2, 10), "claude-opus-5-6": (4, 20)}  # دولار لكل مليون وحدة: دخل، خرج
 
 
@@ -23,7 +23,7 @@ def available(role=""):
     s = config.settings()["llm"]; out = []
     for p in s["order"]:
         if p == "cloudflare" and config.key("cloudflare") and config.key("cloudflare_account"): out.append(p)
-        elif p in ("gemini", "groq", "openrouter") and config.key(p): out.append(p)
+        elif p in ("gemini", "groq", "openrouter", "zai") and config.key(p): out.append(p)
         elif p == "ollama" and _ollama(s["ollama_url"]): out.append(p)
     if config.key("anthropic"):  # أولاً في كل شيء، أو للمدققين فقط، أو احتياطي
         w = s.get("claude", "first")
@@ -96,6 +96,8 @@ def free_now(p, model): return COOL.ready(f"llm:{p}:{model}") and COOL.ready(f"l
 
 def failed(p, model, e):
     """حصة اليوم عند OpenRouter و Cloudflare للحساب كله، فنترك المزوّد كاملاً حتى تتجدد."""
+    if "لم يردّ خلال" in str(e): COOL.slow[f"{p}:{model}"] = net.time.time(); e.retry_after = max(getattr(e, "retry_after", 0) or 0, 300)
+    if getattr(e, "status", 0) == 402: e.retry_after = 43200  # رصيد منتهٍ: لا نسأل كل ساعة
     COOL.fail(f"llm:{p}:{model}", e)
     if getattr(e, "daily", False) and p in ("openrouter", "cloudflare"): COOL.fail(f"llm:{p}", e)
 
@@ -106,12 +108,16 @@ def line(order, s, light, images):
     for p in order:
         names = [m.strip() for m in (s.get("claude_model", "") if p == "claude" else s["models"].get(p, "")).split(",") if m.strip()]
         if p == "cloudflare" and images: names = VISION if all(m.startswith("image/") for m, _ in images) else []
+        if p == "zai" and images: names = ["glm-4.6v-flash"] if all(m.startswith("image/") for m, _ in images) else []
         if p == "openrouter" and images: names = [m for m in names if "-vl" in m or m == "openrouter/free"] if all(m.startswith("image/") for m, _ in images) else []
         if p == "gemini" and all("404" in COOL.why.get(f"llm:{p}:{m}", "") for m in names): names = _newest()
         out += [(p, m) for m in names]
-    lead = [x for x in out if x[0] == "claude"]; rest = [x for x in out if x[0] != "claude"]
-    if images: return lead + rest
-    return lead + sorted(rest, key=lambda x: bool(WEAK.search(x[1])) != light)
+    pos = {x: i for i, x in enumerate(out)}
+    def rank(x):
+        """العقل الجاهز القوي أولاً، ثم الخفيف السريع، ثم OpenRouter المزدحم في الآخر. ومن تأخر قبل قليل يؤخَّر."""
+        p, m = x; weak = bool(WEAK.search(m)); t = COOL.slow.get(f"{p}:{m}", 0)
+        return (p != "claude", net.time.time() - t < 1800, p == "openrouter", 0 if images else weak != light, pos[x])
+    return sorted(out, key=rank)
 
 
 def one(p, model, system, user, *, js=False, images=(), temp=.8):
@@ -120,6 +126,7 @@ def one(p, model, system, user, *, js=False, images=(), temp=.8):
     if p == "gemini": return _gemini(*a)
     if p == "claude": return _claude(*a)
     if p == "groq": return _openai("https://api.groq.com/openai/v1", config.key(p), "Groq", *a)
+    if p == "zai": return _openai("https://api.z.ai/api/paas/v4", config.key(p), "Z.ai", *a, {"max_tokens": 16000, "thinking": {"type": "disabled"}})
     if p == "openrouter": return _openai("https://openrouter.ai/api/v1", config.key(p), "OpenRouter", *a)
     if p == "cloudflare": return _openai(f"https://api.cloudflare.com/client/v4/accounts/{config.key('cloudflare_account')}/ai/v1", config.key(p), "Cloudflare", *a, {"max_tokens": 16000})
     return _openai(config.settings()["llm"]["ollama_url"] + "/v1", "", "Ollama", *a)
@@ -132,7 +139,9 @@ def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, rol
     if only and not order: raise ApiError("لا يوجد نموذج مناسب لهذا العمل")
     if not order: raise ApiError("لا يوجد عقل ذكاء اصطناعي مفعّل. أضف مفتاح Gemini المجاني من الإعدادات", fatal=True)
     _DL.end = net.time.monotonic() + (total or TOTAL)
-    for p, model in line(order, s, light, images):
+    Q = [x for x in line(order, s, light, images) if free_now(*x)]; errs += [w for w in (COOL.why.get(f"llm:{p}:{m}") or COOL.why.get(f"llm:{p}", "") for p, m in line(order, s, light, images) if not free_now(p, m)) if w]
+    for n, (p, model) in enumerate(Q):
+        _DL.cap = CALL if n == len(Q) - 1 else 35 if p == "openrouter" else 60 if (total or TOTAL) > 150 else 45  # لا ينتظر واحداً وغيره جاهز
         k = f"llm:{p}:{model}"
         if not free_now(p, model): errs.append(COOL.why.get(k) or COOL.why.get(f"llm:{p}", "")); continue
         if images and p in ("groq", "ollama"): continue

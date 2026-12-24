@@ -58,9 +58,28 @@ def test_daily_limit_sleeps_until_reset():
     e = ApiError("انتهت (429)", 429, 5000); e.daily = True; llm.failed("openrouter", "a", e); assert not llm.free_now("openrouter", "b") and llm.free_now("groq", "b")
 
 
-def test_strong_models_come_before_light_ones():
-    L = llm.line(llm.available(), config.settings()["llm"], False, ()); w = [bool(llm.WEAK.search(m)) for _, m in L]; assert w == sorted(w) and len({p for p, _ in L}) == 4 and llm.line(llm.available(), config.settings()["llm"], True, ())[0][1].endswith("lite")
+def test_ready_brains_before_the_crowded_one():
+    c = config.settings()["llm"]; L = llm.line(llm.available(), c, False, ()); P = [p for p, _ in L]; k = P.index("openrouter"); assert set(P[k:]) == {"openrouter"} and {"gemini", "groq", "cloudflare"} == set(P[:k]) and not llm.WEAK.search(L[0][1])
+    assert llm.line(llm.available(), c, True, ())[0][1].endswith("lite")
 
+
+def test_reviewer_reaches_ready_brain_when_others_hang(monkeypatch):
+    net.COOL.slow.clear(); caps = []; f = lambda: ApiError("Gemini: انتهت حصة اليوم (429)", 429, 9000)
+    for m in ("gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.6-flash"): llm.failed("gemini", m, f())
+    def one(p, m, *a, **k):
+        caps.append((p, llm._DL.cap))
+        if p != "cloudflare": raise ApiError(f"{p}: لم يردّ خلال 45 ثانية")
+        return "تم"
+    monkeypatch.setattr(llm, "one", one); assert llm.ask("s", "u", total=120) == "تم" and caps[-1][0] == "cloudflare" and max(c for _, c in caps) <= 60 and "openrouter" not in dict(caps)
+    n = len(caps); llm.ask("s", "u"); assert len(caps) == n + 1; net.COOL.slow.clear()  # من تأخر لا يُسأل ثانية الآن
+
+
+def test_zai_reads_and_sees(monkeypatch):
+    config.save_keys({"zai": "zai-key-12345678"}); sent = []
+    class R:
+        def json(self): return {"choices": [{"message": {"content": "نعم"}}]}
+    monkeypatch.setattr(net, "call", lambda m, u, w, **k: sent.append((u, k["json"])) or R()); llm.ask("s", "u", only=("zai",)); llm.ask("s", "u", only=("zai",), images=[("image/jpeg", b"x")])
+    assert sent[0][0].startswith("https://api.z.ai/") and sent[0][1]["model"] == "glm-4.7-flash" and sent[1][1]["model"] == "glm-4.6v-flash" and ("zai", "glm-4.7-flash") in council.seats()
 
 def test_status_says_when_a_brain_returns():
     e = ApiError("Gemini: انتهت حصة اليوم (429)", 429, 7200); llm.failed("gemini", "gemini-3.8-flash", e); S = {x["model"]: x for x in council.status()}; x = S["gemini-3.8-flash"]; assert not x["ok"] and 118 <= x["wait"] <= 120 and S["qwen/qwen3.8-27b"]["ok"] and S["qwen/qwen3.8-27b"]["votes"]

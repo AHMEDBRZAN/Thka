@@ -103,7 +103,7 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4):
     def note(m):
         if m.startswith("العقل: "): say["by"] = m[7:]
         log(m)
-    r = llm.ask(sys, user, js=True, images=images, temp=.2, log=note, check=chk, role="review", only=only, total=120)
+    r = llm.ask(sys, user, js=True, images=images, temp=.2, log=note, check=chk, role="review", only=only, total=200)
     if who != "sound" and r["items"] and extra.find("قبل صناعة الفيديو") < 0: r["items"] = agreed(who, r["items"], b, film, images, say.get("by", ""), log)
     if code: r["items"] = [x for x in r["items"] if not any(o["do"] == "redraw" for o in x["ops"])]
     return r["items"], say.get("s", ""), say.get("by", "")
@@ -191,7 +191,7 @@ def again(job, name, f):
 def preview(b, film, shots, br, log):
     """المدقق ينظر إلى صورة من كل مشهد قبل الرسم الكامل، ويصلح الصورة فقط، لا النص."""
     S = film["scenes"][:-1]; ix = range(len(S)) if len(S) <= 12 else sorted({round(i * (len(S) - 1) / 11) for i in range(12)}); f = {"dur": film["dur"], "scenes": [{"sid": s["sid"], "start": q["start"], "dur": q["dur"]} for s, q in zip(b["scenes"], S)]}
-    try: L, say, _ = _ask("picture", ROLE["picture"] + "\nهذه صور قبل صناعة الفيديو. السؤال الأهم: لو كتم المشاهد الصوت، هل يفهم من الصورة ما تقوله الجملة؟ لا تغيّر narration ولا تحذف أو تضف مشهداً.\nالإطارات: " + "، ".join(f"الصورة {n + 1} من المشهد {i + 1}" for n, i in enumerate(ix)), b, f, br, log, [], [("image/jpeg", shots[i]) for i in ix], ("claude", "gemini", "cloudflare", "openrouter"), 6)
+    try: L, say, _ = _ask("picture", ROLE["picture"] + "\nهذه صور قبل صناعة الفيديو. السؤال الأهم: لو كتم المشاهد الصوت، هل يفهم من الصورة ما تقوله الجملة؟ لا تغيّر narration ولا تحذف أو تضف مشهداً.\nالإطارات: " + "، ".join(f"الصورة {n + 1} من المشهد {i + 1}" for n, i in enumerate(ix)), b, f, br, log, [], [("image/jpeg", shots[i]) for i in ix], ("claude", "gemini", "zai", "cloudflare", "openrouter"), 6)
     except ApiError as e: log(f"لم يُفحص شكل المشاهد قبل الرسم: {str(e)[:120]}"); return False
     out = b; n = 0
     for x in L:
@@ -219,11 +219,11 @@ def run(job, p):
             if w == "story": got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + ("\nالحقائق ومصادرها:\n" + "\n".join(facts) if facts else ""), b, film, br, job.log, past))
             elif w == "picture":
                 im, cap = shots(path, b, film)
-                try: got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + f"\nالإطارات: {cap}.", b, film, br, job.log, past, im, ("claude", "gemini", "cloudflare", "openrouter")))
+                try: got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + f"\nالإطارات: {cap}.", b, film, br, job.log, past, im, ("claude", "gemini", "zai", "cloudflare", "openrouter")))
                 except ApiError as e: got, why = [], "لم أفحص الصورة: الخدمة مشغولة. اضغط «دقّق مجدداً» بعد دقائق"; job.log(f"مدقق الصورة: {e}")
             elif w == "motion":
                 self_m = film.get("motion") or {}; im, cap = motion.strips(path, film)
-                try: got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + f"\n{cap}.", b, film, br, job.log, past, im, ("claude", "gemini", "cloudflare", "openrouter"), 3))
+                try: got, say, by = again(job, WHO[w], lambda: _ask(w, ROLE[w] + f"\n{cap}.", b, film, br, job.log, past, im, ("claude", "gemini", "zai", "cloudflare", "openrouter"), 3))
                 except ApiError as e: got, why = [], f"قست كل المشاهد بالأرقام، وأصلحت {len(self_m.get('mended', []))} قبل الرسم. النظر إلى الصور تأجّل لأن الخدمة مشغولة"; job.log(f"مدقق الحركة: {e}")
             elif not config.key("gemini"): got, why = [], "السماع يحتاج مفتاح Gemini؛ هذه نتائج القياس فقط"
             else:

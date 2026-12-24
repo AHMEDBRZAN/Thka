@@ -111,7 +111,7 @@ def download(url, limit=30_000_000, who="التنزيل", hosts=None, headers=No
 
 class Cooldown:
     """يتذكر المزوّد المتعثر فلا يعيد سؤاله كل مرة."""
-    def __init__(self): self.until, self.why, self.lock = {}, {}, threading.Lock()
+    def __init__(self): self.until, self.why, self.slow, self.lock = {}, {}, {}, threading.Lock()
     def ready(self, k):
         with self.lock: return time.time() >= self.until.get(k, 0)
     def fail(self, k, e):
@@ -120,5 +120,5 @@ class Cooldown:
     def ok(self, k):
         with self.lock: self.until.pop(k, None); self.why.pop(k, None)
     def clear(self):
-        with self.lock: self.until.clear(); self.why.clear()
+        with self.lock: self.until.clear(); self.why.clear(); self.slow.clear()
 COOL = Cooldown()
