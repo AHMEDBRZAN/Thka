@@ -33,7 +33,7 @@ DEFAULTS = {
                "watermarked": False, "local_url": ""},
     "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
     "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "openrouter", "groq", "cloudflare", "ollama"], "ollama_url": "http://127.0.0.1:11434",
-            "models": {"gemini": "gemini-3.8-flash,gemini-3.6-flash,gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
+            "models": {"gemini": "gemini-3.8-flash,gemini-3-flash-preview,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
                        "groq": "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b",
                        "cloudflare": "@cf/openai/gpt-oss-120b,@cf/google/gemma-4-26b-a4b-it",
                        "openrouter": "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free", "ollama": "qwen3:8b"},

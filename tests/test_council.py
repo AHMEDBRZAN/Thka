@@ -64,3 +64,7 @@ def test_strong_models_come_before_light_ones():
 
 def test_status_says_when_a_brain_returns():
     e = ApiError("Gemini: انتهت حصة اليوم (429)", 429, 7200); llm.failed("gemini", "gemini-3.8-flash", e); S = {x["model"]: x for x in council.status()}; x = S["gemini-3.8-flash"]; assert not x["ok"] and 118 <= x["wait"] <= 120 and S["qwen/qwen3.8-27b"]["ok"] and S["qwen/qwen3.8-27b"]["votes"]
+
+
+def test_wrong_json_shape_is_asked_again(monkeypatch):
+    A = iter(['[{"lines":1},{"lines":2}]', '[{"lines": 3}]']); monkeypatch.setattr(llm, "one", lambda *a, **k: next(A)); assert llm.ask("s", "u", js=True, check=lambda j: j.get("lines") and j)["lines"] == 3

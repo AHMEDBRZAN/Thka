@@ -148,7 +148,9 @@ def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, rol
                 failed(p, model, e); errs.append(str(e)); say(f"{model}: {str(e)[:110]}"); break
             try:
                 out = parse_json(t) if js else t.strip()
-                if check: out = check(out) or out
+                if js and check and isinstance(out, list) and len(out) == 1 and isinstance(out[0], dict): out = out[0]
+                try: out = (check(out) or out) if check else out
+                except (AttributeError, TypeError, KeyError, IndexError): raise ValueError("شكل JSON مختلف عن المطلوب. أعد كائناً واحداً بالحقول المطلوبة وأسمائها نفسها") from None
                 COOL.ok(k); say(f"العقل: {p} / {model}"); return out
             except Weak as e:
                 if best is not None or attempt: COOL.ok(k); say(f"قبلت الرد مع ملاحظة: {str(e)[:90]}"); return e.value

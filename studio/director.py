@@ -179,6 +179,7 @@ def modes(br, con=None):
     t = f"{br.get('topic') or ''} {br.get('notes') or ''} {br.get('title') or ''}"; st = br.get("style") or (con or {}).get("style")
     M = [m for m, r in MODES.items() if (r.search(t) if m != "history" else st == "history" or not st and r.search(t))]
     M = [m for m in M if not ("reminder" in M and m != "reminder" and m != "history") and not (m == "explainer" and {"whatif", "evolve"} & set(M))]
+    if br.get("book"): M = [m for m in M if m in ("history", "funny", "map")]  # الحكاية لها دليلها، ولا تصير شرحاً أو لغزاً بسبب كلمة عابرة
     return M[:3]  # أكثر من ثلاثة أدلة يشتت الكاتب
 def mode_guides(br, con=None): return ("\n\n" + guide("book") if br.get("book") else "") + "".join("\n\n" + guide(m) for m in modes(br, con))
 
