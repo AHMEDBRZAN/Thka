@@ -6,7 +6,7 @@ from .net import ApiError
 from .voice import norm, words_of
 
 WHO = {"story": "مدقق القصة", "picture": "مدقق الصورة", "sound": "مدقق الصوت", "motion": "مدقق الحركة"}
-BUILT = {"chamber": "نافذة كبيرة في اليسار، باب في اليمين، سرير", "cottage": "نافذة، باب، سرير", "hall": "عرش وأعمدة", "terrace": "سور ونجوم ومدينة", "souk": "دكاكين وبابها في الجدار", "bakery": "فرن في الجدار، باب، رف أرغفة ودكة", "glade": "كوخ بباب ونافذة، صخرة، درب، أشجار", "riverside": "نهر وشجرة تصير جسراً"}
+BUILT = {"chamber": "نافذة كبيرة في اليسار، باب في اليمين، سرير", "cottage": "نافذة، باب، سرير", "hall": "عرش وأعمدة", "terrace": "سور ونجوم ومدينة", "souk": "دكاكين وبابها في الجدار", "iceshop": "طاولة عليها قوالب الثلج بعددها، ومخزن بارد خلف باب في الجدار", "bakery": "فرن في الجدار، باب، رف أرغفة ودكة", "glade": "كوخ بباب ونافذة، صخرة، درب، أشجار", "riverside": "نهر وشجرة تصير جسراً"}
 KEYS = set("type narration speaker set actors props fx camera sfx key transition image text sub hold value prefix suffix year items right left data events by prop count object date".split())
 OPS = """الإصلاح في fix بكلام بسيط يفهمه صاحب القناة، وفي ops أوامر تنفذه. الأوامر المسموحة فقط:
 {"do":"edit","scene":3,"set":{الحقول التي تتغير فقط، وبمفردات اللوحة نفسها. إن غيّرت actors أو props أو camera فأعد القائمة كاملة}}

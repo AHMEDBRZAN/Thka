@@ -88,3 +88,21 @@ def test_wall_sign_is_not_screen_text(tmp_path):
     b, _ = tales.build(tales.every()["baker"], 0); f = film(b); f["captions"] = []; q = next(q for q in f["scenes"] if "ثم صرت" in q.get("narration", "") or q["set"]["name"] == "bakery")
     with render.Stage(f, tmp_path) as st: T = st.pg.evaluate("t=>texts(t)", q["start"] + 1)
     assert not [x for x in T if "فُرْن" in str(x)]
+
+
+# ---- صقيع بغداد الأخير
+def ice(): b, bad = tales.build(tales.parse((pathlib.Path(__file__).parents[1] / "tools/ice.txt").read_text("utf8")), 0); assert not bad, bad; return b
+def test_ice_blocks_never_come_back():
+    n = 5
+    for s in ice()["scenes"]:
+        if q := (s.get("stock") or {}).get("blocks"): assert q["a"] <= n; n = q.get("b", q["a"]); assert n <= q["a"]
+    assert n == 0
+def test_ice_leaves_the_table(tmp_path):
+    f = film(ice()); f["captions"] = []; q = next(q for q in f["scenes"] if q["set"]["name"] == "iceshop" and q["set"]["time"] == "dusk"); a, b = shots(f, tmp_path, [q["start"] + .45, q["start"] + q["dur"] - .1]); assert np.abs(a.astype(int) - b)[900:1300, 350:800].mean() > 4
+def test_old_ice_seller_gets_his_shop():
+    b = {"characters": [{"id": "k", "name": "سليم", "look": {"outfit": "robe", "hat": "turban"}}], "scenes": [{"type": "story", "speaker": "narrator", "narration": "باع سليم الثلج في سوق بغداد بألف درهم", "set": {"name": "souk", "time": "day"}, "fx": [], "props": [{"name": "table", "x": 60}], "actors": [{"id": "k", "x": 40, "actions": []}]}]}
+    match.sensible(b); s = b["scenes"][0]; assert s["set"]["name"] == "iceshop" and s["stock"]["blocks"]["a"] == 5 and not s["props"]
+def test_phone_can_pick_skill_files():
+    """آيفون لا يعرف ‎.skill، وأي accept على زر المهارات يجعلها باهتة لا تُختار."""
+    import re
+    js = (pathlib.Path(__file__).parents[1] / "web/app.js").read_text("utf8"); L = re.findall(r'<input type="file" id="sk1?"[^>]*>', js); assert len(L) == 2 and not any("accept" in x for x in L) and sum("multiple" in x for x in L) == 1

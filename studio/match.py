@@ -7,7 +7,7 @@ from .voice import norm, words_of
 THINGS = {"train": "قطار قاطرة", "tunnel": "نفق", "rails": "قضبان سكة تحويلة", "mirror": "مرآة مرايا", "candle": "شمعة شموع", "clock": "ساعة ساعات", "bridge": "جسر", "lake": "بحيرة", "clocktower": "برج", "gears": "تروس ترس", "boat": "سفينة قارب زورق", "car": "سيارة", "rocket": "صاروخ",
           "door": "باب", "chest": "كنز صندوق", "well": "بئر", "tent": "خيمة", "house": "كوخ", "fire": "نار", "telescope": "تلسكوب", "bed": "سرير", "map": "خريطة", "key": "مفتاح", "book": "كتاب", "scroll": "رسالة مخطوطة", "sword": "سيف", "crown": "تاج", "crystal": "بلورة", "phone": "هاتف", "rock": "صخرة صخور انهيار", "lighthouse": "فنار فناره", "oven": "فرن تنور", "bread": "رغيف خبز أرغفة", "cradle": "مهد", "snake": "أفعى ثعبان", "nail": "مسمار مسامير", "necklace": "قلادة"}
 PLACES = {"room": "غرفة سرير مرآة نافذة منزل", "station": "محطة رصيف", "alley": "أزقة زقاق حارة"}
-SAME = {"room": "room chamber cottage hall library office palace classroom", "station": "station", "alley": "alley village souk bakery"}
+SAME = {"room": "room chamber cottage hall library office palace classroom", "station": "station", "alley": "alley village souk bakery iceshop"}
 DOES = {"run": "ركض جرى اندفع هرب", "jump": "قفز", "fall": "سقط وقع تعثر", "sleep": "نام غفا", "sit": "جلس", "cry": "بكى", "walk": "مشى سار"}
 VERB = {"run": "ركض يركض تركض جرى يجري اندفع يندفع اندفعت هرب يهرب هربت", "jump": "قفز يقفز قفزت تقفز", "fall": "تعثر تعثرت", "sleep": "نام ينام نامت تنام غفا", "sit": "جلس يجلس جلست تجلس", "cry": "بكى يبكي بكت تبكي", "walk": "مشى يمشي مشت تمشي سار يسير سارت تسير",
         "laugh": "ضحك يضحك ضحكت تضحك قهقه", "sigh": "تنهد يتنهد تنهدت", "dance": "رقص يرقص رقصت ترقص", "punch": "لكم يلكم لكمه", "kick": "ركل يركل ركلت ركله", "hug": "عانق يعانق عانقت احتضن احتضنت", "wink": "غمز يغمز غمزت",
@@ -251,6 +251,8 @@ def sensible(b):
             P9 = {p["name"] for p in s["props"]}
             if P9 & {"oven", "coldoven", "bread"} or re.search(r"(فرن|خباز|مخبز|رغيف)", t):
                 s["set"]["name"] = "bakery"; s.setdefault("stock", {}); s["stock"].setdefault("lit", {"a": 0 if "coldoven" in P9 else 1}); s["stock"].setdefault("loaves", {"a": 10}); s["props"] = [p for p in s["props"] if p["name"] not in ("oven", "coldoven", "bread", "door", "opendoor", "table")]; F.append(f"مشهد {i}: الفرن في جدار المخبز")
+        if s["set"]["name"] in ("souk", "alley", "village") and not pics and (old or s["set"]["name"] == "souk") and "ثلج" in (T9 := " ".join(x["narration"] for x in b["scenes"])) and re.search(r"(بائع|باع|يبيع|بيع|درهم|دكان|رطل|أرطال)", T9):
+            s["set"]["name"] = "iceshop"; s.setdefault("stock", {}).setdefault("blocks", {"a": 5}); s["props"] = [p for p in s["props"] if p["name"] not in ("table", "door", "opendoor", "chest", "box")]; F.append(f"مشهد {i}: دكان الثلج مكان ثابت")
         if "rain" in fx and re.search(r"(نجوم|النجم|القمر)", t) and not re.search(r"(مطر|ممطر|غيم|غيوم|عاصف)", t): s["fx"] = [f for f in fx if f != "rain"]; F.append(f"مشهد {i}: سماء صافية، فالنجوم لا تُرى مع المطر")
         if re.search(r"(ممطر|تحت المطر|هطل|يهطل|المطر)", t) and not {"rain", "snow"} & set(s["fx"]): s["fx"] = s["fx"] + ["rain"]; F.append(f"مشهد {i}: مطر كما في النص")
         if (m := re.search(r"(طرقاً|طرقا|طرق|طرقات|يطرق|دقّ|طُرق)\S*\s+(على\s+)?(ال)?باب", t)) and s["set"]["name"] in INSIDE:  # من سمع طرقاً ينتبه إلى الباب
@@ -260,7 +262,7 @@ def sensible(b):
                 if not any(z["do"] in ("look", "turn", "walk", "run") for z in a["actions"]): a["actions"].append({"do": "look", "dir": "right", "on": m[1], "emotion": "surprised", "for": 3}); F.append(f"مشهد {i}: {a['id']} ينتبه إلى الباب")
     S = [s for s in b["scenes"] if s["type"] == "story"]
     for a, z in zip(S, S[1:]):  # المطر لا ينقطع بين جملتين في المكان نفسه، والباب يبقى في جداره
-        if a["set"] == z["set"] and z["set"]["name"] in ("souk", "chamber", "hall", "terrace", "bakery", "cottage"):
+        if a["set"] == z["set"] and z["set"]["name"] in ("souk", "chamber", "hall", "terrace", "bakery", "iceshop", "cottage"):
             if "rain" in a["fx"] and "rain" not in z["fx"]: z["fx"] = z["fx"] + ["rain"]
             if (d := next((p for p in a["props"] if p["name"] in ("door", "opendoor") and a["set"]["name"] == "chamber"), None)) and not any(p["name"] in ("door", "opendoor") for p in z["props"]): z["props"].append({**d, "on": ""})
     for a, z in zip(S[::-1][1:], S[::-1]):

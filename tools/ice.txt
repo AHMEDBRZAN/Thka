@@ -1,0 +1,31 @@
+id: ice
+title: صقيع بغداد الأخير
+cat: من العراق
+style: cartoon
+music: oriental
+from: من كتاب نشوار المحاضرة
+about: بائع ثلج في بغداد، في عام شحّ فيه البرد، يبيع خمسة أرطال بثمن قصر.
+lesson: ما تملكه في وقت الندرة قد يغيّر حياتك.
+cast: suliman|سليمان|m|outfit=robe,top=#d4a373,hat=tarboosh,hatColor=#c0392f,beard=short,hair=#332211,skin=tan
+cast: agent|وكيل الأمير|m|outfit=thobe,top=#ffffff,hat=ghutra,hatColor=#ffffff,hair=#222222,skin=light
+cast: shaji|شاجي|f|outfit=dress,top=#e63946,hairStyle=long,hair=#553311,lashes=true
+cast: prince|الأمير|m|outfit=robe,top=#2f6f5a,hat=turban,hatColor=#f3ead2,beard=short,hair=#2a1a18,skin=medium
+== القصة كاملة
+@ iceshop day
+ر: كيف صارت خمسة أرطال من الثلج أغلى ثمناً من قصور بغداد، في عام شحّت فيه برودة الشتاء تماماً؟ :: &blocks=5 ; &door=0 ; &frost=0 ; &gold=0 ; suliman@34 neutral look.right#خمسة sigh#شحت ; agent@115< curious walk>68#قصور ; ~wide.suliman.push ; =قصور
+suliman: الرطل بخمسة آلاف درهم كاملة، لمن يطلبه اليوم. فهي بضاعة لا تُقدَّر بثمن. :: suliman@34 proud talk point.right#الرطل~2 ; agent@68< surprised ; ~wide.suliman.push ; =بخمسة
+agent: أتبيع الثلج بوزن الذهب؟ هذا جنون لا يقبله عقل! :: agent@68< angry talk point.left#جنون~1.6 ; suliman@34 smug crossarms ; ~medium.agent.push ; =جنون
+@ chamber day
+ر: لكن شاجي، جارية الأمير المفضلة، تشتعل في فراشها من حمّى شديدة، ولا دواء لها سوى برودة الثلج. :: -suliman ; -agent ; shaji@38 tired sleep ; ~wide.shaji.push ; =حمى
+@ hall day
+agent: يا مولاي الأمير عبيد الله، الجارية تحتضر! والثلج المتبقي عند سليمان وحده. :: -shaji ; prince@25 neutral sit ; agent@112< worried walk>62 kneel talk ; ~wide.agent.push ; =تحتضر
+ر: غضب الأمير غضباً شديداً، وأمره أن يشتري الثلج بأي ثمن، دون الرجوع إليه مجدداً. :: prince@25 angry point.right#وأمره~2.4 ; agent@62 scared kneel ; ~wide.prince.push ; =ثمن
+@ iceshop day
+ر: عاد الوكيل يلهث، فباعه سليمان الرطل الثاني بعشرة آلاف درهم. :: -prince ; &blocks=4>3#الثاني ; suliman@34 happy give=ice#الثاني~1.6 ; agent@115< tired walk>68 give=chest#فباعه~1.4 hold=ice#بعشرة ; ~wide.suliman.push ; =بعشرة
+@ iceshop dusk
+ر: ثم تكرر البيع، حتى نفدت الأرطال. :: &blocks=3>0#البيع ; suliman@34 proud ; agent@68 tired hold=ice walk>122#نفدت ; ~wide.suliman.push ; =نفدت
+@ iceshop night
+ر: جاء الوكيل قرب السحر، يرجو رطلاً أخيراً، لينقذ حياتها قبل أن تلفظ أنفاسها. :: &blocks=0 ; &door=0 ; &frost=0 ; -suliman ; agent@115< tired walk>58 kneel#يرجو carry=lantern ; ~wide.agent.push ; =السحر
+suliman: هذا آخر ما أملك من الثلج. ولن تجد غيره، ولو ملأت أرض بغداد ذهباً خالصاً. :: &door=0>1#هذا ; &frost=0>1#الثلج ; suliman@13 sad emerge walk>28 talk carry=ice ; agent@58< surprised ; ~wide.suliman.push ; =آخر
+@ iceshop dawn
+ر: وهكذا نفد كل ما لدى البائع من ثلج، بعد أن باعه بأسعار خيالية، صارت أصل نعمته وثروته الكبرى. :: &blocks=0 ; &door=1 ; &frost=1>0#نفد ; &gold=0>1#خيالية ; suliman@28 neutral look.right#بأسعار proud#نعمته ; agent@58 happy hold=ice walk>122 ; ~wide.suliman.push ; =خيالية

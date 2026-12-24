@@ -1,5 +1,5 @@
 /* أماكن القصص القديمة بمنظور حقيقي: زقاق، حجرة قصر، مجلس، شرفة. تُستعمل في أي قصة عبر اسم المكان، ولا تتغير بين اللقطات. */
-const DEEP=new Set(['souk','chamber','hall','terrace','bakery','cottage','glade','riverside']),INSET=new Set(['door','opendoor','bed','window','oven','coldoven','table','bread']);let SNOW=null,SNT=0;
+const DEEP=new Set(['souk','chamber','hall','terrace','bakery','iceshop','cottage','glade','riverside']),INSET=new Set(['door','opendoor','bed','window','oven','coldoven','table','bread']);let SNOW=null,SNT=0;
 const deepTime=()=>LITE[SNOW?.sc.set?.time]?SNOW.sc.set.time:'day',isN=()=>['night','storm'].includes(deepTime());
 function deepAmb(n){const k=deepTime(),L=LITE[k];if(['chamber','hall','cottage'].includes(n))return isN()?'#a79bc9':mixc(L[3],'#fff4e2',.6);return RAINY&&k!='night'?mixc(L[3],'#a9b4cc',.55):L[3]}
 const deepSet=f=>T=>{const n=LIGHTS.length,x=CAM.x;CAM.x-=1200;const px=PX;PX=CAM.x*.55;try{f(T)}finally{CAM.x=x;PX=px}for(let i=n;i<LIGHTS.length;i++)LIGHTS[i][0]+=1200};
@@ -25,7 +25,7 @@ function chamberD(t,poor){const Z=1.42,nt=isN(),sc=SNOW?.sc||{},L=LITE[deepTime(
  for(const k of[-.5,0,.5])ln([pj(wx+k*wr*1.32,yb,Z),pj(wx+k*wr*1.32,ys+(k?170:252),Z)],'#5d3a30',7);ln([pj(wx-wr,ys,Z),pj(wx+wr,ys,Z)],'#5d3a30',7);front(wx-wr-44,wx+wr+44,yb-52,yb-20,Z-.03,'#8a4d38',INK,6);
  for(const d of[-1,1]){const s=S(t*.8+d)*5,a=pj(wx+d*(wr+92),1180,Z-.04),b=pj(wx+d*(wr-40),1180,Z-.04),e0=pj(wx+d*(wr+14),320,Z-.04),f=pj(wx+d*(wr+116),170,Z-.04);cv([a,b,[lerp(b[0],e0[0],.6)+s,lerp(b[1],e0[1],.5)],[e0[0]+s,e0[1]],[f[0]+s,f[1]],[f[0]+d*8,lerp(a[1],f[1],.5)]],poor?'#9c7a4c':'#8d2a44',INK,7);for(const k of[.35,.65])ln([[lerp(a[0],b[0],k),a[1]+10],[lerp(f[0],e0[0],k)+s,f[1]-26]],poor?'#7a5c36':'#661a30',5)}front(wx-wr-140,wx+wr+140,1170,1202,Z-.05,tr,INK,5);
  /* لوح النجوم: يدل على صاحب الحجرة */
- {const[X,Y]=pj(door?(dx+wx+wr)/2-20:wx+wr+260,760,Z);if(!poor){el(X,Y,58,58,'#1f2b5a',INK,7);el(X,Y,50,50,null,tr,3);for(let i=0;i<3;i++)el(X,Y,16+i*13,(16+i*13)*.42,null,'rgba(255,220,140,.8)',2,i*1.05+t*.05);for(let i=0;i<7;i++)el(X-34+R(i+3)*68,Y-34+R(i+8)*68,2.4,2.4,'#fff')}}
+ {const[X,Y]=pj(door?(dx+wx+wr)/2-20:wx+wr+260,760,Z);if(!poor&&F.scenes.some(s=>s.set?.name=='terrace')){el(X,Y,58,58,'#1f2b5a',INK,7);el(X,Y,50,50,null,tr,3);for(let i=0;i<3;i++)el(X,Y,16+i*13,(16+i*13)*.42,null,'rgba(255,220,140,.8)',2,i*1.05+t*.05);for(let i=0;i<7;i++)el(X-34+R(i+3)*68,Y-34+R(i+8)*68,2.4,2.4,'#fff')}}
  /* الباب */
  if(door){const m=pj(dx,0,Z),q=jolt(t);c.save();c.translate(q*5,q*1.2);hingeDoor(dx-140,dx+140,770,Z,door.name=='opendoor'?1:0,0,0);c.restore();for(const a of knocks())for(let i=0;i<3;i++){const u=P(t,a+i*.42,a+i*.42+.34);if(u>0&&u<1){const p=pj(dx-20,430,Z);c.save();c.globalAlpha=(1-u)*.9;for(const g of[-.6,0,.6])ln([[p[0]+C(PI+g)*(26+u*30),p[1]+S(PI+g)*(26+u*30)],[p[0]+C(PI+g)*(50+u*46),p[1]+S(PI+g)*(50+u*46)]],'#fff0c0',6);c.restore()}}}
  /* سجادة ومصباح نحاسي */
@@ -83,3 +83,10 @@ SETS.riverside=deepSet(()=>{const t=SNT;woods(t,1);layer(1,1,()=>{const u=(()=>{
  treeD(-900,2,860,310,3,t,'#568f4a');pineD(1200,2.6,820,4,t);rockD(-520,1.5,.7);
  /* الشجرة التي يقتلعها: تميل من جذرها ثم تسقط فوق النهر */const p=pj(96,0,1.12);if(u>.02){const m=pj(96,0,1.12);el(m[0],m[1]+4,60,14,'#6b4a30',INK,5)}c.save();c.translate(p[0]+u*10,p[1]-u*26);c.rotate(u*PI*.497);c.translate(-p[0],-p[1]);{const q=pj(96,0,1.12);if(u>.02)for(let i=-3;i<4;i++)ln([[q[0]+i*13,q[1]-4],[q[0]+i*22,q[1]+26+R(i+5)*18]],'#6b4433',8)}treeD(96,1.12,720,210,9,t,'#6fae52');c.restore();if(u>=.98){const q=SNOW.sc.stock.bridge[2]+.55,v=P(SNT,q,q+.8);if(v>0&&v<1){const o=pj(400,0,1.12),r=RAW;RAW=true;c.globalAlpha=1-v;for(let i=0;i<14;i++)el(o[0]+(R(i)-.5)*260*(.5+v),o[1]-S(v*PI)*(60+R(i+4)*110),6+R(i)*8,8+R(i)*9,'#e4f8ff');c.globalAlpha=1;RAW=r}}});
  lit(-300,-900,1200,'#fff0c0',.25)});
+
+/* دكان الثلج: القوالب على طاولتها بعددها، ومخزن بارد خلف الباب، وصندوقا ذهب حين تكتمل البيعة */
+SETS.iceshop=deepSet(()=>{const t=SNT,k=deepTime(),nt=isN()?1:0,L=LITE[k],door=stkU('door',0,1.1),frost=stkU('frost',0,1.6),n=Math.round(stkU('blocks',5,1.7)),gold=stkU('gold',0,1.1);
+ const st={L,nt,sun:k=='dawn'?[430,-1150]:k=='dusk'?[430,-1010]:[-150,-1340],door,frost,sign:'',warm:0,wet:n?.85:.25,melt:.18,ice:n,blocks:[0,1,2,3,4].map(i=>i<n)};soukSet(t,{...st,sign:undefined});
+ layer(1,1,()=>{if(frost>.03){rimeGround(-540,1.16,190,.13,frost,3);const p=pj(-590,0,1.2);mist(p[0],p[1]-60,230,t,.9*frost*door,11);if(door>.05)lit(p[0],p[1]-230,480,'#bfe6ff',.6*frost*door)}
+ table(t,st);if(gold>.02)for(const[X,z,s]of[[-6,1.16,.60],[118,1.16,.66]]){const p=pj(X,214,z);c.save();c.globalAlpha*=Math.min(1,gold*5);at(p[0],p[1],0,s,()=>coffer(CL(gold*1.4-.4),t));c.restore()}if(gold>.5)lit(pj(56,300,1.1)[0],pj(56,300,1.1)[1],420,'#ffd766',.5*gold)})});
+PROPS.ice=t=>wrapIce(t);

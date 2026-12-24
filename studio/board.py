@@ -7,9 +7,9 @@ from .audio import SFX, MOODS
 
 STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي", "chibi": "تشيبي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "neon": "نيون", "hologram": "هولوغرام", "blueprint": "مخطط هندسي", "stars": "نجوم مجسّمة", "history": "كرتون التاريخ"}
 PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber", "history"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
-SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley souk chamber hall terrace bakery cottage glade riverside".split()
+SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley souk chamber hall terrace bakery iceshop cottage glade riverside".split()
 TIMES = "day dusk night dawn storm".split()
-PROPS = "halves cheese coldoven nestoven birdnest book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace".split()
+PROPS = "ice halves cheese coldoven nestoven birdnest book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace".split()
 FX = "rain snow dust fireflies embers leaves petals fog godrays sparkles confetti bubbles smoke lightning speedlines shockwave glitch magic bokeh impact debris energy lightleak".split()
 ACTIONS = "reveal descend emerge enter exit walk run flee dodge turn talk wave point think cheer clap jump sit kneel look nod shake scared hold give raise read write push dig fight fall sleep cry bow pray fly float roar spin punch kick dash power dance shrug facepalm crossarms hips salute stumble stretch wink laugh sigh hug sneak".split()
 EMOTIONS = "neutral happy sad cry angry scared surprised curious tired determined proud shy smug worried".split()
@@ -26,8 +26,8 @@ SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pa
 TRANS = "fade cut iris wipe flash whip zoom".split()
 TONES = "warm cold danger dream toxic".split()  # لون العالم: يفرّق بين الواقع والعالم الآخر
 ASPECT = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
-STOCK = {"loaves": 24, "ledge": 4, "cheese": 1, "door": 1, "lit": 1, "key": 1, "bridge": 1}  # ما في المخبز، بعدده: يتغير على كلمة، ولا يظهر شيء من فراغ
-DEEP = {"souk", "chamber", "hall", "terrace", "bakery", "cottage", "glade", "riverside"}  # أماكن القصص القديمة، مرسومة بمنظور ثابت: لا تُولَّد لها صورة ولا تتغير بين اللقطات
+STOCK = {"loaves": 24, "ledge": 4, "cheese": 1, "door": 1, "lit": 1, "key": 1, "bridge": 1, "blocks": 5, "frost": 1, "gold": 1}  # ما في المخبز، بعدده: يتغير على كلمة، ولا يظهر شيء من فراغ
+DEEP = {"souk", "chamber", "hall", "terrace", "bakery", "iceshop", "cottage", "glade", "riverside"}  # أماكن القصص القديمة، مرسومة بمنظور ثابت: لا تُولَّد لها صورة ولا تتغير بين اللقطات
 ALIAS = {"bazaar": "souk", "royal_room": "chamber", "throne_room": "hall", "balcony": "terrace", "observatory": "terrace", "market": "village", "old_city": "village", "baghdad": "village", "beach": "shore", "ocean": "sea", "house": "room", "bedroom": "room", "home": "room", "kitchen": "room", "school": "classroom", "castle": "palace", "jungle": "forest",
          "street": "city", "lane": "alley", "railway": "station", "platform": "station", "locomotive": "train", "track": "rails", "tracks": "rails", "frozen_lake": "lake", "tower": "clocktower", "planet": "space", "moon": "space", "laboratory": "lab", "sunset": "dusk", "evening": "dusk", "morning": "dawn", "sunrise": "dawn", "noon": "day", "afternoon": "day", "speak": "talk", "say": "talk", "explain": "talk", "stand": "look", "celebrate": "cheer", "crouch": "kneel",
          "fear": "scared", "shocked": "surprised", "excited": "happy", "confident": "proud", "embarrassed": "shy", "hit": "punch", "attack": "punch", "charge": "power", "rotate": "spin", "twirl": "spin", "sprint": "dash", "giggle": "laugh", "jacket": "coat", "sweater": "hoodie", "explosion": "impact", "electricity": "energy", "torch": "lantern", "campfire": "fire", "ship": "boat", "spaceship_prop": "rocket", "letter": "scroll", "paper": "scroll", "zoom_in": "push", "zoom_out": "pull", "closeup": "close", "close-up": "close", "full": "wide", "stars": "sparkles", "dissolve": "fade", "tiger": "lion", "rabbit": "cat"}
@@ -197,7 +197,7 @@ def doors(s, bg=False):
         if n in INDOOR:
             if bg or seen: continue  # خلفية جاهزة: بابها مرسوم فيها على جدارها
             seen = True; out.append({**p, "x": DOORX[n], "y": 0, "scale": 1, "_ok": 1}); p = out[-1]; p.pop("a", None); p.pop("on", None)
-        elif n in ("souk", "terrace", "bakery", "glade", "riverside"): continue  # أبواب الزقاق مرسومة في جدرانه
+        elif n in ("souk", "terrace", "bakery", "iceshop", "glade", "riverside"): continue  # أبواب الزقاق مرسومة في جدرانه
         elif n in ("village", "alley", "city", "street", "snow", "forest", "mountains", "station") and p["name"] == "door":
             if bg or any(x["name"] == "house" for x in s["props"]): continue
             out.append({**p, "name": "house"})
