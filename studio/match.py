@@ -25,8 +25,15 @@ def stem(w):
     return w
 
 
+# كلمات تشبه غيرها بعد حذف حرف: «الكبيرة» ليست «بئراً»، و«ثلاث مرات» ليست «مرآة»، و«الفنار» ليس «ناراً»
+WHOLE = {re.sub(r"^ال", "", norm(w)) for w in "كبير كبيرة كبيرات كبيرهم كبيرين كبيران مرات فنار فنارة فرنك نفقة كباب".split()}
+
+
 def forms(w):
     """كل قراءة محتملة للكلمة، بلا مطابقة جزئية: «منارة» ليست «نار»."""
+    b = re.sub(r"^(و|ف)?(بال|كال|لل|ال)(?=\w{2})", "", norm(w))
+    for q in WHOLE:
+        if re.fullmatch(rf"[وف]?[بلك]?{q}", b): return {q}
     a = stem(w); out = {a}
     for x in list(out):
         if len(x) > 3 and x[0] in "بلك": out.add(x[1:])
@@ -45,7 +52,7 @@ def root(w):
 
 def _has(ws, table, skip=()):
     """[(الاسم، الكلمة، ترتيبها)] لكل ما ذُكر، دون المنفي."""
-    out = []; K = {n: {stem(k) for k in v.split()} for n, v in table.items()}
+    out = []; K = {n: {norm(k) if norm(k) in WHOLE else stem(k) for k in v.split()} for n, v in table.items()}
     for i, w in enumerate(ws):
         f = forms(w)
         for n, k in K.items():
