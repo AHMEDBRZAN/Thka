@@ -145,6 +145,12 @@ def text_of(k, log=print):
 
 
 OPEN = {"gutenberg.org": "ملك عام في أمريكا", "wikisource.org": "نص مفتوح", "storyweaver.org.in": "CC BY، اذكر الكاتب والرسام", "bookdash.org": "CC BY، اذكر الكاتب والرسام", "africanstorybook.org": "غالبه CC BY، وبعضه غير تجاري: انظر آخر صفحة", "loc.gov": "ملك عام غالباً", "publicdomainreview.org": "المقال نفسه CC BY-SA", "shamela.ws": "الكتاب القديم ملك عام، وهوامش المحقق ليست كذلك"}
+def clean(t):
+    """اسم الكتاب من عنوان الصفحة: «ج1 - ص125 - كتاب كذا - باب كذا - اسم الموقع» تصبح «كذا»."""
+    P = [x.strip() for x in re.split(r"\s[-–—|]\s", t) if x.strip()]; b = next((x for x in P if re.match(r"كتاب\s+\S", x)), "") or next((x for x in P if not re.fullmatch(r"(?:ج|ص|صفحة|جزء)?\s*\d+", x)), "")
+    return re.sub(r"^كتاب\s+", "", b)[:70]
+
+
 def from_link(url, pages, log=print):
     """صفحة من أي موقع، ومعها الصفحات التالية إن كان الرابط ينتهي برقم."""
     u = str(url).strip(); h = (urllib.parse.urlparse(u).hostname or "").removeprefix("www."); m = re.search(r"^(.*/)(\d+)/?$", u); T, ttl = [], ""
@@ -159,7 +165,7 @@ def from_link(url, pages, log=print):
         if i: time.sleep(.6)
     t = "\n".join(T).strip()
     if len(t) < 400: _no("لم أجد نص قصة في هذه الصفحة. ربما تظهر بعد تسجيل دخول، أو هي صورة. انسخ النص والصقه في «نص جاهز»، أو ارفع الملف")
-    lic = next((v for k, v in OPEN.items() if h == k or h.endswith("." + k)), ""); return ttl or h, t, {"book": ttl or h, "by": h, "place": "", "url": u, "ok": bool(lic), "license": lic or "غير معروفة: تأكد أن الموقع يسمح بالاستعمال قبل النشر"}
+    lic = next((v for k, v in OPEN.items() if h == k or h.endswith("." + k)), ""); bk = clean(ttl) or h; return ttl or h, t, {"book": bk, "by": h, "place": "", "url": u, "ok": bool(lic), "license": lic or "غير معروفة: تأكد أن الموقع يسمح بالاستعمال قبل النشر"}
 
 
 READ = """هذه حكاية من كتاب. اقرأها كاملة ثم لخّص أحداثها بالعربية الواضحة لكاتب سيعيد سردها بأسلوبه.

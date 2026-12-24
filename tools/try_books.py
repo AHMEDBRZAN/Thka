@@ -29,3 +29,5 @@ for a in sys.argv[1:]:
     elif a == "surprise": t = run("books/read", {"surprise": True})
     else: continue
     print(a, t.get("status"), t.get("sec"), t.get("error"), json.dumps(t.get("result"), ensure_ascii=False)[:1100])
+    if a.startswith("https") and "make" in sys.argv and t.get("result"):
+        p = call("projects", {"book": t["result"]["key"], "aspect": "9:16", "seconds": 90, "approve": True}); print("project", p.get("id"), p.get("error"))

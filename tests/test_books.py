@@ -48,3 +48,8 @@ def test_arabic_titles(monkeypatch):
     b = next(x for x in books.library()["books"] if x["src"] == "gut"); monkeypatch.setattr(books, "gutenberg", lambda i: HTML); monkeypatch.setattr(llm, "available", lambda *a: ["gemini"]); n = []
     monkeypatch.setattr(llm, "ask", lambda s, u, check=None, **k: n.append(1) or (check({"t": ["أ", "ب", "ج", "د"]}), {"t": ["أ", "ب", "ج", "د"]})[1])
     assert [s["ar"] for s in books.stories(b["id"], lambda m: None)["stories"]] == ["أ", "ب", "ج", "د"] and books.stories(b["id"], lambda m: None) and len(n) == 1
+
+
+def test_book_name_from_page_title():
+    assert books.clean("ج1 - ص125 - كتاب نشوار المحاضرة وأخبار المذاكرة - أصل نعمة سليمان الثلاج في بغداد - المكتب") == "نشوار المحاضرة وأخبار المذاكرة"
+    assert books.clean("The Lazy Cat | Some Site") == "The Lazy Cat" and books.clean("") == ""
