@@ -11,7 +11,7 @@ for _ in range(60):
     except Exception: time.sleep(1)
 for x in run("brains/test", {}).get("result") or []: print("+" if x["ok"] else "-", x["by"], x["model"].split("/")[-1][:26], x["wait"] or "")
 if len(sys.argv) > 1:
-    p = {"id": sys.argv[1][5:], "error": call(f"projects/{sys.argv[1][5:]}/plan", {}).get("error")} if sys.argv[1].startswith("plan:") else call("projects", {"book": sys.argv[1], "aspect": "9:16", "seconds": 90, "approve": True}); i = p.get("id"); print(i, p.get("error"))
+    p = {"id": sys.argv[1][5:], "error": call(f"projects/{sys.argv[1][5:]}/plan", {}).get("error")} if sys.argv[1].startswith("redo:") else call("projects", {"book": sys.argv[1], "aspect": "9:16", "seconds": 90, "approve": True}); i = p.get("id"); print(i, p.get("error"))
     for _ in range(200):
         time.sleep(3); p = call("projects/" + i)
         if p["status"] not in ("working", "queued"): break
