@@ -65,7 +65,7 @@ def test_board_keeps_find():
 
 def test_marks_need_two_brains(monkeypatch):
     b = {"scenes": [{"narration": "كان ملك المدينة يحب علم النجوم"}]}
-    A = {"words": [{"s": 1, "w": "مَلِك"}, {"s": 1, "w": "عِلم"}]}; B = {"words": [{"s": 1, "w": "مَلِك"}, {"s": 1, "w": "عَلَم"}, {"s": 1, "w": "المَدِينَة"}, {"s": 1, "w": "قَمر"}]}
+    A = {"words": [{"s": 1, "w": "ملِك"}, {"s": 1, "w": "عِلم"}]}; B = {"words": [{"s": 1, "w": "مَلِك"}, {"s": 1, "w": "عَلَم"}, {"s": 1, "w": "المَدِينَة"}, {"s": 1, "w": "قَمر"}]}
     monkeypatch.setattr(council, "_poll", lambda q, ok, *a, **k: [ok(A), ok(B)]); assert director.mark(b, {}, lambda m: None)
     s = b["scenes"][0]; w = director.marked(s); assert list(w.values()) == ["مَلِك"] and memory.voiced(s["narration"], w) == "كان مَلِك المدينة يحب علم النجوم" and s["narration"] == "كان ملك المدينة يحب علم النجوم"
     assert not director.mark(b, {}, print); s["narration"] = "نص جديد"; assert director.marked(s) is None
@@ -94,3 +94,6 @@ def test_wikimedia_licences(monkeypatch):
     class R:
         def json(self): return {"query": {"pages": P}}
     monkeypatch.setattr(sounds.net, "call", lambda *a, **k: R()); assert [x["title"] for x in sounds.good(f("rain"), "rain", True)] == ["Rain 1", "Rain 2"]
+
+
+def test_joined_reading(): assert director._join("ملِك", "مَلك") == "مَلِك" and director._join("عِلم", "عَلم") is None and director._join("كَتب", "كِتاب") is None

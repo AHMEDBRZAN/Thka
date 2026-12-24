@@ -327,8 +327,15 @@ def storyboard(br, con, scr, mats, log, tick=None):
 def marked(s): m = s.get("say") or {}; return m.get("w") if m.get("of") == s["narration"] else None
 
 
+def _join(a, b):
+    """«ملِك» و«مَلك» قراءة واحدة فتصير «مَلِك»؛ و«عِلم» و«عَلم» قراءتان فلا يُؤخذ بهما."""
+    P = [re.findall(r"([^\u064b-\u0652])([\u064b-\u0652]*)", w) for w in (a, b)]
+    if [x[0] for x in P[0]] != [x[0] for x in P[1]] or any(x[1] and y[1] and set(x[1]) != set(y[1]) for x, y in zip(*P)): return None
+    return "".join(x[0] + (x[1] or y[1]) for x, y in zip(*P))
+
+
 def mark(b, br, log):
-    """عقلان يحددان الكلمات التي تُقرأ بمعنيين، ولا يُعتمد إلا ما اتفقا عليه. الشاشة تبقى بلا تشكيل. يعيد True إن تغيّرت اللوحة."""
+    """ثلاثة عقول تحدد الكلمات التي تُقرأ بمعنيين، ولا يُعتمد إلا ما اتفق عليه عقلان. الشاشة تبقى بلا تشكيل. يعيد True إن تغيّرت اللوحة."""
     S = [(i, s) for i, s in enumerate(b["scenes"], 1) if s.get("narration") and (s.get("say") or {}).get("of") != s["narration"]][:60]
     if not S: return False
     N = {i: [norm(w) for w in words_of(s["narration"])] for i, s in S}
@@ -338,9 +345,14 @@ def mark(b, br, log):
             i, w = int(x["s"]), re.sub(r"[^\w\u064b-\u0652]", "", str(x["w"])); n = norm(w); k = DIAC.findall(w)
             if len(n) > 1 and 1 <= len(k) <= 2 and not set(k) & set("\u064b\u064c\u064d\u0640") and N.get(i, []).count(n) == 1: out.add((i, n, w))
         return {"w": out}
-    V = council._poll("نص يقرؤه صوت آلي. جد الكلمات التي قد يقرؤها بمعنى آخر، مثل: مُلك ومَلِك، عِلم وعَلَم، كُتب وكَتب. ضع على كل كلمة منها علامة واحدة أو اثنتين على الحرف الذي يحسم المعنى فقط، ولا تشكّل الكلمة كلها، ولا تذكر كلمة واضحة. أغلب الجمل لا تحتاج شيئاً.\n\n" + "\n".join(f"{i}. {s['narration']}" for i, s in S) + '\n\nأعد JSON: {"words":[{"s":رقم الجملة,"w":"الكلمة بعلامتها"}]}', ok, 2, (), log)
+    V = council._poll("نص يقرؤه صوت آلي. جد الكلمات التي قد يقرؤها بمعنى آخر، مثل: مُلك ومَلِك، عِلم وعَلَم، كُتب وكَتب. ضع على كل كلمة منها علامة واحدة أو اثنتين على الحرف الذي يحسم المعنى فقط، ولا تشكّل الكلمة كلها، ولا تذكر كلمة واضحة. أغلب الجمل لا تحتاج شيئاً.\n\n" + "\n".join(f"{i}. {s['narration']}" for i, s in S) + '\n\nأعد JSON: {"words":[{"s":رقم الجملة,"w":"الكلمة بعلامتها"}]}', ok, 3, (), log)
     if len(V) < 2: return False
-    both = V[0]["w"] & V[1]["w"]
+    both = set(); W = {}
+    for v in V:
+        for i, n, w in v["w"]: W.setdefault((i, n), []).append(w)
+    for (i, n), L in W.items():
+        G = [j for k, x in enumerate(L) for y in L[k + 1:] if (j := _join(x, y))]
+        if G and all(_join(G[0], g) for g in G): both.add((i, n, G[0]))
     for i, s in S: s["say"] = {"of": s["narration"], "w": {n: w for k, n, w in sorted(both) if k == i}}
     if both: log("تشكيل اتفق عليه عقلان: " + "، ".join(w for _, _, w in sorted(both))[:200])
     return True
