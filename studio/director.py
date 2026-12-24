@@ -236,7 +236,7 @@ def panel(br, con, j, log):
 def rework(br, con, src, j, V, chk, log):
     """الكاتب يصلح ما اعترض عليه المجلس، ولا يلمس غيره."""
     N = "\n".join(f"- {v['by']}: {v['why']} {('← ' + v['fix']) if v['fix'] else ''}" for v in V if not v["ok"]); log("الكاتب يعدّل السيناريو حسب اعتراضات المجلس")
-    try: k = llm.ask(WHO + "\n\n" + guide("story") + mode_guides(br, con), f"{_head(br)}\nالحبكة: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nاعتراضات المجلس:\n{N}\n\nخذ بالاعتراض الصحيح، وتجاهل ما يخالف المصدر أو يضيف حشواً. أعد السيناريو كاملاً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk)
+    try: k = llm.ask(WHO + "\n\n" + guide("story") + mode_guides(br, con), f"{_head(br)}\nالحبكة: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nاعتراضات المجلس:\n{N}\n\nخذ بالاعتراض الصحيح، وتجاهل ما يخالف المصدر أو يضيف حشواً. أعد السيناريو كاملاً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk, total=330)
     except ApiError as e: log(f"تعذّر التعديل: {e}"); return j
     for n in board.L(k.get("notes"))[:4]: log(f"عُدّل: {board.text(n)}")
     return {**j, **{x: y for x, y in k.items() if y}}
