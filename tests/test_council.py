@@ -100,3 +100,13 @@ def test_council_waits_once_for_minute_limits(monkeypatch):
 
 def test_picture_notes_stay_visible_but_are_not_fixed_alone(monkeypatch):
     L = [{"scene": 0, "problem": "أ", "fix": "", "st": "open", "ops": [{"do": "redraw"}]}]; talk(monkeypatch, lambda f, u: {"true": []}); r = review.agreed("picture", L, {"title": "ت", "scenes": []}, {"scenes": []}, [("image/jpeg", b"x")], "", lambda m: None); assert r[0]["solo"] and L
+
+
+def test_zai_overload_is_retried_and_requesty_votes(monkeypatch):
+    config.save_keys({"zai": "zai-key-12345678", "requesty": "rq-key-12345678"}); n = []
+    def f(*a, **k):
+        n.append(1)
+        if len(n) < 3: raise ApiError('Z.ai: بلغت الحد (429) {"error":{"code":"1305"', 429)
+        return "نعم"
+    monkeypatch.setattr(llm, "_openai", f); assert llm.one("zai", "glm-4.7-flash", "s", "u") == "نعم" and len(n) == 3
+    assert ("requesty", "nvidia/nemotron-3-ultra-550b-a55b") in council.seats() and llm.line(["requesty"], config.settings()["llm"], False, [("image/jpeg", b"x")]) == [("requesty", "google/gemma-4-31b-it")]

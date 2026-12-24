@@ -16,11 +16,12 @@ KEYS = {  # الاسم: (متغير البيئة، الوصف، رابط الح�
     "hamsa": ("HAMSA_API_KEY", "أصوات عراقية حقيقية، اختياري", "https://dashboard.tryhamsa.com/"),
     "eleven": ("ELEVENLABS_API_KEY", "أصوات تمثيلية، اختياري؛ المجاني ليس للاستعمال التجاري", "https://elevenlabs.io/app/settings/api-keys"),
     "zai": ("ZAI_API_KEY", "عقل GLM مجاني دائماً من Z.ai، يقرأ ويرى الصور", "https://z.ai/manage-apikey/apikey-list"),
+    "requesty": ("REQUESTY_API_KEY", "أربعة عقول مجانية، منها Nemotron Ultra الكبير و Gemma 31B", "https://app.requesty.ai/api-keys"),
     "openrouter": ("OPENROUTER_API_KEY", "عضوان في مجلس العقول: GLM و Nemotron", "https://openrouter.ai/keys"),
     "cloudflare_account": ("CLOUDFLARE_ACCOUNT_ID", "رقم حساب Cloudflare", "https://dash.cloudflare.com/"),
     "cloudflare": ("CLOUDFLARE_API_TOKEN", "صور FLUX مجانية كل يوم + عضوان في مجلس العقول", "https://dash.cloudflare.com/profile/api-tokens"),
-    "pollinations": ("POLLINATIONS_API_KEY", "صور برصيد مجاني صغير", "https://enter.pollinations.ai/"),
-    "huggingface": ("HF_TOKEN", "صور احتياطية (رصيد شهري صغير)", "https://huggingface.co/settings/tokens"),
+    "pollinations": ("POLLINATIONS_API_KEY", "صور برصيد مجاني صغير + عقل احتياطي", "https://enter.pollinations.ai/"),
+    "huggingface": ("HF_TOKEN", "صور احتياطية + عقل احتياطي (رصيد شهري صغير)", "https://huggingface.co/settings/tokens"),
     "horde": ("AI_HORDE_KEY", "صور من متطوعين؛ يعمل بلا مفتاح لكن ببطء", "https://aihorde.net/register"),
 }
 DEFAULTS = {
@@ -33,13 +34,13 @@ DEFAULTS = {
     "images": {"order": ["cloudflare", "pollinations", "huggingface", "horde", "commons", "openverse"],
                "watermarked": False, "local_url": ""},
     "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
-    "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "cloudflare", "openrouter", "ollama"], "ollama_url": "http://127.0.0.1:11434",
+    "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "requesty", "cloudflare", "openrouter", "pollinations", "huggingface", "ollama"], "ollama_url": "http://127.0.0.1:11434",
             "models": {"gemini": "gemini-3.8-flash,gemini-3-flash-preview,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
                        "groq": "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b",
                        "cloudflare": "@cf/openai/gpt-oss-120b,@cf/google/gemma-4-26b-a4b-it,@cf/mistralai/mistral-small-3.1-24b-instruct,@cf/zai-org/glm-4.7-flash",
-                       "openrouter": "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3.5-lightning:free,openrouter/free", "zai": "glm-4.7-flash,glm-4.5-flash", "ollama": "qwen3:8b"},
+                       "openrouter": "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3.5-lightning:free,openrouter/free", "zai": "glm-4.7-flash,glm-4.5-flash", "requesty": "nvidia/nemotron-3-ultra-550b-a55b,google/gemma-4-31b-it,nvidia/nemotron-3.5-lightning-30b-a3b", "pollinations": "openai", "huggingface": "openai/gpt-oss-120b", "ollama": "qwen3:8b"},
             # أعضاء مجلس التصويت بالترتيب، عضو من كل شركة أولاً
-            "council": ["groq|qwen/qwen3.8-27b", "groq|openai/gpt-oss-120b", "gemini|gemini-3.5-flash-lite", "zai|glm-4.7-flash", "openrouter|z-ai/glm-5.3:free", "openrouter|nvidia/nemotron-3.5-super-vl:free", "cloudflare|@cf/google/gemma-4-26b-a4b-it", "cloudflare|@cf/mistralai/mistral-small-3.1-24b-instruct", "cloudflare|@cf/meta/llama-4-scout-17b-16e-instruct", "cloudflare|@cf/zai-org/glm-4.7-flash", "gemini|gemini-3.1-flash-lite", "cloudflare|@cf/openai/gpt-oss-120b", "zai|glm-4.6v-flash", "gemini|gemini-3-flash-preview", "gemini|gemini-3.6-flash"]},
+            "council": ["groq|qwen/qwen3.8-27b", "groq|openai/gpt-oss-120b", "gemini|gemini-3.5-flash-lite", "requesty|nvidia/nemotron-3-ultra-550b-a55b", "requesty|google/gemma-4-31b-it", "zai|glm-4.7-flash", "openrouter|z-ai/glm-5.3:free", "openrouter|nvidia/nemotron-3.5-super-vl:free", "cloudflare|@cf/google/gemma-4-26b-a4b-it", "cloudflare|@cf/mistralai/mistral-small-3.1-24b-instruct", "cloudflare|@cf/meta/llama-4-scout-17b-16e-instruct", "cloudflare|@cf/zai-org/glm-4.7-flash", "gemini|gemini-3.1-flash-lite", "cloudflare|@cf/openai/gpt-oss-120b", "zai|glm-4.6v-flash", "gemini|gemini-3-flash-preview", "gemini|gemini-3.6-flash"]},
 }
 
 

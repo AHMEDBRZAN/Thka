@@ -6,7 +6,7 @@ from .net import ApiError, COOL
 
 
 CALL, TOTAL = 90, 210  # أقصى انتظار لردّ واحد، ولكل الأسئلة في الخطوة الواحدة
-_DL = net.threading.local()
+_DL = net.threading.local(); _ZAI = net.threading.Lock()
 def _left(): return max(10, min(CALL, getattr(_DL, "cap", CALL), int(getattr(_DL, "end", 1e18) - net.time.monotonic())))
 
 
@@ -23,7 +23,7 @@ def available(role=""):
     s = config.settings()["llm"]; out = []
     for p in s["order"]:
         if p == "cloudflare" and config.key("cloudflare") and config.key("cloudflare_account"): out.append(p)
-        elif p in ("gemini", "groq", "openrouter", "zai") and config.key(p): out.append(p)
+        elif p in ("gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface") and config.key(p): out.append(p)
         elif p == "ollama" and _ollama(s["ollama_url"]): out.append(p)
     if config.key("anthropic"):  # أولاً في كل شيء، أو للمدققين فقط، أو احتياطي
         w = s.get("claude", "first")
@@ -99,7 +99,7 @@ def failed(p, model, e):
     if "لم يردّ خلال" in str(e): COOL.slow[f"{p}:{model}"] = net.time.time(); e.retry_after = max(getattr(e, "retry_after", 0) or 0, 300)
     if getattr(e, "status", 0) == 402: e.retry_after = 43200  # رصيد منتهٍ: لا نسأل كل ساعة
     COOL.fail(f"llm:{p}:{model}", e)
-    if getattr(e, "daily", False) and p in ("openrouter", "cloudflare"): COOL.fail(f"llm:{p}", e)
+    if getattr(e, "daily", False) and p in ("openrouter", "cloudflare", "requesty"): COOL.fail(f"llm:{p}", e)
 
 
 def line(order, s, light, images):
@@ -109,6 +109,8 @@ def line(order, s, light, images):
         names = [m.strip() for m in (s.get("claude_model", "") if p == "claude" else s["models"].get(p, "")).split(",") if m.strip()]
         if p == "cloudflare" and images: names = VISION if all(m.startswith("image/") for m, _ in images) else []
         if p == "zai" and images: names = ["glm-4.6v-flash"] if all(m.startswith("image/") for m, _ in images) else []
+        if p == "requesty" and images: names = [m for m in names if "gemma" in m] if all(m.startswith("image/") for m, _ in images) else []
+        if p in ("pollinations", "huggingface") and images: names = []
         if p == "openrouter" and images: names = [m for m in names if "-vl" in m or m == "openrouter/free"] if all(m.startswith("image/") for m, _ in images) else []
         if p == "gemini" and all("404" in COOL.why.get(f"llm:{p}:{m}", "") for m in names): names = _newest()
         out += [(p, m) for m in names]
@@ -116,7 +118,7 @@ def line(order, s, light, images):
     def rank(x):
         """العقل الجاهز القوي أولاً، ثم الخفيف السريع، ثم OpenRouter المزدحم في الآخر. ومن تأخر قبل قليل يؤخَّر."""
         p, m = x; weak = bool(WEAK.search(m)); t = COOL.slow.get(f"{p}:{m}", 0)
-        return (p != "claude", net.time.time() - t < 1800, p == "openrouter", 0 if images else weak != light, pos[x])
+        return (p != "claude", net.time.time() - t < 1800, p in ("openrouter", "pollinations", "huggingface"), 0 if images else weak != light, pos[x])
     return sorted(out, key=rank)
 
 
@@ -126,7 +128,16 @@ def one(p, model, system, user, *, js=False, images=(), temp=.8):
     if p == "gemini": return _gemini(*a)
     if p == "claude": return _claude(*a)
     if p == "groq": return _openai("https://api.groq.com/openai/v1", config.key(p), "Groq", *a)
-    if p == "zai": return _openai("https://api.z.ai/api/paas/v4", config.key(p), "Z.ai", *a, {"max_tokens": 16000, "thinking": {"type": "disabled"}})
+    if p == "zai":  # يقبل طلباً واحداً في اللحظة، ويزدحم لثوانٍ
+        with _ZAI:
+            for n in range(3):
+                try: return _openai("https://api.z.ai/api/paas/v4", config.key(p), "Z.ai", *a, {"max_tokens": 16000, "thinking": {"type": "disabled"}})
+                except ApiError as e:
+                    if n == 2 or e.status != 429 or not re.search(r"130[25]", str(e)): raise
+                    net.nap(4)
+    if p == "requesty": return _openai("https://router.requesty.ai/v1", config.key(p), "Requesty", *a, {"max_tokens": 16000})
+    if p == "pollinations": return _openai("https://gen.pollinations.ai/v1", config.key(p), "Pollinations", *a)
+    if p == "huggingface": return _openai("https://router.huggingface.co/v1", config.key(p), "Hugging Face", *a)
     if p == "openrouter": return _openai("https://openrouter.ai/api/v1", config.key(p), "OpenRouter", *a)
     if p == "cloudflare": return _openai(f"https://api.cloudflare.com/client/v4/accounts/{config.key('cloudflare_account')}/ai/v1", config.key(p), "Cloudflare", *a, {"max_tokens": 16000})
     return _openai(config.settings()["llm"]["ollama_url"] + "/v1", "", "Ollama", *a)
