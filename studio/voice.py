@@ -282,7 +282,7 @@ def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dia
         nar = voices.narrator(e, want); who = voices.cast(e, chars, nar); ton = voices.tints(who, nar, chars); out = []
         for i, l in enumerate(lines):
             if tick: tick(i, e)
-            t = memory.voiced(l["text"])  # ما صُحح نطقه مرة يُنطق صحيحاً دائماً
+            t = memory.voiced(l["text"], l.get("marks"))  # ما صُحح نطقه مرة يُنطق صحيحاً دائماً
             if not words_of(t): out.append(caption(t)); continue
             c = C.get(l.get("speaker")); nm = who[c["id"]] if c else nar; look = cast.as_look(c) if c else None
             st = voices.style(dialect, emotion=l.get("emotion"), mood=mood, look=look, narrator=not c, first=i == 0); sm = ton[c["id"]] if c else 0; rt = voices.pace(rate, l.get("emotion")) if c and e != "gemini" else rate

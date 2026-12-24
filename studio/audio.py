@@ -122,22 +122,24 @@ def mix(film, voices, out, *, mood="mystery", track=None, steps=(), seed=0, musi
     if track:
         m = decode(track); reps = int(np.ceil(N / max(1, len(m)))); m = np.tile(m, reps)[:N]; m = m / max(1e-4, np.sqrt((m ** 2).mean())) * .10; f = int(SR * 2); m[:f] *= np.linspace(0, 1, f)[:len(m)]; m[-f:] *= np.linspace(1, 0, f)[-len(m):]; M += m[:, None]
     elif mood != "none": m, _ = music(mood, dur, seed); M[:len(m)] += m[:N]
-    cache = {}
-    def fx(n):
-        if n not in cache: cache[n] = _sfx(n, rng)
-        return cache[n]
+    from . import sounds
+    cache = {}; kit = sounds.Kit(log)
+    def fx(n, find=""):
+        k = (n, find)
+        if k not in cache: r = kit.hit(n, find); cache[k] = r if r is not None else _sfx(n, rng) if n else None
+        return cache[k]
     for s in film["scenes"]:
-        for q in s.get("sfx", []): put(X, fx(q["name"]), s["start"] + q["a"], q.get("gain", .55))
+        for q in s.get("sfx", []): put(X, fx(q["name"], q.get("find", "")), s["start"] + q["a"], q.get("gain", .55))
         am = {"rain": "rain", "snow": "wind", "lightning": "rain", "fog": "wind"}; k = next((am[f["name"]] for f in s.get("fx", []) if f["name"] in am), None)
         st = s.get("set") or {}
         if s["type"] == "story" and not k: k = "fire" if any(p["name"] == "fire" for p in s.get("props", [])) else {"sea": "sea", "shore": "sea", "desert": "wind", "mountains": "wind", "snow": "wind", "city": "city"}.get(st.get("name")) or ("night" if st.get("time") == "night" and st.get("name") in ("village", "forest") else None)
-        if k: a = ambience(k, s["dur"], rng); f = min(len(a) // 3, int(SR * .4)); a[:f] *= np.linspace(0, 1, f); a[-f:] *= np.linspace(1, 0, f); put(X, a, s["start"], .8)
+        if k: r = kit.bed(k, s["dur"]); a = r if r is not None else ambience(k, s["dur"], rng); f = min(len(a) // 3, int(SR * .4)); a[:f] *= np.linspace(0, 1, f); a[-f:] *= np.linspace(1, 0, f); put(X, a, s["start"], .8)
     for t, p in steps: put(X, fx("step"), t, .20 * rng.uniform(.8, 1.1), p)
     h = SR // 100; n = N // h; e = np.sqrt((V[:n * h].mean(1).reshape(n, h) ** 2).mean(1)) if n else np.zeros(1); on = (e > .012).astype(float); k = np.ones(35) / 35; g = np.convolve(np.pad(on, 17, mode="edge"), k, "valid")[:len(on)]; hasv = on.any()
     duck = 1 - .68 * np.interp(np.arange(N) / h, np.arange(len(g)), np.clip(g * 1.6, 0, 1)); base = 10 ** (music_db / 20) * (.75 if hasv else 1.)
     y = np.tanh((V + M * (duck * base)[:, None] + X * (.55 + .45 * duck)[:, None]) * .9)
     raw = pathlib.Path(out).with_suffix(".raw.wav"); w = wave.open(str(raw), "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes()); w.close(); master(raw, out); raw.unlink()
-    return {"voice": bool(hasv)}
+    return {"voice": bool(hasv), "sounds": kit.credits}
 
 
 def loudness(path):

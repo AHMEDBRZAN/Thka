@@ -48,6 +48,7 @@ WHEN = {
     "seecode": {"only": 1, "say": "مخطط|مراحل|خطوات|شجرة|تسلسل|علاقة بين|مقارنة"}, "teardown": {"only": 1, "say": "كيف (يعمل|تعمل|يشتغل|تشتغل)|محرك|آلة|ماكينة|تفكيك|أجزاء|ساعة ميكانيكية"}, "machine": {"only": 1, "say": "كيف (يعمل|تعمل|يشتغل|تشتغل)|محرك|آلة|ماكينة|توربين|مضخة"},
     "glass-ui-explainer-reel": {"only": 1, "say": "تطبيق|برنامج|أداة|ذكاء اصطناعي|شاشة"}, "neon-glow-explainer-shorts": {"only": 1, "say": "نيون|فضاء|كون|علمي|ذرة|كيف يعمل"},
     "trickat-stickman": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"}, "stickman-story-shorts": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"}, "evidence-board-flyover": {"only": 1, "say": "لغز|جريمة|اختفاء|تحقيق|غامض|لوحة أدلة"},
+    "7x-documentary": {"only": 1, "say": "وثائقي|documentary|قصة حقيقية|لغز|تحقيق|غامض|قضية"},
     "video-skill": {"only": 1, "say": "مونتاج|تقطيع|بودكاست|مقابلة|تسجيل|فيديو مرفق|النوع=\"video\""},
 }
 EN = {"قتال|معرك|ضرب|بطل|نينجا|مبارز": "fight action impact hit anticipation smear", "رعب|مخيف|شبح|ظلام": "horror suspense tension dark reveal", "حزن|وداع|رحيل|دموع": "emotional slow quiet hold", "ضحك|مضحك|كوميد": "comedy playful bounce overshoot", "شرح|كيف|لماذا|علم": "explainer diagram process step reveal", "أرقام|إحصا|مقارنة": "chart data number comparison", "تاريخ|قديم|وثائق": "documentary archive history timeline", "فضاء|كوكب|نجوم": "space cinematic scale", "سهم|تداول|استثمار|اقتصاد": "market risk thesis research"}
@@ -152,7 +153,7 @@ def _pack(data):
 
 def install_file(name, data, _in=False):
     """ملف .md أو ‎.zip أو ‎.skill يرفعه المستخدم، أو حزمة فيها عدة مهارات."""
-    if not _in and name.lower().endswith((".zip", ".skill")) and (P := _pack(data)):
+    if not _in and name.lower().endswith((".zip", ".skill", ".plugin")) and (P := _pack(data)):
         ok, bad = [], []
         for n, d in P:
             try: ok.append(install_file(n, d, True))

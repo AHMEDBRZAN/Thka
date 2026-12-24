@@ -36,7 +36,7 @@ SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music
 "actors":[{{"id":"latin_id","x":30,"dir":"right|left","carry":"أداة يحملها طوال المشهد، اختياري","ghost":false,"emotion":"{'|'.join(EMOTIONS)}","actions":[{{"do":"{'|'.join(ACTIONS)}","on":"كلمة من النص تبدأ عندها الحركة","for":2.0,"to":60,"prop":"اسم أداة","dir":"up|down|left|right|camera|back","emotion":"..."}}]}}],
 "props":[{{"name":"{'|'.join(PROPS)}","x":70,"to":"رقم إن كان الشيء يتحرك مثل قطار أو قارب","y":0,"scale":1,"still":"true لساعة متجمدة","spin":"true لساعة تدور للخلف","off":"كلمة تنطفئ عندها الشمعة","drop":false,"on":"كلمة يظهر عندها، أو يسقط من الأعلى عندها إن كان drop:true"}}],"fx":["{'|'.join(FX)}"],"tone":"اختياري: {'|'.join(TONES)}","wet":false,
 "camera":[{{"shot":"{'|'.join(SHOTS)}","target":"latin_id","move":"{'|'.join(MOVES)}","on":"كلمة","cut":false}}],
-"sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة"}}],"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
+"sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة","find":"اختياري، لصوت غير موجود في القائمة: كلمتان بالإنجليزية لصوت حقيقي يذكره النص، مثل horse gallop"}}],"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
 {{"type":"title","text":"3 إلى 6 كلمات","sub":"","narration":""}},{{"type":"number","value":14.9,"prefix":"","suffix":" مليون","text":"وصف","year":false,"narration":""}},{{"type":"list","text":"عنوان","items":["..."],"narration":"اذكر البنود بكلماتها"}},
 {{"type":"compare","text":"","right":{{"title":"","text":"","prop":""}},"left":{{"title":"","text":"","prop":""}},"narration":""}},{{"type":"chart","text":"","suffix":"","data":[{{"label":"","value":1}}],"narration":""}},{{"type":"timeline","text":"","events":[{{"year":"1021","text":""}}],"narration":""}},
 {{"type":"quote","text":"","by":"","narration":""}},{{"type":"image","text":"","image":{{"prompt":"","real":true,"query":""}},"narration":""}},{{"type":"physics","text":"","prop":"coin","count":26,"narration":""}},{{"type":"manim","template":"function|circle_wave","expression":"sin(x)","text":"","narration":""}},{{"type":"blender","template":"text3d|planet","text":"","narration":""}},{{"type":"newspaper","text":"عنوان الجريدة","sub":"سطر تحته","date":"تاريخ من المصادر أو فارغ","object":"{'|'.join(CLOSE)}","narration":""}},{{"type":"evidence","text":"عنوان اللوحة","items":[{{"kind":"{'|'.join(PINS)}","text":"2 إلى 5 كلمات كما في النص","sub":"","prop":"اسم أداة أو شيء من closeup","mark":false}}],"narration":"يذكر الأدلة بترتيبها"}},{{"type":"map","text":"عنوان قصير","view":"المنطقة الظاهرة، مثل: الوطن العربي أو أوروبا، أو فارغ","items":[{{"place":"اسم بلد أو مدينة","text":"","value":"رقم قصير من المصادر أو فارغ"}}],"route":"true للرحلة","vehicle":"boat|train|car|rocket أو فارغ","count":false,"narration":"يذكر الأماكن بترتيبها"}},{{"type":"hero","items":[{{"text":"كلمة إلى ثلاث","sub":"","prop":"","mood":"{'|'.join(FEEL)}"}}],"narration":""}},{{"type":"closeup","object":"{'|'.join(CLOSE)} أو اسم أداة من props","text":"","narration":""}}]}}"""
@@ -62,6 +62,7 @@ def text(v, n=200):
     return re.sub(r"\s+", " ", re.sub(r"[<>{}\u202a-\u202e\u2066-\u2069]", "", str(v))).strip()[:n]
 
 
+def sound(v): return " ".join(re.findall(r"[a-z]{3,}", text(v, 40).lower())[:3])  # وصف صوت حقيقي بالإنجليزية
 def L(v): return v if isinstance(v, list) else [] if v in (None, "") else [v]
 def D(v): return v if isinstance(v, dict) else {}
 
@@ -146,7 +147,7 @@ def clean(b, *, style=None):
         for z in ("media", "media_start"):
             if s.get(z) not in (None, ""): q[z] = num(s[z], 0, 36000, 0) if z == "media_start" else re.sub(r"[^\w.\-]", "", str(s[z]))[:80]
         q["fx"] = [f for f in dict.fromkeys(pick(D(x).get("name") if isinstance(x, dict) else x, FX) for x in L(s.get("fx"))) if f][:3]; q["pixel"] = [re.sub(r"[^a-z0-9/\-]", "", str(x))[:50] for x in L(s.get("pixel"))[:2]]
-        q["sfx"] = [{"name": pick(D(x).get("name") if isinstance(x, dict) else x, SFX), "on": text(D(x).get("on"), 40), "at": num(D(x).get("at"), 0, 1, None)} for x in L(s.get("sfx"))[:5] if pick(D(x).get("name") if isinstance(x, dict) else x, SFX)]
+        q["sfx"] = [{"name": pick(D(x).get("name") if isinstance(x, dict) else x, SFX), "on": text(D(x).get("on"), 40), "at": num(D(x).get("at"), 0, 1, None), **({"find": f} if (f := sound(D(x).get("find"))) else {})} for x in L(s.get("sfx"))[:5] if pick(D(x).get("name") if isinstance(x, dict) else x, SFX) or sound(D(x).get("find"))]
         q["key"] = [text(k, 40) for k in L(s.get("key"))[:3]]; q["transition"] = pick(s.get("transition"), TRANS, "fade"); q["hold"] = num(s.get("hold"), 0, 12, 0); s.get("calm") is True and q.update(calm=True)
         if out["style"] == "documentary" and t == "image" and i and q["transition"] in ("fade", "iris", "wipe"): q["transition"] = "flash"  # وميض قبل الصورة الأرشيفية
         if pick(s.get("tone"), TONES): q["tone"] = pick(s["tone"], TONES)
@@ -313,7 +314,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
         for h in sorted(hits, key=lambda h: h["a"]):  # ارتطامان واضحان في المشهد يكفيان، ومتباعدان حتى لا يومض الفيديو
             if h["a"] < dur - .3 and len(q.setdefault("hits", [])) < 2 and all(h["a"] - x["a"] > .9 for x in q["hits"]): q["hits"].append(h)
             elif h.get("ground"): [x.update(ground=True) for x in q["hits"] if abs(h["a"] - x["a"]) <= .9]
-        q["sfx"] = [{"name": x["name"], "a": round(when(x, .1), 3)} for x in s["sfx"]]; q["shakes"] = [x["a"] for x in q["sfx"] if x["name"] in ("hit", "thunder", "roar")]
+        q["sfx"] = [{"name": x["name"], "a": round(when(x, .1), 3), **({"find": x["find"]} if x.get("find") else {})} for x in s["sfx"]]; q["shakes"] = [x["a"] for x in q["sfx"] if x["name"] in ("hit", "thunder", "roar")]
         for p in q.get("props", []):
             if p["name"] == "train" and "to" in p: q["sfx"] += [{"name": "whistle", "a": max(0, p["m"] - .1), "gain": .5}] + [{"name": "train", "a": round(p["m"] + k * 3.4, 2), "gain": .45} for k in range(max(1, int((p["mb"] - p["m"]) / 3.6)))]
         if i and s["transition"] in ("wipe", "iris", "whip", "zoom"): q["sfx"].append({"name": "whoosh", "a": 0, "gain": .35})

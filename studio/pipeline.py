@@ -194,10 +194,12 @@ class Job:
             for x in fx[:12]: self.log("طابقت الصورة مع الكلام: " + x)
         patch(self.id, board=p["board"]); br, b = p["brief"], p["board"]; S = b["scenes"]; w = self.dir / "work"; w.mkdir(exist_ok=True); conf = config.settings(); W, H = board.ASPECT[br["aspect"]]; pal = conf["channel"]["palette"]; cr = {}
         # 1) الصوت
+        if br["voice"] not in ("user", "none") and director.mark(b, br, self.log): patch(self.id, board=b)
         self.tick("أسجل الصوت", .02); V, eng = [], br["voice"] if br["voice"] != "auto" else "auto" if br["voiceName"] != "auto" else conf["voice"]["engine"]
         if br["voice"] == "user" and br["recording"]: V = voice.split_recording(inputs.get(br["recording"])["path"], [s["narration"] for s in S], w, self.log); kind = "user"
         else:
             L = [{"text": s["narration"], "speaker": s["speaker"], "take": s.get("take"), "emotion": next((a["emotion"] for a in s.get("actors") or [] if a["id"] == s["speaker"] and a.get("emotion") != "neutral"), None)} for s in S]
+            for l, s in zip(L, S): l["marks"] = director.marked(s)
             V = voice.film(L, w, want=br["voiceName"], engine=eng, rate=conf["voice"]["rate"], chars=b["characters"], dialect=br["dialect"], mood=b["music"], log=self.log, tick=lambda i, e: self.tick(f"أسجل الصوت {i + 1}/{len(L)}", .02 + .13 * i / len(L)))
             ks = {v["engine"] for v in V if v["engine"] != "none"}; kind = next((e for e in ("edge", "eleven", "gemini", "orpheus", "hamsa") if e in ks), "caption")
             if "caption" in ks and len(ks) > 1: self.log("تنبيه: بعض المشاهد بقيت بلا صوت")
@@ -234,10 +236,10 @@ class Job:
             self.tick(None, .32 + .52 * x if x - last[0] > .01 else None); last[0] = x if x - last[0] > .01 else last[0]
         render.render(film, self.dir, v0, progress=pr, stop=self.dir / "stop", workers=int(conf["render"]["workers"]), draft=br["draft"])
         # 4) المكساج والتجميع
-        self.tick("أركّب الصوت والموسيقى", .86); audio.mix(film, vox, w / "audio.m4a", mood=mood, track=track, steps=steps, seed=seed, log=self.log); out = self.dir / "video.mp4"; tmp = self.dir / "video.tmp.mp4"
+        self.tick("أركّب الصوت والموسيقى", .86); snd = audio.mix(film, vox, w / "audio.m4a", mood=mood, track=track, steps=steps, seed=seed, log=self.log); out = self.dir / "video.mp4"; tmp = self.dir / "video.tmp.mp4"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(v0), "-i", str(w / "audio.m4a"), "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", "-metadata", f"title={b['title']}", str(tmp)], check=True); tmp.replace(out)
         # 5) الفحص والنشر
-        self.tick("أفحص الفيديو", .92); rep = qa.check(out, film); self.tick("أجهّز حزمة النشر", .96); pk = b.get("youtube") or director.simple_pack(b); th = publish.thumbs(film, b, self.dir, pk.get("thumb_text") or [b["title"]], pk.get("thumb_scene", 0)); pk = publish.write(b, film, self.dir, pk, cr.values(), channel.similarity(b, self.id), br, kind)
+        self.tick("أفحص الفيديو", .92); rep = qa.check(out, film); self.tick("أجهّز حزمة النشر", .96); pk = b.get("youtube") or director.simple_pack(b); th = publish.thumbs(film, b, self.dir, pk.get("thumb_text") or [b["title"]], pk.get("thumb_scene", 0)); pk = publish.write(b, film, self.dir, pk, [*cr.values(), *snd["sounds"]], channel.similarity(b, self.id), br, kind)
         if not br["draft"]: channel.remember(self.id, b, (p.get("concepts") or {}).get("concepts", [{}])[(p.get("concepts") or {}).get("best", 0)].get("world", ""))
         n = sum(r["s"] == "bad" for r in rep); self.log(f"انتهى خلال {(time.time() - t0) / 60:.1f} دقيقة"); v0.unlink(missing_ok=True)
         config.write_json(self.dir / "film.json", {"dur": film["dur"], "tall": film["h"] > film["w"], "motion": {"left": left, "mended": mended}, "captions": film["captions"], "draft": br["draft"], "engines": [v["engine"] for v in V2], "scenes": [{"sid": s["sid"], "start": q["start"], "dur": q["dur"], "talk": v["dur"] if v["words"] else 0} for s, q, v in zip(p["board"]["scenes"], film["scenes"], V2)]})

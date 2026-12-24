@@ -33,6 +33,7 @@ DEFAULTS = {
     "render": {"quality": "1080", "fps": 30, "workers": 0},
     "images": {"order": ["cloudflare", "pollinations", "huggingface", "horde", "commons", "openverse"],
                "watermarked": False, "local_url": ""},
+    "sound": {"real": True},  # أصوات مسجلة من Openverse بدل المولّدة، ملك عام فقط
     "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
     "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "requesty", "cloudflare", "openrouter", "pollinations", "huggingface", "ollama"], "ollama_url": "http://127.0.0.1:11434",
             "models": {"gemini": "gemini-3.8-flash,gemini-3-flash-preview,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",

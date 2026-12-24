@@ -103,9 +103,9 @@ def spell(before, after):
     got and _edit(lambda m: m.update(say=dict(list({**m["say"], **got}.items())[-300:]))); return got
 
 
-def voiced(text):
+def voiced(text, marks=None):
     """النص كما يُنطق: الكلمات التي سبق تصحيحها تُكتب بتشكيلها. الشاشة لا تتغير."""
-    S = book()["say"]
+    S = {**(marks or {}), **book()["say"]}  # تصحيحك أنت مقدّم على اختيار المجلس
     if not S or not text: return text
     def one(m): w = m[0]; return S[norm(w)] if norm(w) in S and not DIAC.search(w) else w
     return re.sub(r"[\w\u064b-\u065f\u0670]+", one, text)

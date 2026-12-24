@@ -3,7 +3,7 @@ from __future__ import annotations
 import json, re, zlib
 from . import board, books, channel, config, council, faith, llm, match, net, skills, voices
 from .net import ApiError
-from .voice import norm, words_of
+from .voice import DIAC, norm, words_of
 
 DIALECT = {"msa": "العربية الفصحى المبسطة", "iraqi": "اللهجة العراقية", "gulf": "اللهجة الخليجية", "egyptian": "اللهجة المصرية", "levantine": "اللهجة الشامية"}
 WHO = """أنت مخرج وكاتب أفلام قصيرة لقناة يوتيوب عربية. تتخصص في شيء واحد: فيديوهات فيها فكرة وقصة، كرتون وأنمي وسينما، تُرسم شخصياتها وتتحرك.
@@ -323,6 +323,29 @@ def storyboard(br, con, scr, mats, log, tick=None):
     return {"matched": 2, "title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
 
 
+# ---------- التشكيل: علامة واحدة على الكلمة التي قد يخطئ الصوت في قراءتها
+def marked(s): m = s.get("say") or {}; return m.get("w") if m.get("of") == s["narration"] else None
+
+
+def mark(b, br, log):
+    """عقلان يحددان الكلمات التي تُقرأ بمعنيين، ولا يُعتمد إلا ما اتفقا عليه. الشاشة تبقى بلا تشكيل. يعيد True إن تغيّرت اللوحة."""
+    S = [(i, s) for i, s in enumerate(b["scenes"], 1) if s.get("narration") and (s.get("say") or {}).get("of") != s["narration"]][:60]
+    if not S: return False
+    N = {i: [norm(w) for w in words_of(s["narration"])] for i, s in S}
+    def ok(j):
+        out = set()
+        for x in j["words"]:
+            i, w = int(x["s"]), re.sub(r"[^\w\u064b-\u0652]", "", str(x["w"])); n = norm(w); k = DIAC.findall(w)
+            if len(n) > 1 and 1 <= len(k) <= 2 and not set(k) & set("\u064b\u064c\u064d\u0640") and N.get(i, []).count(n) == 1: out.add((i, n, w))
+        return {"w": out}
+    V = council._poll("نص يقرؤه صوت آلي. جد الكلمات التي قد يقرؤها بمعنى آخر، مثل: مُلك ومَلِك، عِلم وعَلَم، كُتب وكَتب. ضع على كل كلمة منها علامة واحدة أو اثنتين على الحرف الذي يحسم المعنى فقط، ولا تشكّل الكلمة كلها، ولا تذكر كلمة واضحة. أغلب الجمل لا تحتاج شيئاً.\n\n" + "\n".join(f"{i}. {s['narration']}" for i, s in S) + '\n\nأعد JSON: {"words":[{"s":رقم الجملة,"w":"الكلمة بعلامتها"}]}', ok, 2, (), log)
+    if len(V) < 2: return False
+    both = V[0]["w"] & V[1]["w"]
+    for i, s in S: s["say"] = {"of": s["narration"], "w": {n: w for k, n, w in sorted(both) if k == i}}
+    if both: log("تشكيل اتفق عليه عقلان: " + "، ".join(w for _, _, w in sorted(both))[:200])
+    return True
+
+
 def _pixels(style=""):
     """أسماء مؤثرات pixelfx المثبتة، ليختار منها المخرج."""
     d = config.SKILLS / "pixelfx" / "src" / "fx"
@@ -337,7 +360,7 @@ def pack(b, br, src, log):
         t = [board.text(x, 95) for x in j.get("titles", []) if board.text(x)]
         if len(t) < 3: raise ValueError("أريد titles فيها 5 عناوين")
         th = j.get("thumbnail") or {}; return {"titles": t[:5], "description": str(j.get("description", ""))[:2500], "tags": [board.text(x, 30) for x in j.get("tags", [])][:15], "hashtags": [("#" + board.text(x, 28).lstrip("#").replace(" ", "_")) for x in j.get("hashtags", [])][:3], "comment": board.text(j.get("comment"), 300), "thumb_text": [board.text(x, 26) for x in (th.get("texts") or []) if board.text(x)][:2], "thumb_scene": int(board.num(th.get("scene"), 1, len(b["scenes"]), 1)) - 1}
-    try: k = llm.ask(WHO, _head(br) + f'\nالنص الكامل:\n{say[:6000]}\n\nأعد حزمة نشر JSON: {{"titles":["5 عناوين صادقة أقل من 60 حرفاً"],"description":"أول سطرين يشدّان ثم ملخص","tags":[],"hashtags":["3"],"comment":"سؤال للتثبيت","thumbnail":{{"texts":["كلمتان إلى أربع"],"scene":1}}}}', js=True, light=True, log=log, check=chk)
+    try: k = llm.ask(WHO, _head(br) + f'\nالنص الكامل:\n{say[:6000]}\n\nأعد حزمة نشر JSON: {{"titles":["5 عناوين صادقة أقل من 60 حرفاً"],"description":"أول سطرين يشدّان ثم ملخص","tags":[],"hashtags":["3"],"comment":"سؤال للتثبيت","thumbnail":{{"texts":["نصّان مختلفان، كل واحد كلمتان إلى أربع: مَن أو ماذا + ما حدث له. يفهمه من لم يسمع بالقصة، ولا يكرر العنوان، ولا كلام عام مثل «سر غامض»"],"scene":1}}}}', js=True, light=True, log=log, check=chk)
     except ApiError as e: log(f"حزمة النشر بالطريقة البسيطة: {e}"); return simple_pack(b)
     w, _ = council.choose(f"اختر عنوان الفيديو على يوتيوب: صادق مع القصة، يثير الفضول، وواضح لأول نظرة. القصة: {say[:1500]}", k["titles"], log, want=3); k["titles"].insert(0, k["titles"].pop(w)); return k
 
