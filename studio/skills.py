@@ -49,6 +49,7 @@ WHEN = {
     "glass-ui-explainer-reel": {"only": 1, "say": "تطبيق|برنامج|أداة|ذكاء اصطناعي|شاشة"}, "neon-glow-explainer-shorts": {"only": 1, "say": "نيون|فضاء|كون|علمي|ذرة|كيف يعمل"},
     "trickat-stickman": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"}, "stickman-story-shorts": {"only": 1, "say": "ستيك|ستك|رجل العصا|stick"}, "evidence-board-flyover": {"only": 1, "say": "لغز|جريمة|اختفاء|تحقيق|غامض|لوحة أدلة"},
     "7x-documentary": {"only": 1, "say": "وثائقي|documentary|قصة حقيقية|لغز|تحقيق|غامض|قضية"},
+    "hypit": {"only": 1, "say": "ريل|إعلان|منتج|هوك|ترند|فيديو مرفق|النوع=\"video\"|قلّد|استنسخ|hook|reel|ugc"},
     "video-skill": {"only": 1, "say": "مونتاج|تقطيع|بودكاست|مقابلة|تسجيل|فيديو مرفق|النوع=\"video\""},
 }
 EN = {"قتال|معرك|ضرب|بطل|نينجا|مبارز": "fight action impact hit anticipation smear", "رعب|مخيف|شبح|ظلام": "horror suspense tension dark reveal", "حزن|وداع|رحيل|دموع": "emotional slow quiet hold", "ضحك|مضحك|كوميد": "comedy playful bounce overshoot", "شرح|كيف|لماذا|علم": "explainer diagram process step reveal", "أرقام|إحصا|مقارنة": "chart data number comparison", "تاريخ|قديم|وثائق": "documentary archive history timeline", "فضاء|كوكب|نجوم": "space cinematic scale", "سهم|تداول|استثمار|اقتصاد": "market risk thesis research"}
@@ -65,6 +66,7 @@ def parse(url):
 
 def licence(d):
     f = next((p for p in sorted(d.iterdir()) if p.is_file() and re.match(r"(?i)(licen[cs]e|copying)", p.name)), None); t = f.read_text("utf8", "ignore")[:9000].lower() if f else ""
+    if "apache license" in t and re.search(r"modified version of the apache|additional conditions", t): return "Apache-2.0 بشروط إضافية"
     for k, n in (("attribution-noncommercial", "CC BY-NC"), ("gnu affero", "AGPL-3.0"), ("gnu general public", "GPL"), ("apache license", "Apache-2.0"), ("mozilla public", "MPL-2.0"), ("permission is hereby granted, free of charge", "MIT"), ("permission to use, copy, modify, and/or distribute", "ISC"), ("redistribution and use in source", "BSD"), ("creative commons", "Creative Commons")):
         if k in t: return n
     if re.search(r"may not[^.]{0,160}(redistribut|publish|resell|sell|share)|(without|no)[^.]{0,40}(permission|resale)|do not[^.]{0,60}(redistribut|resell|republish)|غير مسموح|تبيع المهارة|تعيد نشر|إعادة نشر", t): return "مجانية لاستعمالك، ولا يُعاد نشرها"
