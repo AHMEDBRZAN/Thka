@@ -8,7 +8,7 @@ about: خباز بغدادي يعرف من يسرق رغيفه كل فجر، و�
 lesson: الخير الذي تفعله بصمت يعود إليك بصمت.
 cast: jasim|أبو جاسم|m|outfit=thobe,top=#e8e0cc,hat=cap,hatColor=#fff4dc,beard=mustache,hair=#8a8078,skin=tan,scale=1.05
 cast: old|أبو جاسم|m|as=jasim,outfit=thobe,top=#e8e0cc,hat=cap,hatColor=#fff4dc,beard=long,hair=#ffffff,skin=tan
-cast: ali|علي|m|outfit=shirt,top=#6a7a4a,hairStyle=spiky,hair=#2a1a20,skin=tan,scale=0.72,shoe=#d99a6c,shoe=#d99a6c,shoe=#d99a6c
+cast: ali|علي|m|outfit=shirt,top=#6a7a4a,hairStyle=spiky,hair=#2a1a20,skin=tan,scale=0.72,shoe=#d99a6c,shoe=#d99a6c,shoe=#d99a6c,shoe=#d99a6c
 cast: man|علي|m|outfit=coat,top=#6a7a4a,hairStyle=short,hair=#2a1a20,beard=short,skin=tan,flour=true
 cast: um|أم جاسم|f|outfit=abaya,top=#2a2a33,hat=hijab,hatColor=#2a2a33,lashes=true
 == القصة كاملة
@@ -23,7 +23,7 @@ jasim: كان أمامه عشرون رغيفاً، ولم يأخذ إلا واح
 jasim: كُل يا بني. أنا لم أرَ شيئاً. :: jasim@21 happy talk look.right ; &door=1>0#شيئا ; ~medium.jasim.push ; =شيئاً
 ر: وجاء الطفل. قسم الرغيف نصفين، وخبّأ نصفاً في ثوبه. :: -jasim ; &ledge=1>0#قسم ; &cheese=1 ; ali@110< shy walk>54 hold=halves#نصفين ; ~wide.ali.push ; =نصفين
 ali: هذا لي، وهذا لأختي. :: ali@54< happy talk carry=halves sit ; ~close.ali.push ; =لأختي
-ر: فصار أبو جاسم يضع رغيفين. ثم صار يترك الباب مفتوحاً، ليدفأ الطفل. :: &ledge=0>2#رغيفين ; &cheese=0 ; &door=0>1#مفتوحا ; ali@54< shy carry=none sit ; jasim@21 happy ; ~medium.jasim.push ; ~wide.ali.push#ثم ; =رغيفين
+ر: فصار أبو جاسم يضع رغيفين. ثم صار يترك الباب مفتوحاً، ليدفأ الطفل. :: &ledge=0>2#رغيفين ; &cheese=0 ; &door=1 ; ali@54< shy carry=none sit ; jasim@13 happy emerge walk>21 hold=bread~2 ; ~wide.jasim.push ; ~medium.ali.push#ليدفأ ; =رغيفين
 jasim: ما اسمك يا بني؟ :: jasim@21 happy talk ; ali@54< shy sit ; ~medium.jasim.push ; =اسمك
 ali: علي. :: ali@54< shy talk sit ; jasim@21 happy ; ~close.ali.push ; =علي
 ر: وفي يوم، لم يأت علي. ولا في اليوم الذي بعده. :: -ali ; jasim@21 sad look.right sigh#بعده ; ~wide.jasim.pull ; =يأت
