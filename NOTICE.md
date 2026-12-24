@@ -26,5 +26,7 @@
 
 أفكار أدلة «الوجه الآخر» و«خرافة أم حقيقة» و«تاريخ طريف» وتقصير وقفات التسجيل مستوحاة من مهارات GrowEdge المجانية، والبحث عن المهارات من فكرة find-skills (vercel-labs/skills، رخصة MIT). كلها مكتوبة هنا من جديد، ولا يوجد منها ملف في المستودع.
 
+`studio/softkit.py` من [Resolui motion-sound](https://github.com/Aymendjmax/Resol-ui-motion-sound-skill) (رخصة MIT، ونصها في آخر الملف). منه أصوات الظهور والنقر والجرس والنجاح والانتقال.
+
 ## الكتب
 `studio/library.json` فهرس بعناوين كتب ملك عام مع روابطها ووصف بكلماتنا. لا نصوص كتب في هذا المستودع. المصدر: Project Gutenberg (gutenberg.org) وويكي مصدر العربية (نصوصها المضافة CC BY-SA).

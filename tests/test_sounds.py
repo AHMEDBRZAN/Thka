@@ -97,3 +97,12 @@ def test_wikimedia_licences(monkeypatch):
 
 
 def test_joined_reading(): assert director._join("ملِك", "مَلك") == "مَلِك" and director._join("عِلم", "عَلم") is None and director._join("كَتب", "كِتاب") is None
+
+
+def test_soft_sounds_are_clean_and_climb():
+    import numpy as np
+    from studio import audio
+    for n in audio.TONAL:
+        x = audio.soft(n, 0, "epic", 7); assert np.isfinite(x).all() and .1 < np.abs(x).max() <= 1.2 and np.abs(x[-200:]).max() < .05, n
+    pk = lambda x: np.argmax(np.abs(np.fft.rfft(x, 96000)))
+    assert pk(audio.soft("pop", 3, "happy", 7)) > pk(audio.soft("pop", 0, "happy", 7))

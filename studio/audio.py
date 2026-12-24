@@ -28,6 +28,30 @@ def _pluck(k, d=1.3):
     t = T(d); f = hz(k); return sum(np.sin(2 * np.pi * f * n * t) * np.exp(-t * (2.6 + n * 2.2)) / n ** 1.2 for n in range(1, 6)) * np.minimum(1, t / .003)
 
 
+def key(seed):
+    """درجة مقام الموسيقى: عليها تُضبط المؤثرات فلا تتنافر معها."""
+    return 50 + int(np.random.default_rng(seed).integers(-4, 4))
+
+
+# ناعم ومضبوط على المقام: طريقة Resolui motion-sound
+TONAL = ("pop", "tick", "whoosh", "bell", "success")
+PENTA = {True: (0, 2, 4, 7, 9), False: (0, 3, 5, 7, 10)}
+def soft(n, i, mood, seed):
+    """صوت الظهور والنقر والجرس والنجاح والانتقال. كل ظهور جديد في المشهد أعلى درجة من سابقه."""
+    from . import softkit as k
+    sc = PENTA[MOODS.get(mood, MOODS["mystery"])[1][2] == 4 and mood != "oriental"]; r = key(seed) + 12; f = lambda j: hz(r + sc[j % 5] + 12 * (j // 5)); k.seed(seed + i)
+    def lay(*q):
+        o = np.zeros(int(SR * max(a + len(x) / SR for x, _, a in q)) + 1)
+        for x, g, a in q: x = (x.mean(1) if x.ndim > 1 else x) * np.minimum(1, np.arange(len(x))[::-1] / (SR * .05)); j = int(a * SR); o[j:j + len(x)] += x * g
+        return o
+    if n == "pop": return lay((k.pop(f(i % 8 + 2)), .5, 0), (k.detent(f(i % 8 + 2)), .32, 0), (k.bell(f(i % 8 + 7), .9), .07, .03))
+    if n == "tick": return lay((k.detent(f(i % 5 + 5), dur=.25), .4, 0))
+    if n == "whoosh": return lay((k.whoosh(.6, 380, 2600, .72), .5, 0))
+    if n == "bell": return lay((k.chord([f(0), f(2), f(3)], 2.6), .34, 0), (k.bloom(f(0) / 2, 2.4), .22, 0), (k.bell(f(7), 1.6), .06, .12))
+    if n == "success": return lay(*[(k.detent(f(j + 2)), .28, j * .11) for j in range(3)], (k.chord([f(5), f(7), f(8)], 2.), .34, .33), (k.tock(f(0)), .3, .33))
+    return None
+
+
 def music(mood, dur, seed=0, arc=None):
     bpm, scale, prog, drum, lp = MOODS.get(mood, MOODS["mystery"]); rng = np.random.default_rng(seed); beat = 60 / bpm; bar = beat * 4; N = int(SR * (dur + 3)); out = np.zeros((N, 2)); root = 50 + int(rng.integers(-4, 4))
     deg = lambda i: root + scale[i % 7] + 12 * (i // 7)
@@ -135,8 +159,16 @@ def mix(film, voices, out, *, mood="mystery", track=None, steps=(), seed=0, musi
         k = (n, find)
         if k not in cache: r = kit.hit(n, find); cache[k] = r if r is not None else _sfx(n, rng) if n else None
         return cache[k]
+    near = -9.
     for s in film["scenes"]:
-        for q in s.get("sfx", []): put(X, fx(q["name"], q.get("find", "")), s["start"] + q["a"], q.get("gain", .55))
+        up = 0
+        for q in sorted(s.get("sfx", []), key=lambda q: q["a"]):
+            n9 = q["name"]; t9 = s["start"] + q["a"]; g9 = q.get("gain", .55) * (.55 if t9 - near < .08 else 1); near = t9  # صوتان متلاصقان: الثاني أخفض
+            if n9 in TONAL and not q.get("find"):
+                k = (n9, up, "~"); up += n9 in ("pop", "tick")
+                if k not in cache: cache[k] = soft(n9, k[1], mood, seed)
+                put(X, cache[k], t9, g9)
+            else: put(X, fx(n9, q.get("find", "")), t9, g9)
         am = {"rain": "rain", "snow": "wind", "lightning": "rain", "fog": "wind"}; k = next((am[f["name"]] for f in s.get("fx", []) if f["name"] in am), None)
         st = s.get("set") or {}
         if s["type"] == "story" and not k: k = "fire" if any(p["name"] == "fire" for p in s.get("props", [])) else {"sea": "sea", "shore": "sea", "desert": "wind", "mountains": "wind", "snow": "wind", "city": "city"}.get(st.get("name")) or ("night" if st.get("time") == "night" and st.get("name") in ("village", "forest") else None)

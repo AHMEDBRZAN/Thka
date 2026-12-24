@@ -1,5 +1,5 @@
 """يعيد صنع قصة من المكتبة في مشروعها نفسه بآخر إخراج: python tools/remake.py baker. ومع sheet: لوحة إطارات من فيديو جاهز في data/check."""
-import sys, time, json, pathlib, subprocess, urllib.request
+import sys, time, json, pathlib, subprocess, urllib.request, urllib.error
 A = sys.argv[1:]; sys.argv = ["x"]; sys.path[:0] = [str(pathlib.Path(__file__).parent), str(pathlib.Path(__file__).parents[1])]
 from try_books import call
 from studio import tales
@@ -13,9 +13,14 @@ if old and A[1:]:  # الشخصيات والعنوان كما هما في الم
     P = json.loads((pathlib.Path("data/projects") / old["id"] / "project.json").read_text("utf8")); L = {c["id"]: c["look"] for c in P["board"]["characters"]}; b["title"] = P["title"]
     for c in b["characters"]: c["look"] = {**c["look"], **L.get(c["id"]) or L.get(c.get("voiceAs")) or {}} | ({"cloak": True} if c["look"].get("cloak") else {})
 i = old["id"] if old else call("projects", {"title": b["title"], "topic": T["about"], "aspect": "9:16", "images": "code", "board": b})["id"]
-if old: urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:7860/api/projects/{i}/board", json.dumps(b).encode(), {"Content-Type": "application/json", "X-Alf": "1"}, method="PUT"), timeout=60).read()
-call(f"projects/{i}/make", {"draft": False, "images": "code", "aspect": "9:16"})
-while call(f"projects/{i}")["status"] in ("working", "queued"): time.sleep(5)
+def idle():
+    while call(f"projects/{i}")["status"] in ("working", "queued"): time.sleep(5)
+if old:
+    idle(); rq = urllib.request.Request(f"http://127.0.0.1:7860/api/projects/{i}/board", json.dumps(b).encode(), {"Content-Type": "application/json", "X-Alf": "1"}, method="PUT")
+    try: urllib.request.urlopen(rq, timeout=60).read()
+    except urllib.error.HTTPError as e: sys.exit("لم تُحفظ اللوحة: " + e.read().decode()[:300])
+r = call(f"projects/{i}/make", {"draft": False, "images": "code", "aspect": "9:16"}); assert "error" not in r or not r["error"], r["error"]
+time.sleep(3); idle()
 p = call(f"projects/{i}"); print(i, p["status"], p["stage"], (p.get("out") or {}).get("dur"), p.get("error"))
 for x in p["log"][-25:]: print(x["t"], x["m"][:110])
 for q in (p.get("out") or {}).get("qa", []): print(q["s"], q.get("t", "")[:90])
