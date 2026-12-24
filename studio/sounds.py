@@ -21,7 +21,11 @@ def words(q): return [w for w in re.findall(r"[a-z]{3,}", str(q).lower()) if w n
 
 def commons(q):
     """ملك عام أو CC0 من ويكيميديا، بالشكل الذي يعيده Openverse."""
-    r = net.call("GET", "https://commons.wikimedia.org/w/api.php", "Wikimedia", tries=2, timeout=20, params={"action": "query", "format": "json", "generator": "search", "gsrsearch": f"filetype:audio {q[:80]}", "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|size|extmetadata"}).json(); out = []
+    for n in range(3):  # يعيد أحياناً صفحة فارغة برسالة خطأ ورمز 200
+        r = net.call("GET", "https://commons.wikimedia.org/w/api.php", "Wikimedia", tries=2, timeout=20, params={"action": "query", "format": "json", "generator": "search", "gsrsearch": f"filetype:audio {q[:80]}", "gsrnamespace": 6, "gsrlimit": 15, "prop": "imageinfo", "iiprop": "url|size|extmetadata", "iiextmetadatafilter": "LicenseShortName|Artist"}).json(); out = []
+        if "error" not in r: break
+        if n == 2: raise ApiError(f"Wikimedia: {str(r['error'].get('info', ''))[:120]}")
+        net.nap(3)
     for p in sorted((r.get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 99)):
         i = (p.get("imageinfo") or [{}])[0]; m = i.get("extmetadata") or {}; lic = str((m.get("LicenseShortName") or {}).get("value", ""))
         out.append({"title": re.sub(r"^File:|\.\w{2,4}$", "", p.get("title", "")).replace("_", " "), "license": "cc0" if re.match(r"(?i)cc0", lic) else "pdm" if re.match(r"(?i)(public domain|pd\b)", lic) else lic, "duration": (i.get("duration") or 0) * 1000, "url": i.get("url"), "creator": re.sub(r"<[^>]+>", "", str((m.get("Artist") or {}).get("value", ""))), "foreign_landing_url": i.get("descriptionurl")})
@@ -48,7 +52,7 @@ def good(rows, must, bed):
     for n, x in enumerate(rows):
         t, s = str(x.get("title") or ""), (x.get("duration") or 0) / 1000
         if str(x.get("license")).lower() not in ("cc0", "pdm") or x.get("mature") or not x.get("url"): continue
-        if not re.search(must, t, re.I) or BAD.search(t) or not (12 <= s <= 400 if bed else .15 <= s <= 14): continue
+        if not re.search(must, t, re.I) or BAD.search(t) or not (12 <= s <= 400 if bed else .15 <= s <= 30): continue
         out.append((n + (0 if bed or s <= 6 else 6), x))
     return [x for _, x in sorted(out, key=lambda v: v[0])]
 
