@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, config, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
+from . import board, books, cast, channel, config, council, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -112,6 +112,10 @@ def keys_test():
         c = images.get("a red clay jar on a wooden table", config.DATA / "test.jpg", asp="1:1", log=log); out.append(f"الصور تعمل عبر {c['provider']}" if c else "لم ينجح أي مولّد صور؛ الرسم بالكود يعمل")
         v = voice.speak("مرحباً بكم في القناة", config.DATA / "test.wav", name=config.settings()["voice"]["name"], log=log); out.append(f"الصوت يعمل عبر {v['engine']}" if v["file"] else "لا صوت آلي متاح"); return out
     return task("فحص المفاتيح", go)
+@app.get("/api/brains")
+def brains(): return jsonify(council.status())
+@app.post("/api/brains/test")
+def brains_test(): return task("أسأل كل العقول", lambda log: council.status(True, log))
 SAMPLE = {"iraqi": "شلونكم؟ الليلة أحچيلكم قصة صارت ببيت قديم على شط دجلة.", "msa": "في تلك الليلة، توقفت ساعات المدينة كلها... إلا ساعة واحدة."}
 @app.post("/api/voice/test")
 def voice_test():

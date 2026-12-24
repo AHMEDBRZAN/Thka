@@ -1,7 +1,7 @@
 """المدققون الأربعة: القصة، والصورة، والصوت، والحركة. كل واحد يفحص الفيديو النهائي ويقترح إصلاحاً جاهزاً، ولا يُطبَّق شيء إلا بأمر صاحب القناة."""
 from __future__ import annotations
 import copy, json, re, secrets, subprocess
-from . import board, config, llm, match, memory, motion, net, channel
+from . import board, config, council, llm, match, memory, motion, net, channel
 from .net import ApiError
 from .voice import norm, words_of
 
@@ -104,8 +104,20 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4):
         if m.startswith("العقل: "): say["by"] = m[7:]
         log(m)
     r = llm.ask(sys, user, js=True, images=images, temp=.2, log=note, check=chk, role="review", only=only, total=120)
+    if who != "sound" and r["items"] and extra.find("قبل صناعة الفيديو") < 0: r["items"] = agreed(who, r["items"], b, film, images, say.get("by", ""), log)
     if code: r["items"] = [x for x in r["items"] if not any(o["do"] == "redraw" for o in x["ops"])]
     return r["items"], say.get("s", ""), say.get("by", "")
+
+
+def agreed(who, L, b, film, images, by, log):
+    """رأي مدقق واحد لا يكفي: عقلان من شركتين أخريين يؤكدان الملاحظة أو يسقطانها."""
+    if by.startswith("claude"): by = "claude"
+    try: k = council.confirm(f"فيديو عربي عنوانه «{b['title']}». " + ("الصور المرفقة لقطات منه بالترتيب." if images else "لوحة مشاهده:\n" + _sheet(b, film)[:9000]), [f"المشهد {x['scene']}: {x['problem']} (الإصلاح المقترح: {x['fix']})" for x in L], log, images=images, by=by)
+    except ApiError as e: log(f"المجلس: {e}"); return L
+    if k is None: return L
+    for i, x in enumerate(L):
+        if i not in k: log(f"أسقط المجلس ملاحظة: {x['problem'][:110]}")
+    return [L[i] for i in k]
 
 
 def shots(path, b, film, most=12):

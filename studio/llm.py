@@ -89,6 +89,31 @@ def _openai(base, key, who, model, system, user, js, images, temp, extra=None):
     return t
 
 
+WEAK = re.compile(r"lite|20b|haiku|nano|llama")
+def deadline(sec): _DL.end = net.time.monotonic() + sec
+def free_now(p, model): return COOL.ready(f"llm:{p}:{model}") and COOL.ready(f"llm:{p}")
+
+
+def failed(p, model, e):
+    """حصة اليوم عند OpenRouter و Cloudflare للحساب كله، فنترك المزوّد كاملاً حتى تتجدد."""
+    COOL.fail(f"llm:{p}:{model}", e)
+    if getattr(e, "daily", False) and p in ("openrouter", "cloudflare"): COOL.fail(f"llm:{p}", e)
+
+
+def line(order, s, light, images):
+    """كل النماذج بالترتيب: الأقوى عند كل المزوّدين قبل الأخف، والعكس في الأسئلة السهلة. ما ضبطه صاحب القناة أولاً يبقى أولاً."""
+    out = []
+    for p in order:
+        names = [m.strip() for m in (s.get("claude_model", "") if p == "claude" else s["models"].get(p, "")).split(",") if m.strip()]
+        if p == "cloudflare" and images: names = VISION if all(m.startswith("image/") for m, _ in images) else []
+        if p == "openrouter" and images: names = [m for m in names if "-vl" in m or m == "openrouter/free"] if all(m.startswith("image/") for m, _ in images) else []
+        if p == "gemini" and all("404" in COOL.why.get(f"llm:{p}:{m}", "") for m in names): names = _newest()
+        out += [(p, m) for m in names]
+    lead = [x for x in out if x[0] == "claude"]; rest = [x for x in out if x[0] != "claude"]
+    if images: return lead + rest
+    return lead + sorted(rest, key=lambda x: bool(WEAK.search(x[1])) != light)
+
+
 def one(p, model, system, user, *, js=False, images=(), temp=.8):
     """سؤال واحد لعقل واحد بعينه."""
     a = (model, system, user, js, images, temp)
@@ -107,34 +132,29 @@ def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, rol
     if only and not order: raise ApiError("لا يوجد نموذج مناسب لهذا العمل")
     if not order: raise ApiError("لا يوجد عقل ذكاء اصطناعي مفعّل. أضف مفتاح Gemini المجاني من الإعدادات", fatal=True)
     _DL.end = net.time.monotonic() + (total or TOTAL)
-    for p in order:
-        names = [m.strip() for m in (s.get("claude_model", "") if p == "claude" else s["models"].get(p, "")).split(",") if m.strip()]
-        if light: names.sort(key=lambda m: not re.search(r"lite|20b|haiku", m))  # الأسئلة السهلة لا تستهلك حصة النموذج الأقوى
-        if p == "cloudflare" and images: names = VISION if all(m.startswith("image/") for m, _ in images) else []
-        if p == "gemini" and all("404" in COOL.why.get(f"llm:{p}:{m}", "") for m in names): names = _newest()
-        for model in names:
-            k = f"llm:{p}:{model}"
-            if not COOL.ready(k): errs.append(COOL.why.get(k, "")); continue
-            if images and p in ("groq", "ollama"): continue
-            note = ""
-            for attempt in range(2):
-                net.cancelled()
-                if net.time.monotonic() > _DL.end:
-                    if best is not None: say("انتهت المهلة؛ أخذت أفضل رد متاح"); return best
-                    raise ApiError("لم يصل رد صالح خلال المهلة. " + " | ".join(dict.fromkeys(x for x in errs if x))[:300])
-                try:
-                    t = one(p, model, system, user + note, js=js, images=images, temp=temp)
-                except ApiError as e:
-                    COOL.fail(k, e); errs.append(str(e)); say(f"{model}: {str(e)[:110]}"); break
-                try:
-                    out = parse_json(t) if js else t.strip()
-                    if check: out = check(out) or out
-                    COOL.ok(k); say(f"العقل: {p} / {model}"); return out
-                except Weak as e:
-                    if best is not None or attempt: COOL.ok(k); say(f"قبلت الرد مع ملاحظة: {str(e)[:90]}"); return e.value
-                    best = e.value; say(f"{model}: أطلب تحسيناً ({str(e)[:90]})"); note = f"\n\nردك جيد لكن حسّنه وأعده كاملاً:\n{str(e)[:900]}"
-                except ValueError as e:
-                    errs.append(f"{p}: {e}"); say(f"{model}: رد غير صالح، أعيد السؤال ({str(e)[:90]})"); note = f"\n\nردك السابق رُفض للسبب التالي، أصلحه وأعد الرد كاملاً:\n{str(e)[:900]}"
+    for p, model in line(order, s, light, images):
+        k = f"llm:{p}:{model}"
+        if not free_now(p, model): errs.append(COOL.why.get(k) or COOL.why.get(f"llm:{p}", "")); continue
+        if images and p in ("groq", "ollama"): continue
+        note = ""
+        for attempt in range(2):
+            net.cancelled()
+            if net.time.monotonic() > _DL.end:
+                if best is not None: say("انتهت المهلة؛ أخذت أفضل رد متاح"); return best
+                raise ApiError("لم يصل رد صالح خلال المهلة. " + " | ".join(dict.fromkeys(x for x in errs if x))[:300])
+            try:
+                t = one(p, model, system, user + note, js=js, images=images, temp=temp)
+            except ApiError as e:
+                failed(p, model, e); errs.append(str(e)); say(f"{model}: {str(e)[:110]}"); break
+            try:
+                out = parse_json(t) if js else t.strip()
+                if check: out = check(out) or out
+                COOL.ok(k); say(f"العقل: {p} / {model}"); return out
+            except Weak as e:
+                if best is not None or attempt: COOL.ok(k); say(f"قبلت الرد مع ملاحظة: {str(e)[:90]}"); return e.value
+                best = e.value; say(f"{model}: أطلب تحسيناً ({str(e)[:90]})"); note = f"\n\nردك جيد لكن حسّنه وأعده كاملاً:\n{str(e)[:900]}"
+            except ValueError as e:
+                errs.append(f"{p}: {e}"); say(f"{model}: رد غير صالح، أعيد السؤال ({str(e)[:90]})"); note = f"\n\nردك السابق رُفض للسبب التالي، أصلحه وأعد الرد كاملاً:\n{str(e)[:900]}"
     if best is not None: say("أخذت أفضل رد متاح"); return best
     if "gemini" in order and not _again and all("404" in COOL.why.get(f"llm:gemini:{m.strip()}", "") for m in s["models"]["gemini"].split(",")): return ask(system, user, js=js, images=images, temp=temp, log=log, check=check, role=role, only=only, total=total, light=light, _again=True)
     raise ApiError("لم يردّ أي نموذج بشكل صالح. " + " | ".join(dict.fromkeys(x for x in errs if x)))

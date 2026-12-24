@@ -12,12 +12,12 @@ _LOCK = threading.RLock()
 KEYS = {  # الاسم: (متغير البيئة، الوصف، رابط الحصول عليه)
     "anthropic": ("ANTHROPIC_API_KEY", "عقل Claude، مدفوع بالرصيد", "https://platform.claude.com/settings/keys"),
     "gemini": ("GEMINI_API_KEY", "العقل المفكر + ثلاثون صوتاً", "https://aistudio.google.com/apikey"),
-    "groq": ("GROQ_API_KEY", "ستة أصوات سعودية + مزامنة الكلمات + عقل احتياطي", "https://console.groq.com/keys"),
+    "groq": ("GROQ_API_KEY", "ستة أصوات سعودية + مزامنة الكلمات + عضوان في مجلس العقول: Qwen و GPT-OSS", "https://console.groq.com/keys"),
     "hamsa": ("HAMSA_API_KEY", "أصوات عراقية حقيقية، اختياري", "https://dashboard.tryhamsa.com/"),
     "eleven": ("ELEVENLABS_API_KEY", "أصوات تمثيلية، اختياري؛ المجاني ليس للاستعمال التجاري", "https://elevenlabs.io/app/settings/api-keys"),
-    "openrouter": ("OPENROUTER_API_KEY", "عقل احتياطي ثالث", "https://openrouter.ai/keys"),
+    "openrouter": ("OPENROUTER_API_KEY", "عضوان في مجلس العقول: GLM و Nemotron", "https://openrouter.ai/keys"),
     "cloudflare_account": ("CLOUDFLARE_ACCOUNT_ID", "رقم حساب Cloudflare", "https://dash.cloudflare.com/"),
-    "cloudflare": ("CLOUDFLARE_API_TOKEN", "صور FLUX مجانية كل يوم + عقل احتياطي", "https://dash.cloudflare.com/profile/api-tokens"),
+    "cloudflare": ("CLOUDFLARE_API_TOKEN", "صور FLUX مجانية كل يوم + عضوان في مجلس العقول", "https://dash.cloudflare.com/profile/api-tokens"),
     "pollinations": ("POLLINATIONS_API_KEY", "صور برصيد مجاني صغير", "https://enter.pollinations.ai/"),
     "huggingface": ("HF_TOKEN", "صور احتياطية (رصيد شهري صغير)", "https://huggingface.co/settings/tokens"),
     "horde": ("AI_HORDE_KEY", "صور من متطوعين؛ يعمل بلا مفتاح لكن ببطء", "https://aihorde.net/register"),
@@ -32,11 +32,13 @@ DEFAULTS = {
     "images": {"order": ["cloudflare", "pollinations", "huggingface", "horde", "commons", "openverse"],
                "watermarked": False, "local_url": ""},
     "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
-    "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "cloudflare", "groq", "openrouter", "ollama"], "ollama_url": "http://127.0.0.1:11434",
-            "models": {"gemini": "gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
-                       "groq": "openai/gpt-oss-120b,openai/gpt-oss-20b",
-                       "cloudflare": "@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-                       "openrouter": "openrouter/free", "ollama": "qwen3:8b"}},
+    "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "openrouter", "groq", "cloudflare", "ollama"], "ollama_url": "http://127.0.0.1:11434",
+            "models": {"gemini": "gemini-3.8-flash,gemini-3.6-flash,gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
+                       "groq": "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b",
+                       "cloudflare": "@cf/openai/gpt-oss-120b,@cf/google/gemma-4-26b-a4b-it",
+                       "openrouter": "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free", "ollama": "qwen3:8b"},
+            # أعضاء مجلس التصويت بالترتيب، عضو من كل شركة أولاً
+            "council": ["groq|qwen/qwen3.8-27b", "groq|openai/gpt-oss-120b", "gemini|gemini-3.5-flash-lite", "openrouter|z-ai/glm-5.3:free", "openrouter|nvidia/nemotron-3.5-super-vl:free", "cloudflare|@cf/google/gemma-4-26b-a4b-it", "gemini|gemini-3.1-flash-lite", "cloudflare|@cf/openai/gpt-oss-120b", "gemini|gemini-3-flash-preview", "gemini|gemini-3.6-flash"]},
 }
 
 

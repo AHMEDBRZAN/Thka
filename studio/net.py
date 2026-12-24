@@ -1,6 +1,6 @@
 """الشبكة: إعادة المحاولة، احترام مهلة الخادم، ومنع الاتصال بعناوين الشبكة الداخلية."""
 from __future__ import annotations
-import ipaddress, socket, threading, time, urllib.parse
+import ipaddress, re, socket, threading, time, urllib.parse
 import requests
 from . import config
 
@@ -48,6 +48,24 @@ def explain(status, who, body=""):
     return f"{who}: {m or ('عطل مؤقت في الخادم' if status >= 500 else 'خطأ')} ({status}) {'' if status >= 500 else body[:160]}".strip()
 
 
+def daily(text, headers, now=None):
+    """هل انتهت حصة اليوم كلها، لا حصة الدقيقة؟ يعيد الثواني حتى تتجدد، أو صفراً."""
+    t = str(text)[:6000]; now = now or time.time()
+    if not re.search(r"(?i)per[ _-]?day|daily|PerDay|\bTPD\b|\bRPD\b", t): return 0
+    m = re.search(r"(?i)try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s", t)
+    if m: return max(60, int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + float(m[3]))
+    try: x = float(headers.get("x-ratelimit-reset") or 0)
+    except (ValueError, AttributeError): x = 0
+    x = x / 1000 if x > 1e11 else x
+    if now < x < now + 90000: return x - now
+    if "PerDay" in t:  # Gemini يتجدد عند منتصف الليل بتوقيت كاليفورنيا
+        import datetime, zoneinfo
+        try: z = datetime.datetime.fromtimestamp(now, zoneinfo.ZoneInfo("America/Los_Angeles"))
+        except Exception: return 3600
+        return 86400 - (z.hour * 3600 + z.minute * 60 + z.second) + 60
+    return 86400 - now % 86400 + 60  # الباقون عند منتصف الليل العالمي
+
+
 def call(method, url, who, *, tries=3, timeout=90, ok=(200, 201, 202), max_wait=25, **kw):
     kw.setdefault("headers", {}); kw["headers"].setdefault("User-Agent", UA)
     last = None
@@ -60,6 +78,7 @@ def call(method, url, who, *, tries=3, timeout=90, ok=(200, 201, 202), max_wait=
         try: ra = float(r.headers.get("retry-after") or 0)
         except ValueError: ra = 0
         last = ApiError(explain(r.status_code, who, r.text), r.status_code, ra, fatal=r.status_code in (400, 401, 402, 403, 404, 413))
+        if r.status_code == 429 and (d := daily(r.text, r.headers)): last = ApiError(f"{who}: انتهت حصة اليوم المجانية، تتجدد بعد نحو {max(1, round(d / 3600))} ساعة (429)", 429, max(ra, d)); last.daily = True
         if last.fatal or i == tries - 1 or ra > max_wait: raise last
         nap(ra or 2 * 2 ** i)
     raise last

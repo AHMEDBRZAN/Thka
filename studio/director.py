@@ -1,7 +1,7 @@
 """المخرج: بحث ← فكرة ← سيناريو ← ناقد ← لوحة مشاهد ← حزمة نشر. وله بديل يعمل بلا ذكاء اصطناعي."""
 from __future__ import annotations
 import json, re, zlib
-from . import board, books, channel, config, faith, llm, match, net, skills, voices
+from . import board, books, channel, config, council, faith, llm, match, net, skills, voices
 from .net import ApiError
 from .voice import norm, words_of
 
@@ -63,7 +63,9 @@ def concept(br, src, mats, log):
         if len(c) < 1 or len(j.get("concepts", [])) < 2: raise ValueError("أريد concepts فيها ثلاث أفكار، لكل منها title و hook و angle و world و style و score")
         return {"concepts": c[:3], "best": min(int(board.num(j.get("best"), 0, 2, 0)), len(c[:3]) - 1)}
     r = llm.ask(WHO + "\n\n" + g, _head(br, f"مواد مرفقة من صاحب القناة:\n{mats}\n\nمصادر موثوقة:\n{_src(src)}\n\nحلقات سابقة يجب ألا تكرر فكرتها أو عالمها:\n{past}") + '\nاقترح ثلاث أفكار مختلفة فعلاً. لكل فكرة سؤال مفتوح يبقي المشاهد، ومنعطف قرب النهاية، وعالم بصري واحد. أعد JSON: {"concepts":[{"title":"","hook":"أول جملة منطوقة","angle":"زاوية التناول","want":"ماذا يريد البطل بالضبط، ولماذا الآن","obstacle":"ما يمنعه، وكيف يشتد","choice":"الاختيار الصعب عند الذروة","twist":"المنعطف الذي زُرع في البداية","ending":"ماذا يحدث في آخر مشهد بالضبط، جميلاً كان أو حزيناً","meaning":"معنى القصة في جملة","world":"العالم البصري","style":"","why":"لماذا تنجح","score":8}],"best":0}', js=True, log=log, check=chk)
-    _used("الفكرة", used, log)
+    _used("الفكرة", used, log); C = r["concepts"]
+    r["best"], V = council.choose(f"قناة قصص عربية تختار فكرة فيديو واحدة. الموضوع: {br['topic'][:600]}\nمعايير الحكم بالترتيب: قصة لها معنى ونهاية تجيب عن السؤال، منعطف زُرع من البداية، افتتاحية توقف الإصبع، جديدة لا تشبه الحلقات السابقة ({past[:500]}).", [json.dumps({k: c.get(k) for k in ("title", "hook", *PLOT, "twist", "world")}, ensure_ascii=False)[:1500] for c in C], log, best=r["best"])
+    if V: r["votes"] = [{"by": v["by"], "pick": v["pick"], "why": v["why"]} for v in V]
     return r
 
 
@@ -206,13 +208,37 @@ def script(br, con, src, mats, log):
         if n < lo: raise llm.Weak(f"النص {n} كلمة فقط؛ المطلوب بين {lo} و{int(lo * 1.4)} كلمة موزعة على جمل", j)
         return j
     j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\n{_part(br)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة واحدة من 6 إلى 16 كلمة، فيها شيء واحد يُرى. أول سطر أقل من 12 كلمة وفيه الشخصية أو الشيء الأهم. اكتب بأشياء وأفعال تُرسم، لا بأفكار مجردة مثل «الزمن سجن». أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف","voice":"m|f"}],"lines":[{"speaker":"narrator|id","say":"","see":"المكان بالضبط، ومن فيه، وماذا يفعل، والشيء المهم الذي يظهر"}],"facts":[{"claim":"","source":1}]}', js=True, log=log, check=chk)
-    g, used = skills.context("critic", _about(br, mats, con), br.get("skills")); _used("النقد", used, log)
-    try:
-        k = llm.ask(WHO + "\nأنت الآن ناقد صارم.\n" + g, f"{_head(br)}\nالحبكة المتفق عليها: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nأصلح: افتتاحية ضعيفة، تكرار، حشو، حقيقة بلا مصدر، لغة مترجمة، نهاية بلا جواب، حدث لا يربطه بما قبله «لذلك» أو «لكن»، حلّ جاء بالصدفة، شخصية أو شيء ظهر ولم يُستعمل، راوٍ يحكي ما يجب أن تقوله الشخصية بصوتها. أعد السيناريو كاملاً محسّناً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk)
-        for n in (k.get("notes") or [])[:4]: log(f"الناقد: {board.text(n)}")
-        j = {**j, **{x: y for x, y in k.items() if y}}
-    except ApiError as e: log(f"تخطيت الناقد: {e}")
-    return faithful(br, j, chk, log) if br.get("book") and (br.get("saga") or {}).get("n", 1) >= (br.get("saga") or {}).get("of", 1) else j
+    book = lambda x: faithful(br, x, chk, log) if br.get("book") and (br.get("saga") or {}).get("n", 1) >= (br.get("saga") or {}).get("of", 1) else x
+    ok, V = panel(br, con, j, log)
+    if ok is None:  # المجلس لم يكتمل: ناقد واحد كما كان
+        g, used = skills.context("critic", _about(br, mats, con), br.get("skills")); _used("النقد", used, log)
+        try:
+            k = llm.ask(WHO + "\nأنت الآن ناقد صارم.\n" + g, f"{_head(br)}\nالحبكة المتفق عليها: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nأصلح: افتتاحية ضعيفة، تكرار، حشو، حقيقة بلا مصدر، لغة مترجمة، نهاية بلا جواب، حدث لا يربطه بما قبله «لذلك» أو «لكن»، حلّ جاء بالصدفة، شخصية أو شيء ظهر ولم يُستعمل، راوٍ يحكي ما يجب أن تقوله الشخصية بصوتها. أعد السيناريو كاملاً محسّناً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk)
+            for n in (k.get("notes") or [])[:4]: log(f"الناقد: {board.text(n)}")
+            j = {**j, **{x: y for x, y in k.items() if y}}
+        except ApiError as e: log(f"تخطيت الناقد: {e}")
+        return book(j)
+    if ok and all(v["ok"] for v in V): return book(j)
+    k = book(rework(br, con, src, j, V, chk, log)); ok2, V2 = panel(br, con, k, log)
+    if ok2 is None or sum(v["ok"] for v in V2) * len(V) >= sum(v["ok"] for v in V) * len(V2): 
+        if ok2 is False: log("لم يتفق المجلس بعد التعديل؛ أبقيت النسخة الأحسن. راجع النص بنفسك قبل الصنع")
+        return k
+    log("النسخة الأولى نالت أصواتاً أكثر، فأبقيتها"); return book(j)
+
+
+def panel(br, con, j, log):
+    """المجلس يقرأ السيناريو كاملاً ويصوّت: يُنشر أو يُعدّل."""
+    L = "\n".join(f"{i}. {'الراوي' if x.get('speaker') in ('', None, 'narrator') else x.get('speaker')}: {board.text(x.get('say'), 300)}" for i, x in enumerate(j["lines"], 1))
+    return council.approve("هل هذا السيناريو جاهز لفيديو عربي مدته " + f"{br['seconds']} ثانية؟ ارفض فقط إن وجدت: نهاية ناقصة أو سؤالاً بلا جواب، حدثاً غير مفهوم أو بلا سبب، افتتاحية باهتة، تكراراً، خطأ لغوياً واضحاً، أو مخالفة لأحداث الكتاب.", f"العنوان: {j.get('title')}\nالحبكة: {json.dumps({k: con.get(k) for k in (*PLOT, 'twist')}, ensure_ascii=False)[:1200]}\n{books.told(br['book'])[:3000] if br.get('book') else ''}\nالسيناريو:\n{L}", log)
+
+
+def rework(br, con, src, j, V, chk, log):
+    """الكاتب يصلح ما اعترض عليه المجلس، ولا يلمس غيره."""
+    N = "\n".join(f"- {v['by']}: {v['why']} {('← ' + v['fix']) if v['fix'] else ''}" for v in V if not v["ok"]); log("الكاتب يعدّل السيناريو حسب اعتراضات المجلس")
+    try: k = llm.ask(WHO + "\n\n" + guide("story") + mode_guides(br, con), f"{_head(br)}\nالحبكة: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nاعتراضات المجلس:\n{N}\n\nخذ بالاعتراض الصحيح، وتجاهل ما يخالف المصدر أو يضيف حشواً. أعد السيناريو كاملاً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk)
+    except ApiError as e: log(f"تعذّر التعديل: {e}"); return j
+    for n in board.L(k.get("notes"))[:4]: log(f"عُدّل: {board.text(n)}")
+    return {**j, **{x: y for x, y in k.items() if y}}
 
 
 def faithful(br, j, chk, log):
@@ -310,8 +336,9 @@ def pack(b, br, src, log):
         t = [board.text(x, 95) for x in j.get("titles", []) if board.text(x)]
         if len(t) < 3: raise ValueError("أريد titles فيها 5 عناوين")
         th = j.get("thumbnail") or {}; return {"titles": t[:5], "description": str(j.get("description", ""))[:2500], "tags": [board.text(x, 30) for x in j.get("tags", [])][:15], "hashtags": [("#" + board.text(x, 28).lstrip("#").replace(" ", "_")) for x in j.get("hashtags", [])][:3], "comment": board.text(j.get("comment"), 300), "thumb_text": [board.text(x, 26) for x in (th.get("texts") or []) if board.text(x)][:2], "thumb_scene": int(board.num(th.get("scene"), 1, len(b["scenes"]), 1)) - 1}
-    try: return llm.ask(WHO, _head(br) + f'\nالنص الكامل:\n{say[:6000]}\n\nأعد حزمة نشر JSON: {{"titles":["5 عناوين صادقة أقل من 60 حرفاً"],"description":"أول سطرين يشدّان ثم ملخص","tags":[],"hashtags":["3"],"comment":"سؤال للتثبيت","thumbnail":{{"texts":["كلمتان إلى أربع"],"scene":1}}}}', js=True, light=True, log=log, check=chk)
+    try: k = llm.ask(WHO, _head(br) + f'\nالنص الكامل:\n{say[:6000]}\n\nأعد حزمة نشر JSON: {{"titles":["5 عناوين صادقة أقل من 60 حرفاً"],"description":"أول سطرين يشدّان ثم ملخص","tags":[],"hashtags":["3"],"comment":"سؤال للتثبيت","thumbnail":{{"texts":["كلمتان إلى أربع"],"scene":1}}}}', js=True, light=True, log=log, check=chk)
     except ApiError as e: log(f"حزمة النشر بالطريقة البسيطة: {e}"); return simple_pack(b)
+    w, _ = council.choose(f"اختر عنوان الفيديو على يوتيوب: صادق مع القصة، يثير الفضول، وواضح لأول نظرة. القصة: {say[:1500]}", k["titles"], log, want=3); k["titles"].insert(0, k["titles"].pop(w)); return k
 
 
 def simple_pack(b):
