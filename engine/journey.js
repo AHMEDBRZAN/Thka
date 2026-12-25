@@ -15,7 +15,7 @@ SETS.desert=t=>{sky(t,{sx:.66,milky:1});const A='#f3c27a',B='#cd8848',k=TN=='nig
 /* جمل عربي: سنام، ورقبة مقوّسة، وسرج منسوج بشراشيب، ومشية بخطوة طويلة */
 Object.assign(BEASTS.camel,{h:310,r:90,n:235,hd:50,len:290});
 beast=(f=>(A,x,v,t,run,env)=>A.kind=='camel'?camel(A,x,v,t,run,env):f(A,x,v,t,run,env))(beast);
-function camel(A,x,v,t,run,env){if(TM.dim>.3)lit(x*A.s,-330*A.s,560*A.s,'#d5dcff',.36);
+function camel(A,x,v,t,run,env){if(TM.dim>.3)lit(x*A.s,-330*A.s,560*A.s,'#ffe8cc',.42);
  const col=A.L.color||'#d9a86a',dk=shade(col,-.24),lt=shade(col,.22),d=K(t,A.dk)>=0?1:-1,D=430,w=ES(CL(Math.abs(v)/70)),ph=((x-A.x0)*d/D%1+1)%1,bob=S(ph*4*PI)*7*w+S(t*1.7)*2,act=A.acts.find(a=>t>=a.a&&t<=a.b)||{},emo=A.emo(t),rest=act.do=='sit'||act.do=='sleep'?winU(t,act.a,act.b):0;
  c.save();c.translate(x,0);c.scale(d,1);c.save();c.globalAlpha*=.3;el(10,4,215,17,'#0b0714');c.restore();c.translate(0,bob+165*rest);
  const leg=(px,py,o,near,back)=>{const q=(ph+o)%1,fl=.62,A0=D*fl/2*.86;let ox,oy=0;if(q<fl)ox=lerp(A0,-A0,q/fl);else{const u=(q-fl)/(1-fl);ox=lerp(-A0,A0,ES(u));oy=-62*S(u*PI)}const fx=px+(ox+(back?-8:6))*w+(1-w)*(near?0:back?26:-22),fy=oy*w-bob-165*rest,[j,b]=ik([px,py],[fx,fy-14],148,150,back?1:-1),k=near?col:dk,s=near?dk:shade(dk,-.2);
@@ -66,3 +66,6 @@ SETS.village=t=>{sky(t,{sx:.7});const far=(a,u)=>mixc(a,TM.sky[1],u),A='#e2b27c'
  layer(.6,1,()=>{minaret(1010,640,1.05,'#e6bd86',1);domed(1610,360,300,'#dfae74',1);minaret(-380,560,1,'#e0b47c',1);const K9=['#e4b57a','#d79c63','#eac48f','#cf935c'];for(let i=0;i<12;i++){const x=-1600+i*395+R(i+50)*60;if(i==8)continue;casa(x,270+R(i+53)*100,250+R(i+58)*190,far(K9[i%4],.08),i)}for(const x of[900,1960]){cv([[x-300,-300],[x,-214],[x+300,-310]],null,INK,4,false);for(let i=0;i<9;i++){const u=(i+.5)/9,X=x-300+u*600,Y=-300+S(u*PI)*62;pl([[X-15,Y],[X+15,Y],[X+S(t*2+i)*4,Y+34]],['#c9483d','#2f9c95','#f2c14e'][i%3],INK,4)}}});
  ground('#e3b884','#b48255',()=>{for(let i=0;i<46;i++){const x=-1500+R(i+140)*5000,y=-230+Math.pow(R(i+190),1.2)*760,w=(46+R(i+3)*56)*(1+(y+230)/600);cv([[x,y],[x+w*.5,y-w*.14],[x+w,y],[x+w*.5,y+w*.15]],i%2?'#cc9c69':'#eac699','#b08053',3)}});
  layer(1,0,()=>{for(const[x,y,s,o]of[[260,-170,1.75,0],[2170,-150,1.6,2]]){c.save();c.globalAlpha*=.3;el(x+30,y+2,120,16,'#0b0714');c.restore();at(x,y,0,s,()=>PROPS.palm(t+o));for(let i=0;i<7;i++){const q=x-62+i*20;pl([[q-9,y+12],[q+S(t+i)*3,y-26-R(i)*18],[q+9,y+12]],'#5f8a4a',INK,4)}}})};
+
+/* الباب يُفتح حين يقول الراوي إنه فُتح: تدور الدفة على مفصلها ثم يظهر ما خلفها */
+PROPS.door=(f=>(t,o)=>{const k=ES(o?.openk||0);if(k<=0)return f(t,o);if(k>=1)return PROPS.opendoor(t,o);box(-120,-560,240,560,'#4a2b45',4,INK,10);box(-96,-536,192,536,'#ffe9b0',2,INK,6);const x=lerp(-96,180,k),y=44*S(k*PI*.5);pl([[96,-536],[x,-536-y],[x,y],[96,0]],mixc('#8a5636','#a8643f',k),INK,8);el(lerp(x,96,.14),-250,8,8,'#ffcf57',INK,4)})(PROPS.door);

@@ -12,7 +12,36 @@ DOES = {"run": "ركض جرى اندفع هرب", "jump": "قفز", "fall": "س�
 VERB = {"run": "ركض يركض تركض جرى يجري اندفع يندفع اندفعت هرب يهرب هربت", "jump": "قفز يقفز قفزت تقفز", "fall": "تعثر تعثرت", "sleep": "نام ينام نامت تنام غفا", "sit": "جلس يجلس جلست تجلس", "cry": "بكى يبكي بكت تبكي", "walk": "مشى يمشي مشت تمشي سار يسير سارت تسير",
         "laugh": "ضحك يضحك ضحكت تضحك قهقه", "sigh": "تنهد يتنهد تنهدت", "dance": "رقص يرقص رقصت ترقص", "punch": "لكم يلكم لكمه", "kick": "ركل يركل ركلت ركله", "hug": "عانق يعانق عانقت احتضن احتضنت", "wink": "غمز يغمز غمزت",
         "sneak": "تسلل يتسلل تسللت تتسلل", "spin": "استدار يستدير استدارت", "stumble": "ترنح يترنح ترنحت", "stretch": "تمطى يتمطى استيقظ استيقظت", "power": "توهجت توهج", "cheer": "احتفل يحتفل احتفلت"}
-BEASTS = {"bear": "دب دبة دببة", "deer": "غزال غزالة غزلان", "horse": "حصان خيل خيول فرس جواد مهر", "camel": "جمل ناقة جمال", "dog": "كلب كلاب", "cat": "قط قطة هر", "wolf": "ذئب ذئاب", "fox": "ثعلب", "lion": "أسد", "cow": "بقرة ثور", "sheep": "خروف غنم", "elephant": "فيل", "bird": "طائر عصفور غراب حمامة"}
+BEASTS = {"bear": "دب دبة دببة", "deer": "غزال غزالة غزلان", "horse": "حصان خيل خيول فرس جواد مهر", "camel": "جمل ناقة جمال", "dog": "كلب كلاب", "cat": "قط قطة هر", "wolf": "ذئب ذئاب", "fox": "ثعلب", "lion": "أسد", "cow": "بقرة ثور", "sheep": "خروف غنم", "elephant": "فيل", "bird": "طائر عصفور غراب حمامة",
+          "rooster": "ديك ديوك ديكة", "chicken": "دجاجة دجاج دجاجات كتكوت كتاكيت", "rabbit": "أرنب أرانب أرنبة", "mouse": "فأر فأرة فئران"}
+UNDRAWN = {norm(w) for w in "نمر نمور قرد قرود سلحفاة سلاحف ضفدع ضفادع سمكة أسماك أفعى أفاعي ثعبان نحلة نحل فراشة فراشات بطة ماعز معزة حمار بومة زرافة تمساح حوت عقرب عنكبوت".split()}  # لا رسم لها: لا نضع مكانها حيواناً آخر
+OPENS = re.compile(r"(انفتح|فُتح|فُتِح|يُفتح|ينفتح|انفتحت|فتح|فتحت|يفتح|تفتح)\s+(\S+\s+){0,1}(ال)?باب")
+def kinds(t):
+    """الحيوانات التي يسمّيها الكلام. «لم يرَ قط» نفي، وليست قطة."""
+    ws = words_of(t); return [k for k, w, _ in _has(ws, BEASTS) if not (k == "cat" and norm(w) == "قط" and re.search(r"(^|\s)(لم|لن|ما|لا)\s", t))]
+
+
+def animals(b):
+    """الحيوان المذكور هو الذي يظهر: لا قطة مكان الديك. وما يعود في القصة ولم يضعه المخرج يُضاف."""
+    C, F, N = b["characters"], [], {}
+    for i, s in enumerate(b["scenes"]):
+        for k in kinds(s["narration"]): N.setdefault(k, []).append(i)
+    if not N: return F
+    for c in C:
+        k = c["look"].get("kind")
+        if k in BEASTS and k not in N:
+            new = next((x for x in list(N) if not any(o["look"].get("kind") == x for o in C) and (x in kinds(c["name"]) or any(c["id"] in {a["id"] for a in b["scenes"][i].get("actors") or []} for i in N[x]))), None)
+            if new: F.append(f"«{c['name']}» صار {BEASTS[new].split()[0]} كما في النص"); c["look"]["kind"] = new; c["look"].pop("color", None); c["name"] = c["name"] if new in kinds(c["name"]) else BEASTS[new].split()[0]
+    if b.get("style") in ("stars", "history"): return F
+    for k, L in N.items():
+        if any(c["look"].get("kind") == k for c in C) or len(C) >= 11: continue
+        S = [b["scenes"][i] for i in L if b["scenes"][i]["type"] == "story" and not HEARD.search(b["scenes"][i]["narration"]) and not re.search(r"(الخارج|خارج|النافذة|الشارع)", b["scenes"][i]["narration"])]  # ما سُمع أو مرّ خلف النافذة لا يدخل الغرفة
+        if len(L) < 2 and not any(doer(ws, j) == k for s in S for ws in [words_of(s["narration"])] for j, w in enumerate(ws) if any(norm(w) in {norm(x) for x in v.split()} for v in VERB.values()) or COMES.search(w)): continue  # ذكر عابر أو تشبيه
+        if not S or any((s.get("outside") or {}).get("kind") == k for s in S): continue
+        C.append({"id": k, "name": BEASTS[k].split()[0], "voice": "m", "voiceName": "", "look": {**next((dict(c["look"]) for c in C if c["look"].get("kind") == "human"), {}), "kind": k, "scale": 1}}); C[-1]["look"].pop("color", None); F.append(f"النص يذكر «{BEASTS[k].split()[0]}» فأضفته إلى الشخصيات")
+        for s in S:
+            if len(s["actors"]) < 4: s["actors"].append({"id": k, "x": _free(s, 72, 22), "y": 0, "dir": "left", "emotion": "neutral", "actions": []})
+    return F
 CROWD = {norm(w) for w in "الناس الجنود الحراس الأطفال اللصوص الرجال النساء الجيش القطار الماء الدم الوقت".split()}
 NEG = {norm(w) for w in "لا لم لن ليس ليست بلا دون بدون".split()}
 HOUR = re.compile(r"(بعد|قبل|كل|منذ|خلال|نصف|لمدة|مدة|ربع|في)\s+(ال)?ساع(ة|ات)")
@@ -156,6 +185,7 @@ def gaps(b):
         if s["type"] not in ("story", "closeup"): continue
         miss = [w for n, w, _ in things(s) if n not in shown(s)]
         if miss: out.append(f"المشهد {i}: النص يذكر «{'» و«'.join(miss[:4])}» ولا يظهر في الصورة")
+        if bad := [w for w in words_of(s["narration"]) if re.sub(r"^(و|ف)?(بال|كال|لل|ال)?", "", norm(w)) in UNDRAWN]: out.append(f"المشهد {i}: لا رسم عندي لـ«{bad[0]}». اجعله مشهد image، أو غيّر الجملة إلى حيوان من القائمة، ولا تضع مكانه حيواناً آخر")
         if s["type"] == "story":
             no = [c for c in cast_in(s, b["characters"]) if c not in {a["id"] for a in s["actors"]}]
             if no: out.append(f"المشهد {i}: الشخصية {'، '.join(no)} مذكورة وغير موجودة")
@@ -176,7 +206,7 @@ def fit(b):
         if c["look"]["kind"] == "human" and n & {"ظل", "ظلال"}:
             c["look"]["kind"] = "shadow"; o = next((x for x in human if x is not c and x["look"]["kind"] == "human"), None); F.append(f"«{c['name']}» صار ظلاً حقيقياً")
             if o: c["look"].update({k: o["look"][k] for k in ("hairStyle", "outfit", "hat", "scale", "beard")})
-    if b.get("exact") is not True: F += people(b); human = [c for c in C if c["id"] != "narrator"]
+    if b.get("exact") is not True: F += people(b) + animals(b); human = [c for c in C if c["id"] != "narrator"]
     all_say = {n for s in b["scenes"] for n, _, _ in things(s)}
     for i, s in enumerate(b["scenes"], 1):
         t = s["narration"]; ws = words_of(t); hint = f"{t} {s.get('see', '')}"

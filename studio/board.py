@@ -18,13 +18,14 @@ HATS = "none hijab ghutra turban tarboosh cap crown helmet warrior".split()
 HAIRS = "short spiky long curly bun bald ponytail bob wavy braid".split()
 BEARDS = "none short long mustache".split()
 SKINS = "light medium tan brown dark".split()
-KINDS = "human cat dog bear deer wolf fox lion horse camel sheep cow elephant dino bird robot shadow puppet".split()
+KINDS = "human cat dog bear deer wolf fox lion horse camel sheep cow elephant rooster chicken rabbit mouse dino bird robot shadow puppet".split()
 TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map phone beforeafter countdown kinetic".split()
 PINS, FEEL = "photo note paper map".split(), "good bad plain".split()  # لوحة الأدلة، وبطاقة الفكرة الواحدة
 CLOSE = "lock watch telephone typewriter letter key camera footprints hook".split()
 SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane orbit dutch crash handheld".split()
 TRANS = "fade cut iris wipe flash whip zoom".split()
 TONES = "warm cold danger dream toxic".split()  # لون العالم: يفرّق بين الواقع والعالم الآخر
+DIACRITIC = re.compile(r"[\u064b-\u0652\u0640]")
 ASPECT = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
 STOCK = {"loaves": 24, "ledge": 4, "cheese": 1, "door": 1, "lit": 1, "key": 1, "bridge": 1, "blocks": 5, "frost": 1, "gold": 1}  # ما في المخبز، بعدده: يتغير على كلمة، ولا يظهر شيء من فراغ
 DEEP = {"souk", "chamber", "hall", "terrace", "bakery", "iceshop", "cottage", "glade", "riverside"}  # أماكن القصص القديمة، مرسومة بمنظور ثابت: لا تُولَّد لها صورة ولا تتغير بين اللقطات
@@ -329,6 +330,8 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
             cam = s["camera"] or [{"shot": ("medium" if any(a["id"] == s["speaker"] for a in s["actors"]) else ["wide", "medium", "wide", "medium"][i % 4]) if s["actors"] else "wide", "target": s["speaker"] if any(a["id"] == s["speaker"] for a in s["actors"]) else None, "move": "push"}]
             q["camera"] = [{**{k2: v2 for k2, v2 in z.items() if k2 not in ("on", "at") and v2 is not None}, "a": 0 if n == 0 else round(when(z, dur * n / len(cam)), 3)} for n, z in enumerate(cam)]
             q["props"] = [{k2: v2 for k2, v2 in p.items() if k2 not in ("on", "off", "fade")} | ({"fade": round(when({"on": p["fade"]}, dur * .4), 3)} if p.get("fade") else {}) | ({"off": round(when({"on": p["off"]}, dur * .5), 3)} if p.get("off") else {}) | ({"m": round(when(p, .2), 3), "mb": round(min(dur, when(p, .2) + max(3.2, dur * .8)), 3)} if "to" in p else {}) | ({} if "to" in p else {}) | ({"a": round(max(0, when(p, 0) - (.3 if p.get("drop") else 0)), 3)} if p.get("on") and "to" not in p else {}) for p in s["props"]]
+            if (m9 := match.OPENS.search(s["narration"])) and (d9 := next((p for p in q["props"] if p["name"] == "door" and not p.get("drop")), None)):  # «فُتح الباب»: يُرى الباب وهو يُفتح
+                d9["open"] = round(min(when({"on": m9[0].split()[0]}, dur * .4), max(.2, dur - 1)), 3); s["sfx"] = s["sfx"] + ([] if any(x["name"] == "door" for x in s["sfx"]) or "door" not in SFX else [{"name": "door", "at": d9["open"] / dur, "on": ""}])
             q["camera"] = match.cuts({**s, "actors": q["actors"], "props": q["props"], "camera": q["camera"]}, dur, [lead + T[j][1] + .08 for j in range(len(ws) - 1) if re.search(r"[.!؟?،؛:…]$", ws[j])] if T else [])
             if s.get("stock"): q["stock"] = {k9: [v9["a"], v9.get("b", v9["a"]), round(when(v9, dur * .5), 3)] for k9, v9 in s["stock"].items()}
             q["props"] = doors(q, bool(images.get(i)))
@@ -397,22 +400,48 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
         if images.get(i): q["bg"] = f"img{i}"
         if s.get("frames"): q["frames"] = s["frames"]
         if s.get("sprites"): q["sprites"] = [{**z, "a": round(when(z, dur * .3), 3)} for z in s["sprites"]]
-        keys = {j for x in s["key"] if (j := find_word(x, ws)) is not None}; n = 0
+        keys = {j for x in s["key"] if (j := find_word(x, ws)) is not None}
         lim = 19 if aspect == "9:16" else 28
         first = len(caps); tag = {"who": names[s["speaker"]][0], "c": names[s["speaker"]][1]} if s["speaker"] in names else {}
-        while n < len(ws):  # مجموعات من 2 إلى 4 كلمات تنتهي عند علامة وقف
-            m = n
-            while m < len(ws) - 1 and m - n < 3 and not re.search(r"[.!؟?،؛:…]$", ws[m]) and len(" ".join(ws[n:m + 2])) <= lim: m += 1
-            if m == len(ws) - 2 and len(" ".join(ws[n:])) <= lim + 3: m += 1
+        for n, m in phrases(ws, T, lim):
             a, z = t0 + lead + T[n][0] - .06, t0 + lead + T[m][1] + .22; nx = t0 + lead + T[m + 1][0] - .06 if m + 1 < len(ws) else t0 + dur - .1
-            caps.append({"a": round(max(0, a), 3), "b": round(nx if nx - z < .5 else z, 3), "w": [re.sub(r"[،؛:.]$", "", w) for w in ws[n:m + 1]], "s": [round(t0 + lead + T[j][0], 3) for j in range(n, m + 1)], "k": [j - n for j in range(n, m + 1) if j in keys], **tag}); n = m + 1
-        for x, y in zip(caps[first:], caps[first + 1:]):  # لا كلمة يتيمة وحدها
-            if len(y["w"]) == 1 and len(x["w"]) >= 3 and y["a"] - x["b"] < .15 and not re.search(r"[.!؟?]$", x["w"][-1]):
-                y["w"].insert(0, x["w"].pop()); t9 = x["s"].pop(); y["s"].insert(0, t9); m9 = len(x["w"]); y["k"] = [k + 1 for k in y["k"]] + ([0] if m9 in x["k"] else []); x["k"] = [k for k in x["k"] if k != m9]; x["b"] = y["a"] = round(t9 - .06, 3)
+            caps.append({"a": round(max(0, a), 3), "b": round(nx if nx - z < .9 else max(z, min(nx, a + 1.3)), 3), "w": [re.sub(r"[،؛:.]$", "", w) for w in ws[n:m + 1]], "s": [round(t0 + lead + T[j][0], 3) for j in range(n, m + 1)], "k": [j - n for j in range(n, m + 1) if j in keys], **tag})
         vox.append({"file": v.get("file"), "start": t0 + lead, "words": [[t0 + lead + a, t0 + lead + z] for a, z in T]}); scenes.append(q); t0 += dur
     if end: scenes.append({"type": "end", "start": round(t0, 4), "dur": 3.2, "transition": "fade", "sfx": [{"name": "bell", "a": .3, "gain": .35}], "noCaptions": True}); t0 += 3.2
     assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups)); th = cast.things(b) if pups or b["style"] == "stars" else {}; assets.update({"thing:" + n: f"/things/{n}.webp" for n in th})
     return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": {"stars": "cartoon", "history": "paper"}.get(b["style"], b["style"]), **({"engine": "history"} if b["style"] == "history" else {}), **({"world": True} if any(s["type"] == "map" for s in scenes) else {}), "puppets": {i: cast.meta(i) for i in pups}, "things": th, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
+
+
+TIED = {norm(w) for w in "على من في إلى عن مع ثم أن إن أنّ إنّ أو حتى لا لم لن ما كل بعض بين تحت فوق عند قبل بعد داخل خارج خلف أمام نحو حول مثل غير هذا هذه ذلك تلك الذي التي الذين كان كانت كانوا قد لقد هو هي هم يا أي بلا دون بدون حين عندما كلما لأن كأن لكن لكنه لكنها ليس ليست سوى إلا أكثر أقل أول آخر منذ خلال كما كيف ماذا لماذا متى هل حيث إذا لو أما فقد وقد".split()}
+def tie(a, b):
+    """كم يؤلم فصل الكلمتين المتجاورتين: حرف عن مجروره، ومضاف عن مضاف إليه، وموصوف عن صفته."""
+    x, y = norm(a), norm(b); al = lambda w: re.match(r"(وال|بال|فال|كال|لل|ال)\w{2}", w)
+    if x in TIED or re.sub(r"^[وف](?=\w{2})", "", x) in TIED: return 10
+    if re.search(r"[\u064b-\u064d]$|اً$|ًا$", a): return 2.5 if re.search(r"[\u064b-\u064d]$|اً$|ًا$", b) else 0
+    if al(x) and re.match(r"ال\w{2}", y): return 5
+    if not al(x) and re.match(r"ال\w{2}", y): return 5 if not re.match(r"^(و|ف)?[يتن]\w{2,}", x) else 2
+    return 1 if not al(x) and not al(y) else 0
+
+
+def phrases(ws, T, lim):
+    """يقسم الجملة إلى عبارات تُقرأ وحدها: من كلمتين إلى خمس في سطرين كحد أقصى، لا تنقطع في وسط المعنى ولا تمر أسرع من القراءة."""
+    out, n = [], 0
+    while n < len(ws):
+        e = n
+        while e < len(ws) - 1 and not re.search(r"[.!؟?،؛:…][\"»”)]*$", ws[e]): e += 1
+        best = {n: (0., None)}
+        for j in range(n + 1, e + 2):
+            for i in range(max(n, j - 6), j):
+                if i not in best: continue
+                k, ch = j - i, len(" ".join(DIACRITIC.sub("", w) for w in ws[i:j]))
+                if k > 1 and ch > lim * 1.75: continue
+                d = (T[j][0] if j < len(T) else T[j - 1][1] + .4) - T[i][0] if T else 1.5
+                c = best[i][0] + 1 + {1: 7 if e > n else 0, 2: 1.2, 3: 0, 4: 0, 5: 1.6, 6: 4}[k] + max(0, ch - lim) * .22 + max(0, 1 - d) * 7 + (tie(ws[j - 1], ws[j]) if j <= e else 0)
+                if j not in best or c < best[j][0]: best[j] = (c, i)
+        q, G = e + 1, []
+        while q != n: i = best[q][1]; G.insert(0, (i, q - 1)); q = i
+        out += G; n = e + 1
+    return out
 
 
 def np_ceil(t, beat):

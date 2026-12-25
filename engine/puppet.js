@@ -60,4 +60,4 @@ function puppet(A,x,v,t,run,env){const M=pupOf(A.L);if(!M){A.kind='human';A.L.pu
  else if(V.h>hy)part(hy-1,V.h,0,0);
  part(ny-1,hy+1,0,0);c.save();c.transform(1,0,-sway,1,sway*ny,0);c.drawImage(im,0,0,V.w,ny,0,0,V.w,ny);pupFace(q,V,em1,t,env,A,talk);c.restore()}c.restore();
  if(A.d.carry&&PROPS[A.d.carry]&&!['cheer','lie','book'].includes(n)){const b=['bread','coin','key','flower','cup','book','scroll','map','phone','star','heart','lantern','lamp'].includes(A.d.carry)?.62:.7;at(x+dir*V.w*z*.36,-PH*.27-lift-bob,0,b,()=>{RAW=raw;PROPS[A.d.carry](t);RAW=true});if(['lantern','lamp'].includes(A.d.carry))lit((x+dir*80)*A.s,-PH*.3*A.s,760*A.s,'#ffb35c',.95)}
- const mk={excl:'!',vein:'✦',sweat:'💧'}[em.mark];RAW=raw;if(TM.dim>.3)lit(x*A.s,-PH*.6*A.s,520*A.s,'#d5dcff',.3)}
+ const mk={excl:'!',vein:'✦',sweat:'💧'}[em.mark];RAW=raw;if(TM.dim>.3)lit(x*A.s,-PH*.6*A.s,520*A.s,'#ffe8cc',.42)}

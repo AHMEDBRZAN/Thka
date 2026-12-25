@@ -33,9 +33,10 @@ if ! command -v ffmpeg >/dev/null; then
   else echo "ثبّت ffmpeg ثم أعد التشغيل"; exit 1; fi
 fi
 [ -x .venv/bin/python ] || "$PY" -m venv .venv
-H=$(cksum requirements.txt | cut -d' ' -f1)
+H=$(cat requirements.txt run.sh | cksum | cut -d' ' -f1)
 if [ ! -f ".venv/.ok-$H" ]; then
   .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt
+  .venv/bin/python -m pip install -q --disable-pip-version-check 'onnxruntime>=1.18' || echo 'التشكيل المحلي غير متاح على هذا الجهاز؛ يكمل النظام بالعقول وحدها'
   .venv/bin/python -m studio setup
   touch ".venv/.ok-$H"
 fi

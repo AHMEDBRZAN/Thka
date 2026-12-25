@@ -33,7 +33,7 @@ def tale(b):
     """قصة من المكتبة: مشاهدها مكتوبة وجاهزة، فتذهب مباشرة إلى المراجعة أو الصنع."""
     t = b["tale"] if isinstance(b.get("tale"), dict) else {}; T = tales.every().get(str(t.get("id")))
     if not T: raise ApiError("هذه القصة غير موجودة", fatal=True)
-    N = len(T["parts"]); k = int(board.num(t.get("n"), 1, N, 1)); L, _ = tales.build(T, k - 1, style=b.get("style")); p = create({"board": L, "topic": f"{T['title']}\n{T['about']}", "aspect": b.get("aspect"), "style": L["style"], "voiceName": b.get("voiceName"), "voice": b.get("voice"), "images": b.get("images"), "music": T["music"], "dialect": "msa", "seconds": tales.secs(T["parts"][k - 1]), "script": ""})
+    N = len(T["parts"]); k = int(board.num(t.get("n"), 1, N, 1)); L, _ = tales.build(T, k - 1, style=b.get("style")); p = create({"board": L, "topic": f"{T['title']}\n{T['about']}", "aspect": b.get("aspect"), "style": L["style"], "voiceName": b.get("voiceName"), "voice": b.get("voice"), "images": b.get("images"), "q": b.get("q"), "music": T["music"], "dialect": "msa", "seconds": tales.secs(T["parts"][k - 1]), "script": ""})
     br = {**p["brief"], "tale": {"id": T["id"], "n": k, "of": N, "next": T["parts"][k]["title"] if k < N else ""}}; p["board"]["previewed"] = 1; p = patch(p["id"], brief=br, board=p["board"])
     return go(p["id"]) if b.get("make") is True else p
 
@@ -48,11 +48,13 @@ def next_part(pid):
     return create({**br, "script": "", "title": f"{S['title']} — الجزء {s['n'] + 1}: {S['parts'][s['n']]['title']}"[:90], "parts": s["of"]}, saga={**s, "n": s["n"] + 1, "next": S["parts"][s["n"] + 1]["title"] if s["n"] + 1 < s["of"] else ""})
 
 
+def qual(v): return str(v) if str(v) in ("1080", "1440", "2160") else ""
+
 def create(b, saga=None):
     script = re.sub(r"[<>]", "", str(b.get("script") or "")).strip()[:20000]; br = {"topic": board.text(b.get("topic"), 1500), "script": script, "notes": board.text(b.get("notes"), 1500), "style": b.get("style") if b.get("style") in board.STYLES else "", "aspect": b.get("aspect") if b.get("aspect") in board.ASPECT else "9:16",
           "seconds": int(board.num(b.get("seconds"), 20, 900, 60)), "dialect": b.get("dialect") if b.get("dialect") in director.DIALECT else config.settings()["channel"]["dialect"], "approve": b.get("approve", True) is not False, "images": b.get("images") if b.get("images") in ("auto", "code", "ai") else "auto",
           "voice": b.get("voice") if b.get("voice") in ("auto", *voices.ORDER, "none", "user") else "auto", "voiceName": b.get("voiceName") if b.get("voiceName") in voices.every() else config.settings()["voice"]["name"], "music": b.get("music") if b.get("music") in (*audio.MOODS, "none") else "",
-          "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "parts": int(board.num(b.get("parts"), 1, 6, 1)), "title": board.text(b.get("title"), 90), "kit": b.get("kit") if b.get("kit") in director.KITS else ""}
+          "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "q": qual(b.get("q")), "parts": int(board.num(b.get("parts"), 1, 6, 1)), "title": board.text(b.get("title"), 90), "kit": b.get("kit") if b.get("kit") in director.KITS else ""}
     if isinstance(b.get("book"), str):
         k = books.get(b["book"]); br.update(book=k, topic=f"{k['title']}: {k['about']}", title=br["title"] or k["title"], script="") if k else None; script = ""
     elif saga and isinstance(b.get("book"), dict): br["book"] = b["book"]  # الجزء التالي من الحكاية نفسها
@@ -79,7 +81,7 @@ def go(pid, step="make", **br):
     if step == "plan" and (t := p["brief"].get("tale")) and t["id"] in tales.every():  # «من الصفر» لقصة المكتبة يعني نصها الأصلي
         L = tales.build(tales.every()[t["id"]], t["n"] - 1, style=p["brief"].get("style"))[0]; return patch(pid, board=L, title=L["title"], status="review", stage="رجع نص القصة الأصلي", error="", progress=0)
     if step == "review" and not (p.get("out") and (folder(pid) / "film.json").exists()): raise ApiError("هذا الفيديو صُنع قبل إضافة المدققين. اضغط «اصنع نسخة جديدة» ليدققوها", fatal=True)
-    allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0, step=step, resumed=0, crashed=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
+    allow = {"draft": bool, "voice": str, "voiceName": str, "recording": str, "track": str, "images": str, "music": str, "q": qual}; p["brief"].update({k: allow[k](v) for k, v in br.items() if k in allow}); p.update(status="queued", stage="في الطابور", error="", progress=0, step=step, resumed=0, crashed=0); save(p); (folder(pid) / "stop").unlink(missing_ok=True); Q.put((pid, step)); return p
 def stop(pid):
     p = load(pid); (folder(pid) / "stop").touch()
     if p["status"] == "queued": patch(pid, status="stopped", stage="أُوقف")
@@ -214,7 +216,7 @@ class Job:
         orig = b; seen = False; mended = []; tries = 0; left = []
         while True:
             b = copy.deepcopy(orig); S = b["scenes"]; V2 = list(V); imgs, cr = self.art(b, br, V2, w, conf, W, H, pal)
-            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")} | ({"next": "الجزء القادم: " + n9} if (n9 := (br.get("tale") or br.get("saga") or {}).get("next")) else {}) | ({"source": books.credit(br["book"])} if br.get("book") else {}), palette=pal, images=imgs, quality=540 if br["draft"] else int(conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b); film["horizon"] = {f"img{i}": c["hz"] for i, c in cr.items() if c.get("hz")}
+            film, vox = board.compile(b, V2, aspect=br["aspect"], fps=24 if br["draft"] else conf["render"]["fps"], brand={k: conf["channel"][k] for k in ("name", "tagline", "cta", "mark")} | ({"next": "الجزء القادم: " + n9} if (n9 := (br.get("tale") or br.get("saga") or {}).get("next")) else {}) | ({"source": books.credit(br["book"])} if br.get("book") else {}), palette=pal, images=imgs, quality=540 if br["draft"] else int(br.get("q") or conf["render"]["quality"]), beat=beat); film["env"] = env(vox, film["dur"], b); film["horizon"] = {f"img{i}": c["hz"] for i, c in cr.items() if c.get("hz")}
             with render.Stage(film, self.dir) as st:
                 st.shot(min(1, film["dur"] / 2)); steps = st.steps()
                 if st.errors: raise RuntimeError("خطأ في الرسم: " + st.errors[0])
@@ -275,7 +277,7 @@ class Job:
         pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix)
         indoor = sp[0] in board.INDOOR and bool({"door", "opendoor"} & set(pr9)) and not old
         if indoor: pr9 = [p for p in pr9 if p not in ("door", "opendoor")]  # الباب يُرسم داخل الصورة على جدارها، ولا نضع فوقها باباً في الوسط
-        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9, old) + (", one closed wooden door set into the side wall" if indoor else ""); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else [])).encode()).hexdigest()[:14], pr9, desc, rr
+        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9, old) + (", one closed wooden door set into the side wall" if indoor else ""); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else []) + (["hq"] if images.strong() else [])).encode()).hexdigest()[:14], pr9, desc, rr
 
     def kin(self, br, style):
         """خلفيات جاهزة من أجزاء القصة نفسها: البيت يبقى البيت نفسه، ولا تُصرف حصة الصور مرتين."""
@@ -291,9 +293,33 @@ class Job:
                     if c and c.get("ok") and f.exists(): out.append((sp, desc, f, c)); break
         return out
 
+    def paint(self, b, br, w):
+        """قبل أن تُرتب المشاهد: كل الرسامين يعملون معاً على الصور الناقصة. ما تعثّر يكمله art واحدة واحدة."""
+        S, mode, J = b["scenes"], br["images"], []
+        if mode == "code" or not images.painters(): return
+        have = lambda k: (w / f"{k}.jpg").exists() and (w / f"{k}.json").exists()
+        for s in S:
+            if s["type"] in ("image", "newspaper") and s.get("image") and not s.get("media") and not s["image"]["real"]:
+                q = s["image"]; k = self.pic(s, br, b["style"])
+                if not have("i_" + k): J.append(dict(prompt=q["prompt"], out=w / f"i_{k}.jpg", asp=br["aspect"], style=b["style"], query=q["query"] or q["prompt"], seed=zlib.crc32(k.encode()) % 2 ** 31))
+        P = {} if b["style"] in board.PLAIN or (b["style"] == "stars" and mode != "ai") else self.spots(S)
+        if mode != "ai": P = {sp: ix for sp, ix in P.items() if sp[0] not in board.DEEP and not (sp[0] in board.INDOOR and any(S[i].get("outside") for i in ix))}
+        near = {x[0][0] for x in self.kin(br, b["style"])}; P = {sp: ix for sp, ix in P.items() if sp[0] not in near}  # مكان رُسم في جزء سابق يُستعار ولا يُعاد
+        R = [x for sp, ix in P.items() if not have((x := self.spot(S, ix, sp, 0, br, b["style"]))[1])] if len(P) > 1 else []; ref = None
+        if R and not any(have(self.spot(S, ix, sp, t, br, b["style"])[1]) for sp, ix in P.items() for t in range(4)):  # أول خلفية وحدها، وعليها يقيس البقية أسلوبهم
+            pr, k = R.pop(0)[:2]; c = images.get(pr, w / f"{k}.jpg", asp=br["aspect"], style=b["style"], seed=zlib.crc32(k[2:].encode()) % 2 ** 31, log=self.log)
+            if not c: R = []
+            else: config.write_json(w / f"{k}.json", c); ref = w / f"{k}.jpg"
+        if len(R) + len(J) < 2: return
+        J += [dict(prompt=x[0], out=w / f"{x[1]}.jpg", asp=br["aspect"], style=b["style"], ref=ref, seed=zlib.crc32(x[1][2:].encode()) % 2 ** 31) for x in R]
+        self.tick(f"الرسامون يعملون معاً على {len(J)} صور", .16); images.together(J, self.log)
+
+    @staticmethod
+    def pic(s, br, style): return hashlib.sha1(json.dumps([s["image"], br["aspect"], style] + ([s["reroll"]] if s.get("reroll") else []) + (["hq"] if images.strong() else [])).encode()).hexdigest()[:14]
+
     def art(self, b, br, V, w, conf, W, H, pal):
         """صور ومقاطع وخلفيات المشاهد. كلها محفوظة، فإعادة النداء سريعة."""
-        S = b["scenes"]; cr = {}; imgs = {}; keyed = bool((config.key("cloudflare") and config.key("cloudflare_account")) or config.key("pollinations") or config.key("huggingface") or conf["images"]["local_url"]); ref = None; mode = br["images"]
+        images.STRONG.on = int(br.get("q") or conf["render"]["quality"]) > 1080 and not br["draft"]; S = b["scenes"]; self.paint(b, br, w); cr = {}; imgs = {}; keyed = bool((config.key("cloudflare") and config.key("cloudflare_account")) or config.key("pollinations") or config.key("huggingface") or conf["images"]["local_url"]); ref = None; mode = br["images"]
         for i, s in enumerate(S):
             self.tick(f"أجهّز الصور والمقاطع {i + 1}/{len(S)}", .15 + .15 * i / len(S)); m = inputs.get(s.get("media", "")) if s.get("media") else None
             if m and m["kind"] == "image": shutil.copy(m["path"], w / f"img{i}.jpg"); imgs[i] = f"/p/work/img{i}.jpg"; s["type"] = "image" if s["type"] == "clip" else s["type"]
@@ -303,7 +329,7 @@ class Job:
                 try: f = engines.scene(s["type"], s, w / f"eng{i}", max(4, V[i]["dur"] + .8), pal, (W, H), str(config.font_file(True) or "")); self.clip(s, i, f, 0, V, W, H, None); self.log(f"مشهد {i + 1}: رُسم بـ {s['type']}")
                 except (ApiError, subprocess.SubprocessError, OSError, KeyError) as e: self.log(f"مشهد {i + 1}: {e}؛ استعملت بطاقة مرسومة"); s["type"] = "title"; s["text"] = s.get("text") or s.get("expression") or b["title"]; s.setdefault("sub", "")
             elif s["type"] in ("image", "newspaper") and s.get("image") and mode != "code":
-                q = s["image"]; k = hashlib.sha1(json.dumps([q, br["aspect"], b["style"]] + ([s["reroll"]] if s.get("reroll") else [])).encode()).hexdigest()[:14]; f = w / f"i_{k}.jpg"; c = config.read_json(w / f"i_{k}.json")
+                q = s["image"]; k = self.pic(s, br, b["style"]); f = w / f"i_{k}.jpg"; c = config.read_json(w / f"i_{k}.json")
                 if not (c and f.exists()): c = images.get(q["prompt"], f, asp=br["aspect"], style=b["style"], real=q["real"], query=q["query"] or q["prompt"], seed=zlib.crc32(k.encode()) % 2 ** 31, log=self.log); c and config.write_json(w / f"i_{k}.json", c)
                 if c: imgs[i] = f"/p/work/{f.name}"; cr[i] = c
                 elif s["type"] == "image" and b["style"] != "documentary":  # لا صورة: ارسم ما تقوله الجملة بدل شاشة فارغة

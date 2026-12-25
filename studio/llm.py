@@ -23,7 +23,7 @@ def available(role=""):
     s = config.settings()["llm"]; out = []
     for p in s["order"]:
         if p == "cloudflare" and config.key("cloudflare") and config.key("cloudflare_account"): out.append(p)
-        elif p in ("gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface") and config.key(p): out.append(p)
+        elif p in ("gemini", "groq", "openrouter", "zai", "requesty", "sambanova", "pollinations", "huggingface") and config.key(p): out.append(p)
         elif p == "ollama" and _ollama(s["ollama_url"]): out.append(p)
     if config.key("anthropic"):  # أولاً في كل شيء، أو للمدققين فقط، أو احتياطي
         w = s.get("claude", "first")
@@ -111,7 +111,7 @@ def line(order, s, light, images):
         if p == "cloudflare" and images: names = VISION if all(m.startswith("image/") for m, _ in images) else []
         if p == "zai" and images: names = ["glm-4.6v-flash"] if all(m.startswith("image/") for m, _ in images) else []
         if p == "requesty" and images: names = [m for m in names if "gemma" in m] if all(m.startswith("image/") for m, _ in images) else []
-        if p in ("pollinations", "huggingface") and images: names = []
+        if p in ("pollinations", "huggingface", "sambanova") and images: names = []
         if p == "openrouter" and images: names = [m for m in names if "-vl" in m or m == "openrouter/free"] if all(m.startswith("image/") for m, _ in images) else []
         if p == "gemini" and all("404" in COOL.why.get(f"llm:{p}:{m}", "") for m in names): names = _newest()
         out += [(p, m) for m in names]
@@ -119,7 +119,7 @@ def line(order, s, light, images):
     def rank(x):
         """العقل الجاهز القوي أولاً، ثم الخفيف السريع، ثم OpenRouter المزدحم في الآخر. ومن تأخر قبل قليل يؤخَّر."""
         p, m = x; weak = bool(WEAK.search(m)); t = COOL.slow.get(f"{p}:{m}", 0)
-        return (p != "claude", net.time.time() - t < 1800, p in ("openrouter", "pollinations", "huggingface"), 0 if images else weak != light, pos[x])
+        return (p != "claude", net.time.time() - t < 1800, p in ("openrouter", "pollinations", "huggingface", "sambanova"), 0 if images else weak != light, pos[x])
     return sorted(out, key=rank)
 
 
@@ -137,6 +137,7 @@ def one(p, model, system, user, *, js=False, images=(), temp=.8):
                     if n == 2 or e.status != 429 or not re.search(r"130[25]", str(e)): raise
                     net.nap(4)
     if p == "requesty": return _openai("https://router.requesty.ai/v1", config.key(p), "Requesty", *a, {"max_tokens": 16000})
+    if p == "sambanova": return _openai("https://api.sambanova.ai/v1", config.key(p), "SambaNova", *a, {"max_tokens": 7000})
     if p == "pollinations": return _openai("https://gen.pollinations.ai/v1", config.key(p), "Pollinations", *a)
     if p == "huggingface": return _openai("https://router.huggingface.co/v1", config.key(p), "Hugging Face", *a)
     if p == "openrouter": return _openai("https://openrouter.ai/api/v1", config.key(p), "OpenRouter", *a)

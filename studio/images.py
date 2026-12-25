@@ -1,6 +1,6 @@
 """الصور: مولّدات مجانية بالتتابع، ثم صور مرخّصة، والرسم بالكود يبقى الضمان الأخير."""
 from __future__ import annotations
-import base64, hashlib, io, pathlib, random, re, time, urllib.parse
+import base64, concurrent.futures as cf, hashlib, io, pathlib, random, re, threading, time, urllib.parse
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from . import config, net
 from .net import ApiError, COOL
@@ -82,16 +82,25 @@ def _size(asp, area):
 def _b64(s): return base64.b64decode(s.split(",", 1)[-1])
 
 
+STRONG = threading.local()  # مشهد يُرسم الآن بالدقة القوية
+def strong(): return getattr(STRONG, "on", False)
+
+
 def cloudflare(prompt, asp, seed, ref):
     acc, tok = config.key("cloudflare_account"), config.key("cloudflare")
     if not (acc and tok): return None
     base = f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/"; h = {"Authorization": "Bearer " + tok}
     w, hh = _size(asp, 1024 * 1024)
+    big = strong() and COOL.ready("img:klein9")
     try:  # FLUX.2 يقبل صورة مرجعية فتبقى الشخصية ثابتة بين المشاهد
         f = {"prompt": (None, prompt[:2000]), "width": (None, str(w)), "height": (None, str(hh)), "seed": (None, str(seed))}
         if ref:
             im = Image.open(ref).convert("RGB"); im.thumbnail((500, 500)); b = io.BytesIO(); im.save(b, "JPEG", quality=92)
             f["input_image_0"] = ("ref.jpg", b.getvalue(), "image/jpeg")
+        if big:  # الرسام الأقوى: حصته اليومية نحو سبع صور، ثم نعود إلى الرسام المعتاد
+            try:
+                if s := (lambda j: (j.get("result") or j).get("image"))(net.call("POST", base + "@cf/black-forest-labs/flux-2-klein-9b", "Cloudflare القوي", headers=dict(h), files=dict(f), tries=1, timeout=150).json()): return _b64(s), "FLUX.2 klein 9B عبر Cloudflare Workers AI", "شروط نموذج FLUX"
+            except ApiError as e: COOL.fail("img:klein9", e)
         r = net.call("POST", base + "@cf/black-forest-labs/flux-2-klein-4b", "Cloudflare", headers=dict(h), files=f, tries=2, timeout=120).json()
     except ApiError as e:
         if e.status in (401, 402, 403, 429): raise
@@ -191,10 +200,10 @@ def judge(data):
 
 def polish(im, style, asp="16:9", real=False):
     """معالجة كل صورة قبل دخولها الفيديو: قص للمقاس، تكبير، توازن ضوء، حدة، ثم لمسة تطابق الأسلوب."""
-    W, H = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}[asp]; r = max(W / im.width, H / im.height) * 1.12
+    W, H = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}[asp]; k9 = 1.5 if strong() else 1; W, H = int(W * k9), int(H * k9); r = max(W / im.width, H / im.height) * 1.12
     if real and min(W / im.width, H / im.height) * im.width < W * .72: r = min(r, 1)  # صورة أرشيفية بشكل مختلف: لا تُقص
     if r > 1: im = im.resize((round(im.width * min(r, 2.4)), round(im.height * min(r, 2.4))), Image.LANCZOS)
-    im.thumbnail((2400, 2400), Image.LANCZOS)
+    im.thumbnail((int(2400 * k9),) * 2, Image.LANCZOS)
     if real and style == "documentary": return im.filter(ImageFilter.UnsharpMask(1.6, 60, 3))
     im = Image.blend(im, ImageOps.autocontrast(im, cutoff=(.4, .4), preserve_tone=True), .6)
     E = ImageEnhance
@@ -208,11 +217,12 @@ def polish(im, style, asp="16:9", real=False):
     return im if style == "clay" else im.filter(ImageFilter.UnsharpMask(2, 70, 3))
 
 
-def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=None, ref=None, log=print):
+def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=None, ref=None, first="", log=print):
     """يعيد وصف المصدر أو None إن فشل الجميع (فيُرسم المشهد بالكود)."""
     seed = seed if seed is not None else random.randrange(1, 2 ** 31); out = pathlib.Path(out)
     order = ["local"] + [p for p in config.settings()["images"]["order"] if p in PROVIDERS]
     order = [p for p in order if p in REAL] + ([] if real == "only" else [p for p in order if p not in REAL]) if real else [p for p in order if p not in REAL]
+    if first in order: order.remove(first); order.insert(0, first)  # كل رسام يبدأ من خدمة مختلفة حين يرسمون معاً
     full = f"{prompt}. {STYLE_PROMPT.get(style, '')}. No text, no letters, no watermark."
     for p in order:
         if not COOL.ready("img:" + p): continue
@@ -229,3 +239,23 @@ def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=
             except (KeyError, ValueError, TypeError, OSError) as e:
                 log(f"{p}: رد غير متوقع ({type(e).__name__})"); break
     return None
+
+
+def painters():
+    """الرسامون الجاهزون الآن من عائلة واحدة (FLUX)، حتى لا يختلف الأسلوب بين خلفية وأخرى."""
+    k = {"cloudflare": config.key("cloudflare") and config.key("cloudflare_account"), "pollinations": config.key("pollinations"), "huggingface": config.key("huggingface"), "local": config.settings()["images"].get("local_url")}
+    return [p for p in ("local", *config.settings()["images"]["order"]) if k.get(p) and COOL.ready("img:" + p)]
+
+
+def together(jobs, log=print, tick=None):
+    """يرسم عدة صور في الوقت نفسه: jobs قائمة من معاملات get. كل صورة تُحفظ مع بطاقتها، ومن تعثّر يُعاد لاحقاً وحده."""
+    P = painters(); n = min(len(jobs), max(1, int(config.settings()["images"].get("painters") or 3)), 6)
+    if not P or n < 2: return 0
+    stop, on, done = getattr(net.LOCAL, "cancel", None), strong(), [0]
+    def go(x):
+        i, j = x; net.LOCAL.cancel = stop; STRONG.on = on; j = dict(j); f = pathlib.Path(j.pop("out")); pr = j.pop("prompt")
+        c = get(pr, f, first=P[i % len(P)], log=log, **j)
+        if c: config.write_json(f.with_suffix(".json"), c); done[0] += 1
+        tick and tick(done[0]); return bool(c)
+    with cf.ThreadPoolExecutor(n) as ex: F = [ex.submit(go, x) for x in enumerate(jobs)]; R = [f.result() for f in F]
+    log(f"رسم {len(P)} {'رسامين' if len(P) > 1 else 'رسام'} {sum(R)} من {len(R)} صور معاً"); return sum(R)

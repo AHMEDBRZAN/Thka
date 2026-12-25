@@ -203,8 +203,8 @@ def measured(b, film, qa, who):
 
 def listen(path, b, film, log=print):
     """يفرّغ صوت الفيديو كلمة كلمة ويقارنه بنص كل مشهد: هل سُمع ما كُتب؟"""
-    if not config.key("groq") or not net.COOL.ready("sync"): return []
-    try: W = voice.transcribe(path)[1]
+    if not voice.ears(): return []
+    try: W = voice.hear(path) or []
     except (ApiError, subprocess.SubprocessError, OSError) as e: log(f"مطابقة الصوت بالنص: {str(e)[:120]}"); return []
     out, n, ok = [], 0, 0
     for i, s in enumerate(b["scenes"], 1):

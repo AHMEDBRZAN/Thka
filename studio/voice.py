@@ -204,6 +204,87 @@ def eleven(text, name, style=""):
     r = net.call("POST", f"https://api.elevenlabs.io/v1/text-to-speech/{name}", "ElevenLabs", headers={"xi-api-key": config.key("eleven")}, timeout=150, params={"output_format": "mp3_44100_128"}, json={"text": text, "model_id": "eleven_multilingual_v2"}); return _wav(r.content), []
 
 
+def hear_cloudflare(data, lang="ar"):
+    """سمّاعة احتياطية حين ينشغل Groq: النموذج نفسه عند Cloudflare."""
+    r = net.call("POST", f"https://api.cloudflare.com/client/v4/accounts/{config.key('cloudflare_account')}/ai/run/@cf/openai/whisper-large-v3-turbo", "Cloudflare Whisper", headers={"Authorization": "Bearer " + config.key("cloudflare")}, timeout=150, tries=2, json={"audio": base64.b64encode(data).decode(), "language": lang, "task": "transcribe"}).json(); r = r.get("result") or r
+    return r.get("text", ""), [{"w": w.get("word", ""), "a": float(w["start"]), "b": float(w["end"])} for s in r.get("segments") or [] for w in s.get("words") or []]
+
+
+EAR = {"at": 0.}
+def ears(): return [k for k, on in (("groq", config.key("groq") and COOL.ready("sync")), ("cloudflare", config.key("cloudflare") and config.key("cloudflare_account") and COOL.ready("sync:cf"))) if on]
+
+
+def hear(path):
+    """يسمع مقطعاً بأول سمّاعة جاهزة: [(كلمة، بداية، نهاية)]. يعيد None إن لم تتوفر واحدة."""
+    for k in ears():
+        try:
+            if k == "groq":
+                w = EAR["at"] + 3.1 - time.monotonic(); w > 0 and net.nap(w); EAR["at"] = time.monotonic(); return transcribe(path)[1]  # عشرون طلباً في الدقيقة
+            with tempfile.TemporaryDirectory() as d:
+                f = pathlib.Path(d) / "a.mp3"; subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", str(f)], check=True); return hear_cloudflare(f.read_bytes())[1]
+        except (ApiError, KeyError, ValueError, TypeError, subprocess.SubprocessError) as er: COOL.fail("sync" if k == "groq" else "sync:cf", er if isinstance(er, ApiError) else ApiError(str(er)))
+    return None
+
+
+NUM = re.compile(r"\d")
+def loose(w):
+    """صورة الكلمة للأذن: ما تتشابه كتابته ولا يختلف نطقه لا يُعد خطأ."""
+    w = re.sub(r"^(و|ف)(?=\w{3})", "", norm(w)); return re.sub(r"[اويه]$", "", w).replace("ا", "")
+
+
+def misread(text, heard):
+    """الكلمات التي قالها الصوت الآلي غير ما كُتب. لا يُتهم إلا ما سُمع جاراه صحيحين، فالسمّاعة تخطئ أيضاً."""
+    ws = words_of(text); A, B = [norm(w) for w in ws], [norm(h["w"]) for h in heard]; B = [b for b in B if b]; bad = []
+    if len(A) < 3 or not B: return []
+    for op, i, j, k, l in difflib.SequenceMatcher(None, A, B, autojunk=False).get_opcodes():
+        if op == "equal" or op == "insert" or j - i > 2: continue
+        got = "".join(B[k:l])
+        for n in range(i, j):
+            if len(A[n]) < 3 or NUM.search(A[n]) or NUM.search(got): continue
+            r = max([difflib.SequenceMatcher(None, loose(ws[n]), loose(b)).ratio() for b in B[k:l]] + [difflib.SequenceMatcher(None, "".join(loose(x) for x in ws[i:j]), "".join(loose(b) for b in B[k:l])).ratio()] or [0])
+            if r < .8: bad.append(n)
+    return bad if len(bad) <= max(2, len(A) * .3) else []  # أكثر الجملة مختلف: السمّاعة هي المخطئة
+
+
+def _shape(text, bad, how):
+    """يكتب الكلمات المغلوطة بتشكيل يحسم نطقها، والبقية كما هي."""
+    from . import tashkeel
+    ws = words_of(text); T = dict(enumerate(b for _, b in tashkeel.words(text))) if tashkeel.ready() else {}
+    if how == 2 or not T:
+        from . import llm
+        try:
+            j = llm.ask("أنت مدقق نطق عربي. أعد JSON فقط.", f"صوت آلي أخطأ في نطق هذه الكلمات داخل الجملة. الجملة: «{text}». الكلمات: {', '.join(ws[n] for n in bad)}. اكتب كل كلمة بتشكيلها الكامل الصحيح في هذا السياق، بحروفها نفسها دون تغيير. الشكل: {{\"words\":{{\"الكلمة\":\"الكلمة مشكولة\"}}}}", js=True, light=True, temp=0, total=45)
+            for n in bad:
+                v = next((str(v) for k, v in (j.get("words") or {}).items() if norm(k) == norm(ws[n])), "")
+                if v and norm(v) == norm(ws[n]) and DIAC.search(v): T[n] = v
+        except (ApiError, AttributeError): pass
+    out = [T.get(n, w) if n in bad else w for n, w in enumerate(ws)]
+    return " ".join(out) if out != ws else ""
+
+
+def proofhear(v, text, make, log=print, most=2):
+    """يسمع التسجيل، ويعيد قول الجملة حين ينطق كلمة خطأ. يبقى الأفضل، وما صح نطقه يُحفظ لكل الفيديوهات القادمة. يعيد (الصوت، النص المنطوق، الكلمات المصححة، ما بقي)."""
+    from . import memory
+    h = v.pop("heard", None) or hear(v["file"]); bad = misread(text, h or [])
+    if not bad: return v, text, [], []
+    ws = words_of(text); first = [ws[n] for n in bad]; best = (len(bad), v, text, bad)
+    for how in range(1, most + 1):
+        t = _shape(text, best[3], how)
+        if not t or t == best[2]: continue
+        try: v2 = make(t)
+        except ApiError as er: log(str(er)); break
+        h = v2.pop("heard", None) or hear(v2["file"])
+        if h is None: break
+        b2 = misread(t, h)
+        if len(b2) < best[0]: best = (len(b2), v2, t, b2)
+        if not best[0]: break
+    fixed = [w for n, w in zip(bad, first) if n not in best[3]]
+    if best[1] is not v and fixed:
+        T = words_of(best[2]); memory.spell(" ".join(ws[n] for n in bad if n not in best[3]), " ".join(T[n] for n in bad if n not in best[3]))
+        log("نطق خاطئ صححته قبل التركيب: " + "، ".join(T[n] for n in bad if n not in best[3]))
+    return best[1], best[2], fixed, [ws[n] for n in best[3]]
+
+
 def transcribe(path, lang="ar"):
     """تفريغ مع توقيت كل كلمة عبر Groq Whisper."""
     if not config.key("groq"): raise ApiError("أضف مفتاح Groq المجاني لمزامنة دقيقة", fatal=True)
@@ -239,12 +320,13 @@ def one(text, out, name, *, rate="+0%", pitch="+0Hz", style="", dialect="msa", s
     d = len(y) / SR
     if d < .15 * len(ws) ** .5 or np.abs(y).max() < .01: raise ApiError(f"{e}: صوت فارغ")
     save(out, y); T = align(ws, heard, d)[0] if heard else None
+    hd = None
     if T is None and config.key("groq") and COOL.ready("sync"):  # توقيت حقيقي لكل كلمة بدل التقدير
         try:
-            t9, hit = align(ws, transcribe(out)[1], d)
+            hd = transcribe(out)[1]; t9, hit = align(ws, [dict(h) for h in hd], d)
             if hit >= .5: T = t9
         except ApiError as er: COOL.fail("sync", er)
-    return {"file": str(out), "dur": d, "words": T or spread(ws, y), "engine": e, "voice": name}
+    return {"file": str(out), "dur": d, "words": T or spread(ws, y), "engine": e, "voice": name, **({"heard": hd} if hd else {})}
 
 
 def tempo(x, k):
@@ -276,7 +358,7 @@ def speak(text, out, *, engine="auto", name="auto", rate="+0%", gender=None, pit
 def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dialect="msa", mood=None, log=print, tick=None):
     """كل أسطر الفيديو بخدمة واحدة من أوله إلى آخره. إن نفد حدها في المنتصف أعيد الفيديو كله بالتالية، فلا يتبدل صوت الراوي."""
     from . import cast, memory
-    folder = pathlib.Path(folder); C = {c["id"]: c for c in chars}; best = []
+    folder = pathlib.Path(folder); C = {c["id"]: c for c in chars}; best = []; check = dialect == "msa" and config.settings()["hear"]["auto"]; fixed, left, n9 = 0, [], 0
     for e in voices.chain(want, engine):
         if not COOL.ready("tts:" + e): continue
         nar = voices.narrator(e, want); who = voices.cast(e, chars, nar); ton = voices.tints(who, nar, chars); out = []
@@ -288,9 +370,15 @@ def film(lines, folder, *, want="auto", engine="auto", rate="+0%", chars=(), dia
             st = voices.style(dialect, emotion=l.get("emotion"), mood=mood, look=look, narrator=not c, first=i == 0); sm = ton[c["id"]] if c else 0; rt = voices.pace(rate, l.get("emotion")) if c and e != "gemini" else rate
             key = hashlib.sha1(json.dumps([t, nm, rt, st if e == "gemini" else sm if e == "edge" else [sm, dialect] if e == "hamsa" else sm or ""] + ([l["take"]] if l.get("take") else []), ensure_ascii=False).encode()).hexdigest()[:14]; f = folder / f"v_{key}.wav"; v = config.read_json(folder / f"v_{key}.json")
             if not v or not f.exists():
-                try: v = one(t, f, nm, rate=rt, style=st, dialect=dialect, semi=sm, log=log); config.write_json(folder / f"v_{key}.json", v)
+                make = lambda t9, f=f, nm=nm, rt=rt, st=st, sm=sm: one(t9, f.with_name(f"{f.stem}_{hashlib.sha1(t9.encode()).hexdigest()[:6]}.wav"), nm, rate=rt, style=st, dialect=dialect, semi=sm, log=log)
+                try: v = one(t, f, nm, rate=rt, style=st, dialect=dialect, semi=sm, log=log)
                 except ApiError as er: log(f"{voices.INFO[e][0]}: {er}"); COOL.fail("tts:" + e, er); break
+                if check and ears() and len(words_of(t)) > 2:
+                    try: v, _, ok, no = proofhear(v, t, make, log); fixed += len(ok); left += no; n9 += 1
+                    except ApiError as er: log(str(er))
+                config.write_json(folder / f"v_{key}.json", v)
             out.append(v)
+        if len(out) == len(lines) and n9: log(f"سمعت {n9} جملة بعد تسجيلها: صححت نطق {fixed} كلمة" + (f"، وبقيت تحتاج أذنك: {'، '.join(dict.fromkeys(left))}"[:160] if left else ""))
         if len(out) == len(lines): log(f"الصوت: {voices.INFO[e][0]} — {voices.every().get(nar, nar)}" ); said = {l.get("speaker") for l in lines}; [log("صوت " + C[i].get("name", i) + ": " + voices.every().get(v, v)) for i, v in who.items() if i in said]; return out
         if len([v for v in out if v["file"]]) > len([v for v in best if v["file"]]): best = out
         log("سأسجل الفيديو كله بصوت آخر حتى لا يتبدل الصوت في المنتصف")

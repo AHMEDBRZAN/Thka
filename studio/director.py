@@ -282,9 +282,19 @@ def faithful(br, j, chk, log):
     except ApiError as e: log(f"لم أستطع مطابقة السيناريو بالكتاب، فراجع النهاية بنفسك: {e}"); return j
 
 
+PAD = [(r"(دخل|يدخل|تدخل|ادخل|دخلت|ندخل|ادخلي|ادخلوا)( \S+)? إلى الداخل", r"\1\2"), (r"(خرج|يخرج|تخرج|اخرج|خرجت|نخرج)( \S+)? إلى الخارج", r"\1\2"), (r"(صعد|يصعد|تصعد|صعدت|ارتفع|يرتفع)( \S+)? إلى (الأعلى|الاعلى|فوق)", r"\1\2"), (r"(نزل|ينزل|تنزل|نزلت|هبط|يهبط)( \S+)? إلى الأسفل", r"\1\2"), (r"(عاد|رجع|يعود|يرجع|عادت|رجعت)( \S+)? مرة أخرى مجدداً", r"\1\2 مجدداً")]
+def unpad(t):
+    """يحذف الحشو الذي لا يضيف معنى: «ادخل إلى الداخل» تكفيها «ادخل»."""
+    for a, b in PAD: t = re.sub(a, b, t)
+    return t
+
+
 def proof(scr, log):
     """تدقيق العربية قبل الصوت: عقل يقترح التصحيح، وعقلان من شركتين أخريين يؤكدانه. تُصحح الكلمة وحدها، ولا يُعاد كتابة السطر."""
-    L = scr["lines"]; T = "\n".join(f"{i}. {board.text(x.get('say'), 300)}" for i, x in enumerate(L, 1)); by = {}
+    L = scr["lines"]
+    for i, x in enumerate(L, 1):
+        if (u := unpad(str(x.get("say") or ""))) != str(x.get("say") or ""): x["say"] = u; log(f"حذفت حشواً من السطر {i}")
+    T = "\n".join(f"{i}. {board.text(x.get('say'), 300)}" for i, x in enumerate(L, 1)); by = {}
     def ok(j):
         if not isinstance(j.get("fixes"), list): raise ValueError("أعد fixes")
         out = []
@@ -296,7 +306,7 @@ def proof(scr, log):
         if m.startswith("العقل: "): by["m"] = m[7:]
         log(m)
     try: F = llm.ask("أنت مدقق لغة عربية فصحى لنصوص تُقرأ بصوت عالٍ.", f"""<نص>\n{T}\n</نص>
-ابحث عن الخطأ اللغوي الواضح فقط: فعل لا يوافق فاعله («أنتِ لا تغزي» صوابها «لا تغزلين»)، تذكير وتأنيث، كلمة في غير معناها («منسوجة ماهرة» صوابها «نسّاجة ماهرة»)، جمع أو عدد خاطئ، كلمة غير عربية الصياغة. لا تغيّر الأسلوب ولا الأسماء ولا التشكيل، ولا تلمس جملة سليمة.
+ابحث عن الخطأ اللغوي الواضح فقط: فعل لا يوافق فاعله («أنتِ لا تغزي» صوابها «لا تغزلين»)، تذكير وتأنيث، كلمة في غير معناها («منسوجة ماهرة» صوابها «نسّاجة ماهرة»)، جمع أو عدد خاطئ، كلمة غير عربية الصياغة، حشو يكرر معناه («ادخل إلى الداخل»)، جملة ناقصة لا يكتمل معناها («تتجه العجلات مباشرة»). لا تغيّر الأسلوب ولا الأسماء ولا التشكيل، ولا تلمس جملة سليمة.
 أعد JSON: {{"fixes":[{{"line":1,"wrong":"الكلمات كما هي في النص","right":"الصواب","why":"السبب"}}]}} و fixes فارغة إن كان سليماً.""", js=True, temp=.1, log=note, check=ok, total=150)["fixes"]
     except (ApiError, ValueError) as e: log(f"تدقيق اللغة: {str(e)[:120]}"); return scr
     if not F: log("مدقق اللغة: النص سليم"); return scr
@@ -390,13 +400,18 @@ def mark(b, br, log):
             if len(n) > 1 and 1 <= len(k) <= 2 and not set(k) & set("\u064b\u064c\u064d\u0640") and N.get(i, []).count(n) == 1: out.add((i, n, w))
         return {"w": out}
     V = council._poll("نص يقرؤه صوت آلي. جد الكلمات التي قد يقرؤها بمعنى آخر، مثل: مُلك ومَلِك، عِلم وعَلَم، كُتب وكَتب. ضع على كل كلمة منها علامة واحدة أو اثنتين على الحرف الذي يحسم المعنى فقط، ولا تشكّل الكلمة كلها، ولا تذكر كلمة واضحة. أغلب الجمل لا تحتاج شيئاً.\n\n" + "\n".join(f"{i}. {s['narration']}" for i, s in S) + '\n\nأعد JSON: {"words":[{"s":رقم الجملة,"w":"الكلمة بعلامتها"}]}', ok, 3, (), log)
+    from . import tashkeel
     if len(V) < 2: return False
+    odd = {(i, n) for v in V for u in V for i, n, w in v["w"] for k, m, x in u["w"] if (i, n) == (k, m) and w != x and not _join(w, x)}  # اختلف عقلان: لا يحسمها النموذج الصغير
+    if tashkeel.ready():  # النموذج المحلي صوت إضافي، على ما ذكره العقول فقط
+        W9 = {x[:2] for v in V for x in v["w"]}; Z = {i: {norm(a): tashkeel.soften(c) for a, c in tashkeel.words(s["narration"])} for i, s in S if any(i == k for k, _ in W9)}
+        V = V + [{"w": {(i, n, Z[i][n]) for i, n in W9 if DIAC.search(Z.get(i, {}).get(n, ""))}}]
     both = set(); W = {}
     for v in V:
         for i, n, w in v["w"]: W.setdefault((i, n), []).append(w)
     for (i, n), L in W.items():
         G = [j for k, x in enumerate(L) for y in L[k + 1:] if (j := _join(x, y))]
-        if G and all(_join(G[0], g) for g in G): both.add((i, n, G[0]))
+        if (i, n) not in odd and G and all(_join(G[0], g) for g in G): both.add((i, n, G[0]))
     for i, s in S: s["say"] = {"of": s["narration"], "w": {n: w for k, n, w in sorted(both) if k == i}}
     if both: log("تشكيل اتفق عليه عقلان: " + "، ".join(w for _, _, w in sorted(both))[:200])
     return True

@@ -33,3 +33,6 @@
 
 ## Three.js
 `engine/three/three.module.js` و`three.core.js` من [Three.js](https://github.com/mrdoob/three.js) الإصدار r188 برخصة MIT، ونص الرخصة في `engine/three/LICENSE`. الملف `model.html` من كتابتنا.
+
+## Libtashkeel
+`studio/tashkeel_model/model.onnx` وخرائط حروفه من [Libtashkeel](https://github.com/mush42/libtashkeel) برخصة MIT، ونص الرخصة بجانبه. يشكّل الكلمة التي أخطأ الصوت الآلي في نطقها. الملف `studio/tashkeel.py` من كتابتنا.

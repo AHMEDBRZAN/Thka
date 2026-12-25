@@ -47,7 +47,7 @@ def rules(who):
 def director():
     """النسخة القصيرة للمخرج: يمنع الخطأ قبل وقوعه. الأكثر تكراراً أولاً."""
     m = book(); return sorted(born()["rules"], key=lambda r: -(m.get(r["id"]) or {}).get("yes", 0))
-def prevent(n=12): return "\n".join(f"- {r['name']}: {r['fix']}" for r in director()[:n])
+def prevent(n=22): return "\n".join(f"- {r['name']}: {r['fix']}" for r in director()[:n])
 
 
 def listing():

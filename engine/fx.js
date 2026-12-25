@@ -26,7 +26,7 @@ const FX={
 function star4(x,y,r,f){c.beginPath();c.moveTo(x,y-r);c.quadraticCurveTo(x,y,x+r,y);c.quadraticCurveTo(x,y,x,y+r);c.quadraticCurveTo(x,y,x-r,y);c.quadraticCurveTo(x,y,x,y-r);c.fillStyle=f;c.fill()}
 const ONCE=new Set(['shockwave','lightning','impact','debris']);
 const BACKFX=new Set(['fog','godrays','smoke','bokeh','lightning']);
-const drawFx=(q,t,T,dur)=>{const f=FX[q.name];if(!f)return;const u=winU(t,(q.a??-1),(q.b??dur+1),.4,.4);if(u<=0&&!ONCE.has(q.name))return;c.save();c.setTransform(1,0,0,1,0,0);RAW=true;f(ONCE.has(q.name)?t:T,(q.power??1)*(ONCE.has(q.name)?1:u),q);RAW=false;c.restore()};
+const drawFx=(q,t,T,dur)=>{const f=FX[q.name];if(!f)return;const u=winU(t,(q.a??-1),(q.b??dur+1),.4,.4);if(u<=0&&!ONCE.has(q.name))return;c.save();c.setTransform(1,0,0,1,0,0);RAW=true;f(ONCE.has(q.name)?t:T,(q.power??1)*(ONCE.has(q.name)?1:u)*(q.grow?lerp(.06,1,ES(P(t,0,3.2))):1),q);RAW=false;c.restore()};
 /* المعالجة النهائية لكل نمط */
 let NOISE=null,PAPER=null,TINY=null,GRADE=[];
 function prepPost(){NOISE=[0,1,2,3].map(k=>{const q=mk(480,480),x=q.getContext('2d'),d=x.createImageData(480,480);for(let i=0;i<d.data.length;i+=4){const v=R(i*.37+k*999)*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=26}x.putImageData(d,0,0);return q});
