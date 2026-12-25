@@ -192,8 +192,8 @@ class Job:
 
     def _make(self):
         t0 = time.time(); p = load(self.id); llm.spent(); board.number(p["board"])
-        if p["board"].get("matched") != 3:  # لوحة قديمة: طابقها مع كلامها قبل الرسم
-            p["board"], fx = match.fit(p["board"]); board.number(p["board"])
+        if p["board"].get("matched") not in ((2, 3) if p["board"].get("exact") else (3,)):  # لوحة قديمة: طابقها مع كلامها قبل الرسم
+            p["board"].pop("previewed", None); p["board"], fx = match.fit(p["board"]); board.number(p["board"])
             for x in fx[:12]: self.log("طابقت الصورة مع الكلام: " + x)
         patch(self.id, board=p["board"]); br, b = p["brief"], p["board"]; S = b["scenes"]; w = self.dir / "work"; w.mkdir(exist_ok=True); conf = config.settings(); W, H = board.ASPECT[br["aspect"]]; pal = conf["channel"]["palette"]; cr = {}
         # 1) الصوت
