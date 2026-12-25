@@ -206,6 +206,7 @@ def listen(path, b, film, log=print):
     if not voice.ears(): return []
     try: W = voice.hear(path) or []
     except (ApiError, subprocess.SubprocessError, OSError) as e: log(f"مطابقة الصوت بالنص: {str(e)[:120]}"); return []
+    if not W: log('مطابقة الصوت بالنص: السمّاعة لم تسمع شيئاً أو انشغلت؛ لم أحكم على الصوت'); return []
     out, n, ok = [], 0, 0
     for i, s in enumerate(b["scenes"], 1):
         q = next((q for q in film["scenes"] if q["sid"] == s["sid"]), None); want = [norm(w) for w in words_of(s["narration"])]
