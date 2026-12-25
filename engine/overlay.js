@@ -17,7 +17,7 @@ window.circle_=(s,t)=>{const q=s.circle;if(!q||t<q.a)return;const k=u1(),u=EO(P(
 let SNAP=null,SI=-1;
 window.freeze_=(s,t,body)=>{const q=s.freeze;if(!q||t<q.a)return false;if(SI!=s.i||INNER){body(q.a);SNAP=SNAP||mk(W,H);const g=SNAP.getContext('2d');g.globalCompositeOperation='copy';g.drawImage(c.canvas,0,0);SI=s.i}
  const k=u1(),v=PT(),u=EO(P(t,q.a+.06,q.a+.6)),d=P(t,q.a,s.dur),sc=lerp(1,v?.70:.60,u)*(1+.045*d),b=26*k*u,low=(q.text?118:26)*k*u;c.save();c.setTransform(1,0,0,1,0,0);RAW=true;
- c.imageSmoothingQuality='high';const L=TINY.getContext('2d');L.globalCompositeOperation='copy';L.imageSmoothingQuality='high';L.drawImage(SNAP,0,0,TINY.width,TINY.height);L.globalCompositeOperation='source-over';c.drawImage(TINY,-W*.05,-H*.05,W*1.1,H*1.1);c.fillStyle='rgba(22,12,38,.62)';c.fillRect(0,0,W,H);
+ c.imageSmoothingQuality='high';const L=TINY.getContext('2d');L.globalCompositeOperation='copy';L.imageSmoothingQuality='high';L.drawImage(SNAP,0,0,TINY.width,TINY.height);const tw=TINY.width,th=TINY.height;L.globalCompositeOperation='source-over';for(const r of[1,2,4,7]){L.globalAlpha=.5;for(const[a,b]of[[r,0],[-r,0],[0,r],[0,-r]])L.drawImage(TINY,a,b,tw,th)}L.globalAlpha=1;L.globalCompositeOperation='source-over';c.drawImage(TINY,-W*.05,-H*.05,W*1.1,H*1.1);c.fillStyle='rgba(22,12,38,.70)';c.fillRect(0,0,W,H);
  /* في الطولي تُقص الصورة إلى مربع مائل للطول، فتبقى الترجمة تحتها */
  const ih=lerp(H,v?H*.65:H*.86,u),iy=lerp(0,v?H*.13:H*.07,u);
  at(W/2,lerp(H/2,H*(v?.42:.43),u),lerp(0,(s.i%2?1:-1)*.045,u)+.012*d,sc,()=>{const w=W,h=ih;c.globalAlpha=.45*u;box(-w/2-b+16*k,-h/2-b+24*k,w+2*b,h+b+low,'#000');c.globalAlpha=1;if(u>0)box(-w/2-b,-h/2-b,w+2*b,h+b+low,PAPER,4*k);c.drawImage(SNAP,0,iy,W,ih,-w/2,-h/2,w,h);

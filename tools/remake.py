@@ -7,8 +7,10 @@ def sheet(title, name, n=40):
     p = next(p for p in call("projects") if p["title"].startswith(title)); f = pathlib.Path("data/projects") / p["id"] / "video.mp4"; d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout)
     pathlib.Path("data/check").mkdir(exist_ok=True); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-vf", f"fps={n / d:.4f},scale=240:-1,tile=10x{-(-n // 10)}", "-frames:v", "1", f"data/check/{name}.jpg"], check=True); print("sheet", name, round(d, 1))
 if A[0] == "sheet": sheet(*A[1:3]); sys.exit()
-if A[0].endswith(".json"):  # لوحة جاهزة تُصنع مشروعاً جديداً
-    b = json.loads(pathlib.Path(A[0]).read_text("utf8")); i = call("projects", {"title": b["title"], "topic": b["title"], "aspect": "9:16", "images": "code", "board": b})["id"]; call(f"projects/{i}/make", {"draft": False, "images": "code", "aspect": "9:16"}); time.sleep(3)
+if A[0].endswith(".json"):  # لوحة جاهزة: مشروعها نفسه إن وُجد
+    b = json.loads(pathlib.Path(A[0]).read_text("utf8")); o = next((p for p in call("projects") if p["title"] == b["title"]), None); i = o["id"] if o else call("projects", {"title": b["title"], "topic": b["title"], "aspect": "9:16", "images": "code", "board": b})["id"]
+    if o: urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:7860/api/projects/{i}/board", json.dumps(b).encode(), {"Content-Type": "application/json", "X-Alf": "1"}, method="PUT"), timeout=60).read()
+    call(f"projects/{i}/make", {"draft": False, "images": "code", "aspect": "9:16"}); time.sleep(3)
     while (p := call(f"projects/{i}"))["status"] in ("working", "queued"): time.sleep(5)
     print(i, p["status"], p["stage"], (p.get("out") or {}).get("dur"), p.get("error")); [print(x["t"], x["m"][:110]) for x in p["log"][-25:]]; [print("*", x["who"], x["st"], x["problem"][:140]) for x in (p.get("review") or {}).get("items", [])]; sys.exit()
 T = tales.every().get(A[0]) or tales.parse(pathlib.Path(A[0]).read_text("utf8")); b, bad = tales.build(T, 0); assert not bad, bad

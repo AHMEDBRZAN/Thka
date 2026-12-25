@@ -262,6 +262,10 @@ def sensible(b):
         t = s["narration"]; n = s["set"]["name"]; fx = s.get("fx") or []
         name = lambda f: f if isinstance(f, str) else f["name"]; fast = any(z["do"] in ("run", "flee", "dash", "punch", "kick", "power", "dodge", "jump") for a in s["actors"] for z in a["actions"])
         if bad := [name(f) for f in fx if name(f) in WHY and not re.search(WHY[name(f)], t) and not (name(f) == "speedlines" and fast)]: fx = s["fx"] = [f for f in fx if name(f) not in bad]; F.append(f"مشهد {i}: مؤثر بلا سبب حُذف ({'، '.join(bad)})")
+        for a in s["actors"]:  # من يدخل يأتي من جهته، ولا يخترق من يقف في الغرفة
+            for z in a["actions"]:
+                near = "right" if a["x"] > 50 else "left"
+                if z["do"] == "enter" and z.get("from") != near and any((o["x"] < a["x"]) == (near == "right") for o in s["actors"] if o is not a): z["from"] = near; F.append(f"مشهد {i}: {a['id']} يدخل من الجهة الأقرب إليه")
         if s.get("speaker") == "narrator" and SAYS.search(t) and len(who := [a["id"] for a in s["actors"] if any(z["do"] in ("talk", "explain") for z in a["actions"])]) == 1 and not any(c["name"].split()[0] in t for c in C if c["id"] == who[0] and c["name"] and not t.startswith("أنا")): s["speaker"] = who[0]; F.append(f"مشهد {i}: الكلام بصوت صاحبه")
         if old and not pics and n in DEEPER: s["set"]["name"] = DEEPER[n]; F.append(f"مشهد {i}: مكان ثابت من زمن القصة")
         if s["set"]["name"] in ("souk", "alley", "village") and not pics and re.search(r"(فرن|خباز|مخبز|رغيف)", " ".join(x["narration"] for x in b["scenes"])) and not MODERN.search(t):  # الفرن مبني في جدار مخبزه، لا وسط الطريق

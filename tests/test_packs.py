@@ -57,3 +57,8 @@ def test_overlays_follow_the_text():
 
 def test_woman_is_not_a_mirror():
     t = lambda x: [o[0] for o in match.things({"narration": x})]; assert t("دخلت المرأة البيت") == [] and t("وقف أمام المرآة") == ["mirror"]
+
+
+def test_enter_does_not_cross_others():
+    b = board.clean({"title": "ت", "characters": [{"id": "a"}, {"id": "b"}], "scenes": [{"type": "story", "narration": "دخلت ليلى مسرعة", "set": {"name": "room"}, "actors": [{"id": "a", "x": 25}, {"id": "b", "x": 72, "actions": [{"do": "enter", "from": "left"}]}]}]})[0]
+    assert next(z for z in match.fit(b)[0]["scenes"][0]["actors"][1]["actions"] if z["do"] == "enter")["from"] == "right"
