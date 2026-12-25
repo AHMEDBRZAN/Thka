@@ -94,3 +94,15 @@ def test_captions_one_size_and_no_ghost(tmp_path):
 def test_lazy_beauty_shows_everyone_it_names():
     from studio import tales
     b, bad = tales.build(tales.parse((pathlib.Path(__file__).parents[1] / "examples/lazy-beauty.txt").read_text("utf8")), 0); assert not bad and all(s["actors"] for s in b["scenes"]) and {p["name"] for s in b["scenes"] for p in s["props"]} == {"wheel", "loom", "sewing"}
+
+
+def test_same_place_jump_is_a_dip_not_a_wipe(tmp_path):  # من «الجمال الكسول»: العجوز ظهرت مرتين أثناء المسحة
+    import io
+    from PIL import Image, ImageStat
+    from studio import render
+    S = [L(t, set={"name": "hall", "time": "day"}, actors=[{"id": "A", "x": x}]) for t, x in (("وقف هنا", 15), ("ثم صار هناك", 85), ("وبقي هناك", 85))]
+    b = board.number(board.clean({"title": "ت", "exact": True, "characters": C, "scenes": S})[0]); V = [dict(zip(("words", "dur"), voice.silent(s["narration"]))) for s in b["scenes"]]; film, _ = board.compile(b, V, aspect="9:16", fps=30, quality=540, palette=config.settings()["channel"]["palette"])
+    with render.Stage(film, tmp_path) as st:
+        assert st.pg.evaluate("()=>soft()")[:3] == [False] * 3 and st.pg.evaluate("()=>dips()")[:3] == [False, True, False]
+        t0 = film["scenes"][1]["start"]; lum = lambda t: ImageStat.Stat(Image.open(io.BytesIO(st.shot(t))).convert("L")).mean[0]
+        assert lum(t0 + .005) < .35 * lum(t0 + .4) and lum(t0 + .2) > .9 * lum(t0 + .4) and not st.errors
