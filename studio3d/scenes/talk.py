@@ -33,8 +33,8 @@ for s in (-1, 1): TORSO += line((s * .070, .282, .205), (s * .118, .272, .178), 
 blob("collar", [((math.cos(t) * .047, .272 + math.sin(t) * .044, .250 - .006 * math.sin(t)), .0175) for t in [i * math.tau / 26 for i in range(26)]], cuffm, .003, 5); blob("neck", line((0, .275, .24), (0, .262, .335), .046, .041, 8), skin, .004, 5)
 U, D = .178, .138; ease = lambda u: u * u * (3 - 2 * u)
 #        الرسغ (يُضرب x في الجهة)، اتجاه الأصابع، اتجاه باطن الكف
-REST = ((.082, .040, .036), (-.35, -1, -.06), (0, -.05, -1)); OPEN = ((.150, .012, .128), (.50, -.72, .42), (-.20, -.42, 1)); WIDE = ((.168, .020, .150), (.62, -.55, .55), (-.15, -.60, .9))
-NEAR = ((.062, .006, .112), (-.10, -.82, .55), (-1, -.10, .45)); UP = ((.118, .018, .176), (.10, -.42, 1), (-.45, -.95, .25)); UP2 = ((.128, .004, .190), (.24, -.52, 1), (-.35, -.95, .35))
+REST = ((.082, .040, .036), (-.35, -1, -.06), (0, -.05, -1)); OPEN = ((.116, .002, .122), (.34, -.80, .46), (-.20, -.42, 1)); WIDE = ((.132, .006, .146), (.42, -.64, .66), (-.15, -.66, .85))
+NEAR = ((.062, .006, .112), (-.10, -.82, .55), (-1, -.10, .45)); UP = ((.104, .010, .176), (.06, -.42, 1), (-.45, -.95, .25)); UP2 = ((.114, .000, .192), (.18, -.52, 1), (-.35, -.95, .35))
 TRACK = {-1: [(0, REST), (7, OPEN), (12, WIDE), (18, NEAR), (24, REST), (33, REST), (40, REST)], 1: [(0, REST), (6, OPEN), (12, WIDE), (18, NEAR), (24, UP), (28, UP2), (32, UP), (40, REST)]}
 def pose(s, f):
     T = TRACK[s]; (a, A9), (b, B9) = next((T[i], T[i + 1]) for i in range(len(T) - 1) if T[i][0] <= f <= T[i + 1][0]); u = ease((f - a) / (b - a)); W, F9, Z9 = [Vector(p).lerp(Vector(q), u) for p, q in zip(A9, B9)]
@@ -56,15 +56,15 @@ def arms(f):
         S0, E, W, M = pose(s, f); B += line(S0, E, .045, .040, 12) + line(E, W, .040, .029, 12); live.append(blob("cuff", line(E.lerp(W, .80), E.lerp(W, 1.02), .0322, .0312, 5), cuffm, .003, 5)); live.append(blob("hand", hand(s, W, M), skin, .0021, 5))
     live.append(blob("sweater", B, wool, .0045, 10))
 arms(0)
-exec(compile(cut("# ---- المكان", "# ---- الأداء").replace("(0, -.01, .165)", "(0, -.10, .075)"), "place", "exec"))
-bring("vintage_pocket_watch", (0, -.075, .001), (-74, 0, 0), 1.0)
+exec(compile(cut("# ---- المكان", "# ---- الأداء").replace("(0, -.01, .165)", "(0, -.07, .075)").replace("table((2, 1.2), (0, .1, 0))", "table((2, 1.2), (0, -.43, 0))").replace("(-.31, .34,", "(-.30, .085,").replace("(x, .27, z)", "(x + .005, .075, z)"), "place", "exec"))
+bring("vintage_pocket_watch", (0, -.045, .001), (-74, 0, 0), 1.0)
 # ---- الأداء: ينظر إلينا، يهز رأسه مع الكلام، ويرمش مرتين. الإطار 41 هو الأول
 key(P, "rotation_euler", [(1, rad(1, 0, 0)), (8, rad(4, -2, 4)), (13, rad(-1, 1, 3)), (19, rad(4, 1, -1)), (25, rad(0, -3, -5)), (30, rad(3, -2, -6)), (35, rad(0, 1, -2)), (41, rad(1, 0, 0))])
 for e in eyes: key(e, "rotation_euler", [(1, rad(2, 0, 0)), (13, rad(2, 0, -3)), (27, rad(1, 0, 4)), (41, rad(2, 0, 0))])
 for l, up in lids:
     th = lambda o: math.radians(-o if up > 0 else o * .95 + 4); O, X9 = 33, (-14 if up > 0 else 14); key(l, "rotation_euler", [(1, th(O)), (15, th(O)), (17, th(X9)), (19, th(O)), (34, th(O)), (36, th(X9)), (38, th(O)), (41, th(O))], 0)
 for b in brows: z0 = b.location.z; key(b, "location", [(1, z0 + .001), (8, z0 + .005), (18, z0 + .001), (26, z0 + .006), (41, z0 + .001)], 2)
-camera(80, (.045, -1.30, .49), (.045, -1.30, .49), (0, .18, .272), (0, .18, .272), (0, .15, .38), 4.5, L); setup(.15)
+camera(80, (.045, -1.52, .52), (.045, -1.52, .52), (0, .18, .262), (0, .18, .262), (0, .15, .38), 4.5, L); setup(.15)
 # ---- الإخراج: الجسم كاملاً بابتسامته، ثم مربع الفم لكل شكل
 r = S.render; r.use_persistent_data = False; OUT = R / A[2]; OUT.mkdir(parents=True, exist_ok=True); BOX = OUT / "box.json"; box = json.loads(BOX.read_text()) if BOX.exists() else {}
 RX, RY = r.resolution_x * r.resolution_percentage // 100, r.resolution_y * r.resolution_percentage // 100
