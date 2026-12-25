@@ -52,10 +52,12 @@ def root(w):
     w = re.sub(r"^(و|ف|س)(?=\w{3})", "", norm(w)); w = re.sub(r"^(ال)(?=\w{2})", "", w); w = re.sub(r"^[يتنا](?=\w{3})", "", w); return re.sub(r"(وا|ون|ان|ها|ه|ت)$", "", w) if len(w) > 4 else w
 
 
+WOMAN = re.compile(r"مرَ?أ(ة|ت)")  # «المرأة» ليست «المرآة»
 def _has(ws, table, skip=()):
     """[(الاسم، الكلمة، ترتيبها)] لكل ما ذُكر، دون المنفي."""
     out = []; K = {n: {norm(k) if norm(k) in WHOLE else stem(k) for k in v.split()} for n, v in table.items()}
     for i, w in enumerate(ws):
+        if WOMAN.search(w): continue
         f = forms(w)
         for n, k in K.items():
             if f & k and n not in skip and n not in {o[0] for o in out}: out.append((n, w, i))
@@ -233,12 +235,27 @@ def forest(b):
     return ["الغابة: فسحة واحدة بكوخها وصخرتها وأشجارها في كل المشاهد"]
 
 
+NEWS = re.compile(r"(عاجل|خبر|أخبار|الأخبار|نشرة|صحيفة|صحف|جريدة|إذاعة|تلفاز|تلفزيون|مذيع|أعلن|إعلان)")
+PHONE = re.compile(r"(هاتف|هواتف|رسالة|رسائل|إشعار|اشعار|جوال|موبايل|محمول|واتساب|تطبيق|منشور|تعليق|دردشة)")
+def overlays(b):
+    """الدائرة والتجميد والشريط والهاتف: لسبب في النص، ومرات قليلة حتى تبقى مؤثرة."""
+    F, n = [], {"circle": 0, "freeze": 0, "ticker": 0}; most = {"circle": 2, "freeze": 1 + len(b["scenes"]) // 14, "ticker": 1}; C = b["characters"]; al = " ".join(s["narration"] for s in b["scenes"]); old = bool(OLDEN.search(al) or any(c["look"].get("hat") in OLD["hats"] for c in C)) and not MODERN.search(al)
+    for i, s in enumerate(b["scenes"], 1):
+        t = s["narration"]
+        for k, why in (("ticker", old or not NEWS.search(t)), ("circle", s["type"] in ("evidence", "map", "hero", "phone", "title", "quote")), ("freeze", s["type"] in ("evidence", "map", "hero", "phone", "title", "quote", "list"))):
+            if s.get(k) and (why or n[k] >= most[k]): s.pop(k); F.append(f"مشهد {i}: {({'ticker': 'شريط الأخبار', 'circle': 'الدائرة', 'freeze': 'تجميد اللقطة'})[k]} بلا سبب أو تكرر، حذفته")
+            elif s.get(k): n[k] += 1
+        if s["type"] == "phone" and (old or not PHONE.search(t)): s["type"] = "list"; s["items"] = [x["text"] for x in s["items"]]; s["text"] = ""; F.append(f"مشهد {i}: لا هاتف في هذه القصة، صار قائمة")
+    return F
+
+
 def sensible(b):
     """منطق المشهد: السماء والمكان ورد الفعل تتبع ما يقوله النص. من أخطاء فيديوهات سابقة أصلحناها."""
     F = []; C = b["characters"]; old = any(c["look"].get("hat") in OLD["hats"] or c["look"].get("outfit") in OLD["outfits"] for c in C if c["look"].get("kind", "human") == "human") or bool(OLDEN.search(" ".join(s["narration"] for s in b["scenes"]))); old = old and not MODERN.search(" ".join(s["narration"] for s in b["scenes"])); pics = b.get("style") in ("stars", "history", "documentary", "noir", "silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber", "neon", "comic")
     if old:
         for c in C:  # خوذة الحارس القديم خوذة فارس لا خوذة فضاء
             if c["look"].get("hat") == "helmet" and c["look"].get("outfit") != "space": c["look"]["hat"] = "warrior"; F.append(f"{c['name']}: خوذة فارس")
+    F += overlays(b)
     if not pics: F += forest(b)
     for i, s in enumerate(b["scenes"], 1):
         if s["type"] != "story": continue

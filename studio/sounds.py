@@ -2,13 +2,14 @@
 from __future__ import annotations
 import hashlib, re, subprocess, threading, time
 import numpy as np
-from . import board, config, llm, net
+from . import board, config, llm, net, packs
 from .net import ApiError
 from .voice import SR, decode, save
 
 # ما كان يُولَّد بالكود ويوجد له تسجيل حقيقي أفضل: عبارة البحث، وما يجب أن يذكره عنوان التسجيل
 HITS = {"knock": ("door knock", "knock"), "gallop": ("horse gallop", "horse|gallop|hoof"), "door": ("creaky door", "creak|squeak|door"), "thunder": ("thunder clap", "thunder"), "splash": ("water splash", "splash"), "sword": ("sword clash", "sword|blade"),
-        "type": ("typewriter", "typewriter|typing"), "roar": ("lion roar", "roar|growl"), "whistle": ("steam train whistle", "whistle")}
+        "type": ("typewriter", "typewriter|typing"), "roar": ("lion roar", "roar|growl"), "whistle": ("steam train whistle", "whistle"),
+        "glass": ("glass breaking", "glass"), "gear": ("clock gears", "gear|clockwork|mechanism"), "stone": ("stone sliding", "stone|rock"), "paper": ("page turn", "page|paper"), "shutter": ("camera shutter", "shutter|camera")}
 BEDS = {"rain": ("rain ambience", "rain"), "wind": ("wind ambience", "wind"), "sea": ("ocean waves", "wave|sea|ocean|surf"), "fire": ("campfire crackling", "fire|crackl"), "night": ("crickets night", "cricket|night"), "city": ("city ambience", "city|street|traffic|urban")}
 MOST, TRIES, AGAIN = 8, 3, 7 * 86400  # أصوات جديدة لكل فيديو، محاولات لكل صوت، ومتى نعيد البحث عمّا لم نجده
 BAD = re.compile(r"(?i)music|song|loop|beat|melody|remix|synth|voice|speech|talk|podcast|scream|sex|gun|8.?bit|game|underwater|distort|spoken|pronunc|anthem|symphon|sonata|interview")
@@ -119,7 +120,16 @@ class Kit:
                 self.new = MOST  # الموقع لا يردّ: لا ننتظره لكل صوت
         return self.got[k]
 
-    def hit(self, name="", find=""): return self._get(find, "", False) if find else self._get(*HITS[name], False) if name in HITS else None
+    def hit(self, name="", find=""):
+        """حزمة صاحب القناة إن شغّلها، ثم التسجيلات الحرة."""
+        k = ("pack", name, find)
+        if k not in self.got:
+            try: r = packs.find("" if find else name, find)
+            except (ApiError, OSError): r = None
+            self.got[k] = r[0] if r else None
+            if r: self.credits.append({**r[1], "ai": False})
+        if self.got[k] is not None: return self.got[k]
+        return self._get(find, "", False) if find else self._get(*HITS[name], False) if name in HITS else None
     def bed(self, kind, d):
         x = self._get(*BEDS[kind], True) if kind in BEDS else None
         return None if x is None else np.tile(x, int(np.ceil(SR * d / len(x))))[:int(SR * d)]

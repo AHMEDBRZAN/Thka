@@ -19,7 +19,7 @@ HAIRS = "short spiky long curly bun bald ponytail bob wavy braid".split()
 BEARDS = "none short long mustache".split()
 SKINS = "light medium tan brown dark".split()
 KINDS = "human cat dog bear deer wolf fox lion horse camel sheep cow elephant dino bird robot shadow puppet".split()
-TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map".split()
+TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map phone".split()
 PINS, FEEL = "photo note paper map".split(), "good bad plain".split()  # لوحة الأدلة، وبطاقة الفكرة الواحدة
 CLOSE = "lock watch telephone typewriter letter key camera footprints hook".split()
 SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane orbit dutch crash handheld".split()
@@ -38,10 +38,10 @@ SCHEMA = f"""{{"title":"عنوان عربي","style":"{'|'.join(STYLES)}","music
 "actors":[{{"id":"latin_id","x":30,"dir":"right|left","carry":"أداة يحملها طوال المشهد، اختياري","ghost":false,"emotion":"{'|'.join(EMOTIONS)}","actions":[{{"do":"{'|'.join(ACTIONS)}","on":"كلمة من النص تبدأ عندها الحركة","for":2.0,"to":60,"prop":"اسم أداة","dir":"up|down|left|right|camera|back","emotion":"..."}}]}}],
 "props":[{{"name":"{'|'.join(PROPS)}","x":70,"to":"رقم إن كان الشيء يتحرك مثل قطار أو قارب","y":0,"scale":1,"still":"true لساعة متجمدة","spin":"true لساعة تدور للخلف","off":"كلمة تنطفئ عندها الشمعة","drop":false,"on":"كلمة يظهر عندها، أو يسقط من الأعلى عندها إن كان drop:true"}}],"stock":{{"loaves":{{"a":20,"b":19,"on":"كلمة"}},"ledge":{{"a":0}},"cheese":{{"a":0}},"door":{{"a":0}},"lit":{{"a":1}}}},"fx":["{'|'.join(FX)}"],"tone":"اختياري: {'|'.join(TONES)}","wet":false,
 "camera":[{{"shot":"{'|'.join(SHOTS)}","target":"latin_id","move":"{'|'.join(MOVES)}","on":"كلمة","cut":false}}],
-"sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة","find":"اختياري، لصوت غير موجود في القائمة: كلمتان بالإنجليزية لصوت حقيقي يذكره النص، مثل horse gallop"}}],"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
+"sfx":[{{"name":"{'|'.join(SFX)}","on":"كلمة","find":"اختياري، لصوت غير موجود في القائمة: كلمتان بالإنجليزية لصوت حقيقي يذكره النص، مثل horse gallop"}}],"circle":{{"on":"كلمة","target":"latin_id أو اسم أداة من props","text":"كلمة إلى ثلاث، اختياري"}},"freeze":{{"on":"كلمة","text":"كلمتان إلى أربع"}},"ticker":{{"tag":"عاجل","text":"جملة الخبر"}},"key":["أهم كلمة"],"transition":"{'|'.join(TRANS)}","image":{{"prompt":"English background description, no people","real":false,"query":"English search words"}}}},
 {{"type":"title","text":"3 إلى 6 كلمات","sub":"","narration":""}},{{"type":"number","value":14.9,"prefix":"","suffix":" مليون","text":"وصف","year":false,"narration":""}},{{"type":"list","text":"عنوان","items":["..."],"narration":"اذكر البنود بكلماتها"}},
 {{"type":"compare","text":"","right":{{"title":"","text":"","prop":""}},"left":{{"title":"","text":"","prop":""}},"narration":""}},{{"type":"chart","text":"","suffix":"","data":[{{"label":"","value":1}}],"narration":""}},{{"type":"timeline","text":"","events":[{{"year":"1021","text":""}}],"narration":""}},
-{{"type":"quote","text":"","by":"","narration":""}},{{"type":"image","text":"","image":{{"prompt":"","real":true,"query":""}},"narration":""}},{{"type":"physics","text":"","prop":"coin","count":26,"narration":""}},{{"type":"manim","template":"function|circle_wave","expression":"sin(x)","text":"","narration":""}},{{"type":"blender","template":"text3d|planet|model","model":{{"shot":"explode|assemble|orbit|push","use":"watch|phone|astrolabe أو فارغ","parts":[{{"shape":"box|cylinder|sphere|cone|torus|tube|gear","size":[1,1,0.2],"at":[0,0,0],"rot":[0,0,0],"color":"#c9ced6","mat":"matte|metal|gold|glass|glow|wood|rubber","lift":0.5,"spin":0,"ring":[12,1.5],"grid":[5,3,0.4,0.4]}}]}},"text":"","narration":""}},{{"type":"newspaper","text":"عنوان الجريدة","sub":"سطر تحته","date":"تاريخ من المصادر أو فارغ","object":"{'|'.join(CLOSE)}","narration":""}},{{"type":"evidence","text":"عنوان اللوحة","items":[{{"kind":"{'|'.join(PINS)}","text":"2 إلى 5 كلمات كما في النص","sub":"","prop":"اسم أداة أو شيء من closeup","mark":false}}],"narration":"يذكر الأدلة بترتيبها"}},{{"type":"map","text":"عنوان قصير","view":"المنطقة الظاهرة، مثل: الوطن العربي أو أوروبا، أو فارغ","items":[{{"place":"اسم بلد أو مدينة","text":"","value":"رقم قصير من المصادر أو فارغ"}}],"route":"true للرحلة","vehicle":"boat|train|car|rocket أو فارغ","count":false,"narration":"يذكر الأماكن بترتيبها"}},{{"type":"hero","items":[{{"text":"كلمة إلى ثلاث","sub":"","prop":"","mood":"{'|'.join(FEEL)}"}}],"narration":""}},{{"type":"closeup","object":"{'|'.join(CLOSE)} أو اسم أداة من props","text":"","narration":""}}]}}"""
+{{"type":"quote","text":"","by":"","narration":""}},{{"type":"image","text":"","image":{{"prompt":"","real":true,"query":""}},"narration":""}},{{"type":"physics","text":"","prop":"coin","count":26,"narration":""}},{{"type":"manim","template":"function|circle_wave","expression":"sin(x)","text":"","narration":""}},{{"type":"blender","template":"text3d|planet|model","model":{{"shot":"explode|assemble|orbit|push","use":"watch|phone|astrolabe أو فارغ","parts":[{{"shape":"box|cylinder|sphere|cone|torus|tube|gear","size":[1,1,0.2],"at":[0,0,0],"rot":[0,0,0],"color":"#c9ced6","mat":"matte|metal|gold|glass|glow|wood|rubber","lift":0.5,"spin":0,"ring":[12,1.5],"grid":[5,3,0.4,0.4]}}]}},"text":"","narration":""}},{{"type":"newspaper","text":"عنوان الجريدة","sub":"سطر تحته","date":"تاريخ من المصادر أو فارغ","object":"{'|'.join(CLOSE)}","narration":""}},{{"type":"evidence","text":"عنوان اللوحة","items":[{{"kind":"{'|'.join(PINS)}","text":"2 إلى 5 كلمات كما في النص","sub":"","prop":"اسم أداة أو شيء من closeup","mark":false}}],"narration":"يذكر الأدلة بترتيبها"}},{{"type":"map","text":"عنوان قصير","view":"المنطقة الظاهرة، مثل: الوطن العربي أو أوروبا، أو فارغ","items":[{{"place":"اسم بلد أو مدينة","text":"","value":"رقم قصير من المصادر أو فارغ"}}],"route":"true للرحلة","vehicle":"boat|train|car|rocket أو فارغ","count":false,"narration":"يذكر الأماكن بترتيبها"}},{{"type":"hero","items":[{{"text":"كلمة إلى ثلاث","sub":"","prop":"","mood":"{'|'.join(FEEL)}"}}],"narration":""}},{{"type":"phone","text":"9:41","items":[{{"sub":"اسم المرسل","text":"نص الرسالة، حتى عشر كلمات"}}],"narration":"يذكر الرسائل بترتيبها"}},{{"type":"closeup","object":"{'|'.join(CLOSE)} أو اسم أداة من props","text":"","narration":""}}]}}"""
 
 
 def pick(v, allowed, default=None):
@@ -135,6 +135,7 @@ def clean(b, *, style=None):
             q.update(area=text(s.get("area") or (s.get("view") if isinstance(s.get("view"), str) else ""), 30), route=s.get("route") in (True, "true"), count=s.get("count") in (True, "true"), vehicle=pick(s.get("vehicle"), "boat train car rocket".split()) or "")
             if (v9 := atlas.view(q["area"])): q["view"] = v9
         if t == "hero": q["items"] = [{"text": text(D(x).get("text"), 34), "sub": text(D(x).get("sub"), 60), "prop": pick(D(x).get("prop"), CLOSE + PROPS), "mood": pick(D(x).get("mood"), FEEL, "plain")} for x in L(s.get("items"))[:5] if text(D(x).get("text"))]
+        if t == "phone": q["items"] = [{"text": text(D(x).get("text"), 70), "sub": text(D(x).get("sub") or D(x).get("app"), 24)} for x in L(s.get("items"))[:4] if text(D(x).get("text"))]; q["text"] = text(s.get("text"), 14)
         if t == "compare":
             for z in ("right", "left"): v = D(s.get(z)); q[z] = {"title": text(v.get("title"), 40), "text": text(v.get("text"), 90), "prop": pick(v.get("prop"), PROPS)}
         if t == "chart": q["data"] = [{"label": text(D(x).get("label"), 24), "value": num(D(x).get("value"), 0, 1e12, 0)} for x in L(s.get("data"))[:7]]; q["suffix"] = text(s.get("suffix"), 12)
@@ -144,12 +145,18 @@ def clean(b, *, style=None):
         if t in ("newspaper", "closeup"): q["object"] = pick(s.get("object") or s.get("prop"), CLOSE + PROPS, "camera" if t == "newspaper" else "letter")
         if t == "physics": q["prop"] = pick(s.get("prop"), PROPS); q["count"] = int(num(s.get("count"), 4, 60, 26))
         if t in ("manim", "blender"): q["template"] = text(s.get("template"), 20); q["expression"] = text(s.get("expression"), 80); q.update({"model": m9} if q["template"] == "model" and (m9 := models3d.clean(s.get("model"))) else {})
-        need = {"list": "items", "evidence": "items", "hero": "items", "map": "items", "chart": "data", "timeline": "events"}.get(t)
+        need = {"list": "items", "evidence": "items", "hero": "items", "map": "items", "phone": "items", "chart": "data", "timeline": "events"}.get(t)
         if (need and not q[need]) or (t in ("title", "quote", "newspaper") and not q["text"]): fixes.append(f"مشهد {i + 1}: {t} ناقص البيانات، صار عنواناً"); q["type"] = "title"; q["text"] = q["text"] or " ".join(words_of(q["narration"])[:5]) or out["title"]
         im = D(s.get("image"))
         if text(im.get("prompt"), 500) or text(im.get("query")): q["image"] = {"prompt": text(im.get("prompt"), 500), "query": text(im.get("query"), 90), "real": im.get("real") is True}
         for z in ("media", "media_start"):
             if s.get(z) not in (None, ""): q[z] = num(s[z], 0, 36000, 0) if z == "media_start" else re.sub(r"[^\w.\-]", "", str(s[z]))[:80]
+        if out["style"] != "history" or t != "story":  # كرتون التاريخ طبقة رسم أخرى
+            z = D(s.get("circle"))
+            if z: w9 = who(z.get("target")); q["circle"] = {"on": text(z.get("on"), 40), "at": num(z.get("at"), 0, 1, None), "text": text(z.get("text"), 30), **({"id": w9} if w9 in {a["id"] for a in q.get("actors", [])} else {"prop": p9} if (p9 := pick(z.get("target"), PROPS)) and any(p["name"] == p9 for p in q.get("props", [])) else {"x": num(z.get("x"), 5, 95, 50), "y": num(z.get("y"), 15, 75, 42)})}
+            z = D(s.get("freeze"))
+            if z: q["freeze"] = {"on": text(z.get("on"), 40), "at": num(z.get("at"), 0, 1, None), "text": text(z.get("text"), 34)}
+        if text(D(s.get("ticker")).get("text")): q["ticker"] = {"tag": text(s["ticker"].get("tag"), 14) or "خبر", "text": text(s["ticker"]["text"], 140)}
         q["fx"] = [f for f in dict.fromkeys(pick(D(x).get("name") if isinstance(x, dict) else x, FX) for x in L(s.get("fx"))) if f][:3]; q["pixel"] = [re.sub(r"[^a-z0-9/\-]", "", str(x))[:50] for x in L(s.get("pixel"))[:2]]
         q["sfx"] = [{"name": pick(D(x).get("name") if isinstance(x, dict) else x, SFX), "on": text(D(x).get("on"), 40), "at": num(D(x).get("at"), 0, 1, None), **({"find": f} if (f := sound(D(x).get("find"))) else {})} for x in L(s.get("sfx"))[:5] if pick(D(x).get("name") if isinstance(x, dict) else x, SFX) or sound(D(x).get("find"))]
         q["key"] = [text(k, 40) for k in L(s.get("key"))[:3]]; q["transition"] = pick(s.get("transition"), TRANS, "fade"); q["hold"] = num(s.get("hold"), 0, 12, 0); s.get("calm") is True and q.update(calm=True)
@@ -252,7 +259,7 @@ def review(b, seconds=None):
         wide = [i + 1 for i, s in enumerate(S) if s["type"] == "story" and s.get("speaker") != "narrator" and len(words_of(s["narration"])) > 9]
         if len(wide) > 2: n.append(f"حوار أطول من تسع كلمات في المشاهد {wide[:6]}؛ قصّره ليظهر على ورقة بجانب الرأس")
         if len(S) > 5 and sum(s["type"] == "story" and s.get("speaker") != "narrator" for s in S) < len(S) * .25: n.append("الحوار قليل؛ اجعل ربع المشاهد على الأقل كلاماً بين الشخصيات")
-    run = max((sum(1 for _ in g) for k, g in itertools.groupby(s["type"] for s in S) if k in ("hero", "evidence", "map")), default=0)
+    run = max((sum(1 for _ in g) for k, g in itertools.groupby(s["type"] for s in S) if k in ("hero", "evidence", "map", "phone")), default=0)
     if run > 1: n.append("بطاقات hero أو evidence أو map متتالية؛ ضع بينها مشهد story فيه حركة")
     bare = [i + 1 for i, s in enumerate(S) if s["type"] in ("hero", "evidence", "map") and not any(find_word(w, words_of(s["narration"])) is not None for x in s["items"] for w in words_of(x["text"]) if len(norm(w)) > 2)]
     if bare: n.append(f"بطاقات لا يذكرها الراوي في المشاهد {bare[:4]}؛ اجعل كلمة البطاقة من السرد")
@@ -278,7 +285,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
     """اللوحة + توقيت الكلام = فيلم جاهز للرسم. كل حركة تقع على كلمتها."""
     W, H = ASPECT[aspect]; k = quality / 1080; W, H = int(W * k) // 2 * 2, int(H * k) // 2 * 2; images = images or {}; t0, scenes, caps, vox = 0., [], [], []; cols = {}; names = {c["id"]: (c["name"], cols.setdefault(c["name"], WHO_COL[len(cols) % len(WHO_COL)])) for c in b["characters"] if c["id"] != "narrator"}
     for i, (s, v) in enumerate(zip(b["scenes"], voices)):
-        ws, T = words_of(s["narration"]), v["words"]; lead = .35 if T else .1; tail = .45; need = {"title": 2.4, "number": 2.8, "chart": 3.6, "quote": 3, "list": 1 + 1.1 * len(s.get("items", [])), "timeline": 1.2 + 1.5 * len(s.get("events", [])), "compare": 3.6, "physics": 4, "newspaper": 3.4, "evidence": 1.8 + 1.7 * len(s.get("items", [])), "map": 2.4 + 1.1 * len(s.get("items", [])), "hero": .8 + 1.3 * len(s.get("items", [])), "closeup": 2.4}.get(s["type"], 2.2)
+        ws, T = words_of(s["narration"]), v["words"]; lead = .35 if T else .1; tail = .45; need = {"title": 2.4, "number": 2.8, "chart": 3.6, "quote": 3, "list": 1 + 1.1 * len(s.get("items", [])), "timeline": 1.2 + 1.5 * len(s.get("events", [])), "compare": 3.6, "physics": 4, "newspaper": 3.4, "evidence": 1.8 + 1.7 * len(s.get("items", [])), "map": 2.4 + 1.1 * len(s.get("items", [])), "phone": 1.6 + 1.3 * len(s.get("items", [])), "hero": .8 + 1.3 * len(s.get("items", [])), "closeup": 2.4}.get(s["type"], 2.2)
         dur = max(lead + v["dur"] + tail, need, s.get("hold", 0), s.get("clip_dur", 0) if not T else 0)
         if beat: nxt = np_ceil(t0 + dur, beat); dur = nxt - t0 if nxt - t0 - dur < .62 else dur
         dur = round(dur * fps) / fps; end_w = lead + (T[-1][1] if T else dur * .8); q = {k2: v2 for k2, v2 in s.items() if k2 not in ("narration", "key", "hold", "image", "media", "media_start", "pixel", "sid", "reroll", "take", "see")}; q.update(start=round(t0, 4), dur=round(dur, 4)); q.pop("nocap", None) and q.update(noCaptions=True)
@@ -329,11 +336,11 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 spots = sorted(range(4, 97, 2), key=lambda x: abs(x - p["x"])); taken = st + [r["x"] for r in q["props"] if r is not p and r.get("_ok")]
                 p["x"] = p["x"] if all(abs(p["x"] - x) >= gap for x in taken) else next((x for x in spots if all(abs(x - y) >= gap for y in taken)), max(spots, key=lambda x: min([abs(x - y) for y in taken] or [0]))); p["_ok"] = 1
                 if p.get("drop"): s["sfx"] = s["sfx"] + [{"name": "hit", "at": min(1, (p.get("a", 0) + .42) / dur), "on": ""}]
-        key = {"list": "items", "evidence": "items", "hero": "items", "map": "items", "timeline": "events", "compare": "sides"}.get(s["type"])
+        key = {"list": "items", "evidence": "items", "hero": "items", "map": "items", "phone": "items", "timeline": "events", "compare": "sides"}.get(s["type"])
         if key:
             I = s.get(key) if key != "sides" else [s["right"]["title"], s["left"]["title"]]; cu, st = [], 0
             for n, x in enumerate(I):
-                w = (x.get("year", "") + " " + x.get("text", "")) if isinstance(x, dict) else x; j = next((j for c in words_of(w) if len(norm(c)) > 2 and (j := find_word(c, ws, st)) is not None), None); c = lead + T[j][0] - .1 if j is not None and T else .3 + n * max(.5, (end_w - .3) / len(I)); st = j + 1 if j is not None else st; cu.append(round(max(c, cu[-1] + .45 if cu else .15), 3))
+                w = (x.get("year", "") + " " + (x.get("sub", "") + " " if s["type"] == "phone" else "") + x.get("text", "")) if isinstance(x, dict) else x; j = next((j for c in words_of(w) if len(norm(c)) > 2 and (j := find_word(c, ws, st)) is not None), None); c = lead + T[j][0] - .1 if j is not None and T else .3 + n * max(.5, (end_w - .3) / len(I)); st = j + 1 if j is not None else st; cu.append(round(max(c, cu[-1] + .45 if cu else .15), 3))
             q["cues"] = [min(c, dur - .5) for c in cu]
         for a9 in q.get("actors", []):  # صوت الضربة على لحظة التلامس، ودورة الجسم معها هواء
             for z in a9["actions"]:
@@ -350,6 +357,12 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
         q["sfx"] = [{"name": x["name"], "a": round(when(x, .1), 3), **({"find": x["find"]} if x.get("find") else {})} for x in s["sfx"]]; q["shakes"] = [x["a"] for x in q["sfx"] if x["name"] in ("hit", "thunder", "roar")]
         for p in q.get("props", []):
             if p["name"] == "train" and "to" in p: q["sfx"] += [{"name": "whistle", "a": max(0, p["m"] - .1), "gain": .5}] + [{"name": "train", "a": round(p["m"] + k * 3.4, 2), "gain": .45} for k in range(max(1, int((p["mb"] - p["m"]) / 3.6)))]
+        for k9 in ("circle", "freeze"):
+            if s.get(k9): q[k9] = {k: v9 for k, v9 in s[k9].items() if k not in ("on", "at")} | {"a": round(max(.35, min(when(s[k9], dur * .5), dur - 1.5)), 3)}; q["sfx"].append({"name": "marker" if k9 == "circle" else "shutter", "a": q[k9]["a"], "gain": .4})
+        if s.get("circle") and s.get("freeze"): q["circle"]["a"] = round(max(.35, min(q["circle"]["a"], q["freeze"]["a"] - .75)), 3)  # تُرسم قبل أن تتجمد الصورة
+        if (p9 := (s.get("circle") or {}).get("prop")) and s["type"] == "story" and not any(z.get("prop") == p9 for z in q["camera"]):  # الشيء الذي تحيطه الدائرة يُرى كاملاً: الكاميرا تقطع إليه قبلها
+            a9 = round(max(0, q["circle"]["a"] - .45), 3); q["camera"] = [z for z in q["camera"] if z["a"] < a9 - .6 or z["a"] == 0 and a9 > .6] + [{"shot": "close", "prop": p9, "move": "push", "cut": True, "a": a9 if a9 > .6 else 0}]
+        if s["type"] == "phone": q["sfx"] += [{"name": "pop", "a": c, "gain": .5} for c in q["cues"]]
         if i and s["transition"] in ("wipe", "iris", "whip", "zoom"): q["sfx"].append({"name": "whoosh", "a": 0, "gain": .35})
         if s["type"] in ("evidence", "hero", "map"): q["sfx"] += [{"name": "whoosh" if s["type"] == "evidence" else "pop", "a": max(0, c - .35 if s["type"] == "evidence" else c), "gain": .3} for c in q["cues"][1:]]
         if s["type"] in ("list", "compare", "timeline"): q["sfx"] += [{"name": "pop", "a": c, "gain": .35} for c in q["cues"]]

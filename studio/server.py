@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, config, council, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__
+from . import board, books, cast, channel, config, council, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__, packs
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -171,6 +171,18 @@ def sk_install():
     skills.parse(str(b.get("url", ""))); return task("تثبيت " + b["url"], lambda log: skills.install(b["url"], log))
 @app.post("/api/skills/upload")
 def sk_up(): f = request.files["file"]; return jsonify(skills.install_file(f.filename or "skill", f.stream.read(60_000_000)))
+@app.get("/api/packs")
+def pk(): return jsonify(packs.every())
+@app.post("/api/packs/upload")
+def pk_up(): f = request.files["file"]; return jsonify(packs.install(f.filename or "pack.zip", f.stream.read(150_000_000)))
+@app.get("/api/packs/<i>/<int:n>")
+def pk_wav(i, n):
+    f = packs.path(i, n); return send_file(f, mimetype="audio/wav", conditional=True) if f.exists() else (jsonify(error="غير موجود"), 404)
+@app.post("/api/packs/<i>/<a>")
+def pk_act(i, a):
+    if a == "remove": packs.remove(i); return jsonify(ok=True)
+    if a in ("on", "off"): return jsonify(packs.toggle(i, a == "on", (request.get_json(silent=True) or {}).get("rights") is True))
+    return jsonify(error="أمر غير معروف"), 400
 @app.get("/api/skills/search")
 def sk_seek(): return jsonify(skills.seek(request.args.get("q", "")))
 @app.get("/api/skills/<i>/text")

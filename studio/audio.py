@@ -112,11 +112,19 @@ def _sfx(n, rng):
         t = T(4.2); g = np.zeros(len(t)); k = 0.
         while k < 4: j = int(k * SR); u = T(.16); g[j:j + len(u)] += (np.exp(-u / .05) * (1.25 if round(k / .21) % 4 == 0 else .8))[:len(g) - j]; k += .21
         return flt(rng.normal(size=len(t)), 160, 1500) * g * np.minimum(1, t / .5) * np.minimum(1, (4.2 - t) / .9) * .5
+    if n == "glass": t = T(1.1); return flt(nz(1.1), 3000, 14000) * np.exp(-t * 9) * .5 + sum(s(p2 * f * t) * np.exp(-t * r) for f, r in ((2900, 7), (4300, 10), (6100, 13))) * .12
+    if n == "gear": t = T(1.4); return flt(nz(1.4), 1500, 7000) * np.exp(-((t * 9) % 1) * 11) * np.minimum(1, (1.4 - t) / .3) * .5
+    if n == "stone": t = T(1.8); return flt(nz(1.8), 60, 520) * np.sin(np.pi * t / 1.8) * (.7 + .3 * s(p2 * 13 * t)) * .7
+    if n == "paper": t = T(.5); return flt(nz(.5), 1800, 9000) * np.sin(np.pi * t / .5) ** 2 * (.6 + .4 * s(p2 * 21 * t)) * .32
+    if n == "shutter": t = T(.3); return flt(nz(.3), 1500, 9000) * (np.exp(-t * 90) + .8 * np.where(t > .11, np.exp(-(t - .11) * 70), 0)) * .6
+    if n == "marker": t = T(.55); return flt(nz(.55), 2200, 6500) * np.sin(np.pi * t / .55) * (.75 + .25 * s(p2 * 9 * t)) * .22
+    if n == "glitch": t = T(.45); return np.sign(s(p2 * 180 * (1 + np.floor(t * 28) % 5) * t)) * ((np.floor(t * 40) % 3) > 0) * np.minimum(1, (.45 - t) / .05) * .12
+    if n == "shimmer": t = T(1.6); return sum(s(p2 * f * t + i) * np.exp(-np.maximum(0, t - i * .09) * 3.2) * (t > i * .09) for i, f in enumerate((2093, 2637, 3136, 3951, 4699))) * np.minimum(1, (1.6 - t) / .3) * .05
     if n == "whistle":
         t = T(1.5); return sum(np.sin(2 * np.pi * f * (1 + .004 * np.sin(2 * np.pi * 6 * t)) * t) for f in (587, 698, 880)) * np.minimum(1, t / .08) * np.minimum(1, (1.5 - t) / .5) * .09
     return None
 def _note(k, d): t = T(d); return (np.sin(2 * np.pi * hz(k) * t) + .3 * np.sin(4 * np.pi * hz(k) * t)) * np.minimum(1, t / .004) * np.exp(-t / (d * .6))
-SFX = "whoosh pop hit knock door thunder bell magic splash sword tick type heartbeat riser success fail roar step train whistle gallop".split()
+SFX = "whoosh pop hit knock door thunder bell magic splash sword tick type heartbeat riser success fail roar step train whistle gallop glass gear stone paper shutter marker glitch shimmer".split()
 
 
 def ambience(kind, d, rng):
