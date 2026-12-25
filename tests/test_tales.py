@@ -15,7 +15,7 @@ def test_every_tale_is_whole():
         assert t["style"] in board.STYLES and t["music"] in audio.MOODS and t["lesson"] and t["from"] and t["about"]; N = len(t["parts"])
         for k, p in enumerate(t["parts"]):
             b, bad = tales.build(t, k); assert not bad, (t["id"], k, bad); L = [l for l in p["lines"] if "say" in l]
-            assert [s["narration"] for s in b["scenes"]] == [l["say"] for l in L] and b["matched"] == 3 and not [x for x in board.review(b) if "حركة" not in x], board.review(b)
+            assert [s["narration"] for s in b["scenes"]] == [l["say"] for l in L] and b["matched"] == 4 and not [x for x in board.review(b) if "حركة" not in x], board.review(b)
             assert sum(s["speaker"] != "narrator" for s in b["scenes"]) >= 3, (t["id"], k)
             tail = " ".join(l["say"] for l in L[-2:]); assert ("الجزء" in tail) == (k + 1 < N), (t["id"], k)
             place = None; want = []
@@ -78,7 +78,7 @@ def test_own_idea_in_parts(monkeypatch):
         elif "قسّم هذه القصة" in us: j = {"characters": [{"id": "a", "name": "نور"}], "parts": [{"title": "البداية", "beats": ["أ", "ب", "ج"], "end": "ن", "cliff": "من طرق الباب؟"}, {"title": "النهاية", "beats": ["أ", "ب", "ج"], "end": "ن"}]}
         else: j = {"title": "الباب", "characters": [{"id": "a", "name": "نور", "voice": "f"}], "lines": [{"speaker": "narrator" if i % 2 else "a", "say": f"هذه جملة طويلة من القصة رقم {i} فيها حدث واضح"} for i in range(16)]}
         return (k["check"](j) if k.get("check") else None) or j
-    monkeypatch.setattr(llm, "ask", ask); monkeypatch.setattr(llm, "available", lambda *a: ["x"]); monkeypatch.setattr(director, "storyboard", lambda br, con, scr, m, log, t=None: {**board.clean({"title": "x", "characters": [{"id": "a", "name": "نور", "voice": "f"}], "scenes": [{"narration": x["say"], "speaker": x["speaker"], "actors": [{"id": "a"}]} for x in scr["lines"]]})[0], "matched": 3}); monkeypatch.setattr(director, "pack", lambda *a: {"titles": ["ا"]})
+    monkeypatch.setattr(llm, "ask", ask); monkeypatch.setattr(llm, "available", lambda *a: ["x"]); monkeypatch.setattr(director, "storyboard", lambda br, con, scr, m, log, t=None: {**board.clean({"title": "x", "characters": [{"id": "a", "name": "نور", "voice": "f"}], "scenes": [{"narration": x["say"], "speaker": x["speaker"], "actors": [{"id": "a"}]} for x in scr["lines"]]})[0], "matched": 4}); monkeypatch.setattr(director, "pack", lambda *a: {"titles": ["ا"]})
     p = pl.create({"topic": "باب يطرق كل ليلة", "parts": 2, "seconds": 40}); pl.Job(p["id"]).plan(); p = pl.load(p["id"]); assert p["status"] == "review" and "الجزء 1: البداية" in p["title"] and p["brief"]["saga"]["next"] == "النهاية" and "_saga" not in p["brief"]
     q = pl.next_part(p["id"]); assert q["brief"]["saga"]["n"] == 2; asked.clear(); pl.Job(q["id"]).plan(); q = pl.load(q["id"]); assert "الجزء 2: النهاية" in q["title"] and "نص الجزء السابق" in asked[0] and q["board"]["characters"][0] == p["board"]["characters"][0] and not any("ثلاث أفكار" in x for x in asked)
 

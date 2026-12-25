@@ -96,7 +96,7 @@ def build(T, k, *, style=None):
                 else: A.pop(i)
     N = len(T["parts"]); used = {a["id"] for s in S for a in s.get("actors", [])}
     ch = [{"id": c["id"], "name": c["name"], "voice": c["voice"], "voiceAs": c["as"], "look": c["look"]} for c in T["cast"]]; name = T["title"] + (f" — الجزء {k + 1}: {P['title']}" if N > 1 else "")
-    b, fx = board.clean({"title": name, "style": style if style in board.STYLES else T["style"], "music": T["music"], "characters": ch, "scenes": S, "matched": 3, "exact": True}); b["youtube"] = pack(T, k); b["previewed"] = 1
+    b, fx = board.clean({"title": name, "style": style if style in board.STYLES else T["style"], "music": T["music"], "characters": ch, "scenes": S, "matched": 4, "exact": True}); b["youtube"] = pack(T, k); b["previewed"] = 1
     return b, bad + [f for f in fx if "غير معروف" in f or "غير معرّفة" in f]
 
 

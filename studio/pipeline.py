@@ -192,8 +192,10 @@ class Job:
 
     def _make(self):
         t0 = time.time(); p = load(self.id); llm.spent(); board.number(p["board"])
-        if p["board"].get("matched") not in ((2, 3) if p["board"].get("exact") else (3,)):  # لوحة قديمة: طابقها مع كلامها قبل الرسم
-            p["board"].pop("previewed", None); p["board"], fx = match.fit(p["board"]); board.number(p["board"])
+        if p["board"].get("matched") not in ((2, 3, 4) if p["board"].get("exact") else (4,)):  # لوحة قديمة: طابقها مع كلامها قبل الرسم
+            if not p["brief"].get("script") and not p["board"].get("exact"): [s.update(narration=director.unpad(s["narration"])) for s in p["board"]["scenes"]]
+            if p["board"].get("matched"): p["board"].pop("previewed", None)  # لوحة من إصدار أقدم: ينظر إليها المدقق من جديد
+            p["board"], fx = match.fit(p["board"]); board.number(p["board"])
             for x in fx[:12]: self.log("طابقت الصورة مع الكلام: " + x)
         patch(self.id, board=p["board"]); br, b = p["brief"], p["board"]; S = b["scenes"]; w = self.dir / "work"; w.mkdir(exist_ok=True); conf = config.settings(); W, H = board.ASPECT[br["aspect"]]; pal = conf["channel"]["palette"]; cr = {}
         # 1) الصوت

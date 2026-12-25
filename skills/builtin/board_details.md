@@ -10,4 +10,4 @@
 - الصوت طبقتان: مكان مستمر (ريح، سوق، ليل) وحدث على كلمته. الصمت القصير قبل الكشف أقوى من أي مؤثر.
 - النطق: كلمة مألوفة أولاً. الأرقام بالحروف. تجنّب كلمتين متشابهتين متجاورتين، والاسم الأجنبي الطويل مرة واحدة.
 - أول إطار صورة كاملة تفهم منها الموضوع بلا صوت، وآخر إطار ليس سواداً.
-- الحيوانات المرسومة: bear deer horse camel dog cat wolf fox lion cow sheep elephant bird rooster chicken rabbit mouse dino. غيرها يُعرض في مشهد image.
+- الحيوانات المرسومة: bear deer horse camel dog cat wolf fox lion cow sheep elephant bird rooster chicken rabbit mouse goat tiger leopard dino. الحيوان المتكلم kind حيوان لا human. غيرها يُعرض في مشهد image.

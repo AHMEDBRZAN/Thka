@@ -13,8 +13,8 @@ VERB = {"run": "ركض يركض تركض جرى يجري اندفع يندفع �
         "laugh": "ضحك يضحك ضحكت تضحك قهقه", "sigh": "تنهد يتنهد تنهدت", "dance": "رقص يرقص رقصت ترقص", "punch": "لكم يلكم لكمه", "kick": "ركل يركل ركلت ركله", "hug": "عانق يعانق عانقت احتضن احتضنت", "wink": "غمز يغمز غمزت",
         "sneak": "تسلل يتسلل تسللت تتسلل", "spin": "استدار يستدير استدارت", "stumble": "ترنح يترنح ترنحت", "stretch": "تمطى يتمطى استيقظ استيقظت", "power": "توهجت توهج", "cheer": "احتفل يحتفل احتفلت"}
 BEASTS = {"bear": "دب دبة دببة", "deer": "غزال غزالة غزلان", "horse": "حصان خيل خيول فرس جواد مهر", "camel": "جمل ناقة جمال", "dog": "كلب كلاب", "cat": "قط قطة هر", "wolf": "ذئب ذئاب", "fox": "ثعلب", "lion": "أسد", "cow": "بقرة ثور", "sheep": "خروف غنم", "elephant": "فيل", "bird": "طائر عصفور غراب حمامة",
-          "rooster": "ديك ديوك ديكة", "chicken": "دجاجة دجاج دجاجات كتكوت كتاكيت", "rabbit": "أرنب أرانب أرنبة", "mouse": "فأر فأرة فئران"}
-UNDRAWN = {norm(w) for w in "نمر نمور قرد قرود سلحفاة سلاحف ضفدع ضفادع سمكة أسماك أفعى أفاعي ثعبان نحلة نحل فراشة فراشات بطة ماعز معزة حمار بومة زرافة تمساح حوت عقرب عنكبوت".split()}  # لا رسم لها: لا نضع مكانها حيواناً آخر
+          "rooster": "ديك ديوك ديكة", "chicken": "دجاجة دجاج دجاجات كتكوت كتاكيت", "rabbit": "أرنب أرانب أرنبة", "mouse": "فأر فأرة فئران", "goat": "ماعز معزة عنزة تيس جدي", "tiger": "نمر نمور نمرة", "leopard": "فهد فهود"}
+UNDRAWN = {norm(w) for w in "قرد قرود سلحفاة سلاحف ضفدع ضفادع سمكة أسماك أفعى أفاعي ثعبان نحلة نحل فراشة فراشات بطة حمار بومة زرافة تمساح حوت عقرب عنكبوت".split()}  # لا رسم لها: لا نضع مكانها حيواناً آخر
 OPENS = re.compile(r"(انفتح|فُتح|فُتِح|يُفتح|ينفتح|انفتحت|فتح|فتحت|يفتح|تفتح)\s+(\S+\s+){0,1}(ال)?باب")
 def kinds(t):
     """الحيوانات التي يسمّيها الكلام. «لم يرَ قط» نفي، وليست قطة."""
@@ -26,6 +26,13 @@ def animals(b):
     C, F, N = b["characters"], [], {}
     for i, s in enumerate(b["scenes"]):
         for k in kinds(s["narration"]): N.setdefault(k, []).append(i)
+    for c in C:  # «الديك» ديك، لا رجل اسمه الديك
+        k9 = kinds(" ".join(words_of(c["name"])[:1])); h9 = c["look"]
+        if k9 and h9.get("kind") == "human" and re.match(r"^ال", norm(c["name"])) or k9 and h9.get("kind") in BEASTS and h9["kind"] not in k9 and k9[0] in N: h9["kind"] = k9[0]; h9.pop("color", None); F.append(f"«{c['name']}» رُسم حيواناً لا إنساناً")
+    SPIRIT = re.compile(r"(شبح|أشباح|طيف|أطياف|روح|أرواح|شفاف|ذكرى|يتذكر|تذكر|حلم|خيال|مستقبل|ماضي|الماضي)")
+    for i, s in enumerate(b["scenes"], 1):
+        for a in s.get("actors") or []:
+            if a.get("ghost") and not SPIRIT.search(s["narration"]): a.pop("ghost"); F.append(f"مشهد {i}: {a['id']} حاضر حقاً، وليس طيفاً شفافاً")
     if not N: return F
     for c in C:
         k = c["look"].get("kind")
@@ -216,6 +223,8 @@ def fit(b):
         if pl:
             n = pl[0][0]
             if s["set"]["name"] not in SAME[n].split(): F.append(f"مشهد {i}: المكان {n} كما في النص"); s["set"]["name"] = n
+        for n9, rx, ok9 in (("forest", r"(في|إلى|وسط|داخل|عبر|دخل|دخلت)\s+(ال)?(غابة|غابات|أدغال)", ("forest", "glade", "riverside")), ("desert", r"(في|إلى|وسط|عبر|قطع|قطعت)\s+(ال)?(صحراء|صحارى|بادية)", ("desert",))):
+            if not pl and b.get("exact") is not True and re.search(rx, t) and s["set"]["name"] not in ok9: s["set"]["name"] = n9; F.append(f"مشهد {i}: المكان {n9} كما في النص")
         inside = s["set"]["name"] in INSIDE
         # الشخصيات المذكورة
         on = {a["id"] for a in s["actors"]}
@@ -291,7 +300,7 @@ def fit(b):
                     if abs(z["to"] - x) < (30 if z["do"] not in ("walk", "sneak") else 6): z["to"] = 88 if x < 50 else 12  # من يركض يقطع مسافة
                     x = z["to"]
                 if z.get("on") and not any(root(z["on"].split()[0]) == root(w) or norm(z["on"].split()[0]) in norm(w) for w in ws): z.pop("on")  # كلمة ليست في النص
-    F += sensible(b); b["matched"] = 3; return b, F
+    F += sensible(b); b["matched"] = 4; return b, F
 
 
 HEARD = re.compile(r"(سمع|يسمع|سمعت|صوت|وقع حوافر)")

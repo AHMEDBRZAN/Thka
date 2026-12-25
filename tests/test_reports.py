@@ -35,6 +35,11 @@ def test_the_named_animal_is_the_one_drawn():
     assert {"rooster", "chicken", "rabbit", "mouse"} <= set(board.KINDS)
 
 
+def test_talking_animals_are_animals_and_the_present_are_not_ghosts():
+    b = board.clean({"title": "ت", "characters": [{"id": "g", "name": "الماعز", "look": {}}, {"id": "s", "name": "سالم", "look": {}}], "scenes": [{**st("في غابة بعيدة وقف الماعز قرب سالم.", "city"), "actors": [{"id": "g", "x": 30, "ghost": True}, {"id": "s", "x": 70}]}]})[0]
+    b, f = match.fit(b); assert [c["look"]["kind"] for c in b["characters"]][:2] == ["goat", "human"] and b["scenes"][0]["set"]["name"] == "forest" and not any(a.get("ghost") for a in b["scenes"][0]["actors"]), f
+
+
 def test_a_door_opens_when_the_story_says_so():
     b = clean([st("سمع صوتاً ثم انفتح الباب ببطء شديد", "room", props=[{"name": "door", "x": 80}])]); q = board.compile(b, pack(b["scenes"]), aspect="9:16")[0]["scenes"][0]
     assert 0 < next(p for p in q["props"] if p["name"] == "door")["open"] < q["dur"]

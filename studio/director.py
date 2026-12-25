@@ -282,7 +282,7 @@ def faithful(br, j, chk, log):
     except ApiError as e: log(f"لم أستطع مطابقة السيناريو بالكتاب، فراجع النهاية بنفسك: {e}"); return j
 
 
-PAD = [(r"(دخل|يدخل|تدخل|ادخل|دخلت|ندخل|ادخلي|ادخلوا)( \S+)? إلى الداخل", r"\1\2"), (r"(خرج|يخرج|تخرج|اخرج|خرجت|نخرج)( \S+)? إلى الخارج", r"\1\2"), (r"(صعد|يصعد|تصعد|صعدت|ارتفع|يرتفع)( \S+)? إلى (الأعلى|الاعلى|فوق)", r"\1\2"), (r"(نزل|ينزل|تنزل|نزلت|هبط|يهبط)( \S+)? إلى الأسفل", r"\1\2"), (r"(عاد|رجع|يعود|يرجع|عادت|رجعت)( \S+)? مرة أخرى مجدداً", r"\1\2 مجدداً")]
+PAD = [(r"ذ[\u064b-\u0652]*ر[\u064b-\u0652]*ت[\u064b-\u0652]* حبوب", "نُثرت حبوب"), (r"(دخل|يدخل|تدخل|ادخل|دخلت|ندخل|ادخلي|ادخلوا)( \S+)? إلى الداخل", r"\1\2"), (r"(خرج|يخرج|تخرج|اخرج|خرجت|نخرج)( \S+)? إلى الخارج", r"\1\2"), (r"(صعد|يصعد|تصعد|صعدت|ارتفع|يرتفع)( \S+)? إلى (الأعلى|الاعلى|فوق)", r"\1\2"), (r"(نزل|ينزل|تنزل|نزلت|هبط|يهبط)( \S+)? إلى الأسفل", r"\1\2"), (r"(عاد|رجع|يعود|يرجع|عادت|رجعت)( \S+)? مرة أخرى مجدداً", r"\1\2 مجدداً")]
 def unpad(t):
     """يحذف الحشو الذي لا يضيف معنى: «ادخل إلى الداخل» تكفيها «ادخل»."""
     for a, b in PAD: t = re.sub(a, b, t)
@@ -374,7 +374,7 @@ def storyboard(br, con, scr, mats, log, tick=None):
             log(f"الجزء {n + 1}: {e} — أكملته بالمخرج الداخلي"); b = voices_of(offline({**br, "script": " ".join(x["say"] for x in part)}, cast), part)
         cast = cast or b["characters"]; meta = meta or b; out += b["scenes"]
         for f in b.pop("_fix", [])[:5]: log("أصلحت: " + f)
-    return {"matched": 3, "title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
+    return {"matched": 4, "title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
 
 
 # ---------- التشكيل: علامة واحدة على الكلمة التي قد يخطئ الصوت في قراءتها
