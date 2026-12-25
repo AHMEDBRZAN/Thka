@@ -242,7 +242,7 @@ def overlays(b):
     F, n = [], {"circle": 0, "freeze": 0, "ticker": 0}; most = {"circle": 2, "freeze": 1 + len(b["scenes"]) // 14, "ticker": 1}; C = b["characters"]; al = " ".join(s["narration"] for s in b["scenes"]); old = bool(OLDEN.search(al) or any(c["look"].get("hat") in OLD["hats"] for c in C)) and not MODERN.search(al)
     for i, s in enumerate(b["scenes"], 1):
         t = s["narration"]
-        for k, why in (("ticker", old or not NEWS.search(t)), ("circle", s["type"] in ("evidence", "map", "hero", "phone", "title", "quote")), ("freeze", s["type"] in ("evidence", "map", "hero", "phone", "title", "quote", "list"))):
+        for k, why in (("ticker", old or not NEWS.search(t)), ("circle", s["type"] in ("evidence", "map", "hero", "phone", "title", "quote", "beforeafter", "countdown", "kinetic")), ("freeze", s["type"] in ("evidence", "map", "hero", "phone", "title", "quote", "list", "beforeafter", "countdown", "kinetic"))):
             if s.get(k) and (why or n[k] >= most[k]): s.pop(k); F.append(f"مشهد {i}: {({'ticker': 'شريط الأخبار', 'circle': 'الدائرة', 'freeze': 'تجميد اللقطة'})[k]} بلا سبب أو تكرر، حذفته")
             elif s.get(k): n[k] += 1
         if s["type"] == "phone" and (old or not PHONE.search(t)): s["type"] = "list"; s["items"] = [x["text"] for x in s["items"]]; s["text"] = ""; F.append(f"مشهد {i}: لا هاتف في هذه القصة، صار قائمة")

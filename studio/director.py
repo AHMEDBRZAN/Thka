@@ -158,8 +158,23 @@ def stars(br):
 
 
 STICK = re.compile(r"ستيك ?مان|ستك ?مان|رجل العصا|شخصيات العصا|stick ?man|stick ?figure|«ألوف»|بطل\w* ألوف|شخصية ألوف|\balouf\b", re.I)
-def stick(br): return bool(STICK.search(f"{br.get('topic') or ''} {br.get('notes') or ''} {br.get('title') or ''} {(br.get('script') or '')[:600]}")) and br.get("style") in (None, "", "stars")
+def stick(br): return br.get("kit") == "stick" and br.get("style") in (None, "", "stars") or bool(STICK.search(f"{br.get('topic') or ''} {br.get('notes') or ''} {br.get('title') or ''} {(br.get('script') or '')[:600]}")) and br.get("style") in (None, "", "stars")
 def stickman(br): return "\n\n" + guide("stickman") if stick(br) else ""
+
+
+KITS = {  # أزرار «ابدأ بشكل جاهز»: العنوان، مثال، الأدلة المضافة، وما يُطلب من المخرج
+    "whatif": ("شنو لو؟", "ماذا لو اختفى القمر؟", ["whatif"], ""),
+    "breakdown": ("فكّكه قطعة قطعة", "ماذا في داخل ساعة الجيب؟", ["explainer"], "أول الفيديو مجسم blender مع template: model و shot: explode، ثم مشهد لكل قطعة مهمة: ما اسمها، وماذا تفعل، وماذا يحدث لو تعطلت. مشهد blender واحد يكفي. لا اسم شركة ولا شعارها."),
+    "route": ("رحلة على الخريطة", "طريق القوافل من بغداد إلى سمرقند", ["map"], "ابدأ بمشهد map مع route: true ووسيلة السفر، وارجع إليه بين المحطات. لكل محطة مشهد story فيه ما رآه المسافر أو واجهه."),
+    "timeline": ("خط زمني", "تاريخ الساعات من الظل إلى المعصم", ["evolve"], "افتح بالحاضر ثم ارجع إلى البداية. مشهد timeline واحد فيه أهم التواريخ من المصادر، ولكل محطة كبيرة مشهد يُري كيف عاش الناس وقتها. لا تاريخ بلا مصدر."),
+    "before": ("قبل وبعد", "كيف تغيّر الغرفة نفسها مزاج صاحبها", ["explainer"], "استعمل beforeafter مرة أو مرتين: المكان نفسه بوقت أو أشياء أو شعور مختلف، و on الكلمة التي ينكشف عندها الجديد. بينهما مشاهد story تشرح ما الذي غيّره."),
+    "graph": ("أرقام تتحرك", "أكثر خمس مدن عربية سكاناً", ["explainer"], "الأرقام من المصادر فقط: number للرقم الصادم أولاً، ثم chart للمقارنة، وبعد كل رقم مشهد story يقول ماذا يعني في حياة الناس. لا رقم بلا مصدر."),
+    "countdown": ("عدّ تنازلي", "آخر عشر ثوانٍ قبل إطلاق الصاروخ", [], "ابنِ التوتر نحو لحظة واحدة، ومشهد countdown قبلها مباشرة ثم مشهد اللحظة نفسها. العد مرة واحدة في الفيديو."),
+    "stick": ("ستيك مان", "يوم ألوف الأول في العمل", [], "البطل ألوف في موقف يومي واحد يزداد سوءاً ثم ينقلب."),
+}
+
+
+def kit(br): return KITS.get((br or {}).get("kit") or "")
 
 
 MODES = {  # موضوع الفيديو أو أسلوبه ← الدليل الذي يقرؤه الكاتب والمخرج
@@ -179,9 +194,10 @@ def modes(br, con=None):
     t = f"{br.get('topic') or ''} {br.get('notes') or ''} {br.get('title') or ''}"; st = br.get("style") or (con or {}).get("style")
     M = [m for m, r in MODES.items() if (r.search(t) if m != "history" else st == "history" or not st and r.search(t))]
     M = [m for m in M if not ("reminder" in M and m != "reminder" and m != "history") and not (m == "explainer" and {"whatif", "evolve"} & set(M))]
+    M = [m for m in (kit(br) or ("", "", []))[2] if m not in M] + M
     if br.get("book"): M = [m for m in M if m in ("history", "funny", "map")]  # الحكاية لها دليلها، ولا تصير شرحاً أو لغزاً بسبب كلمة عابرة
     return M[:3]  # أكثر من ثلاثة أدلة يشتت الكاتب
-def mode_guides(br, con=None): return ("\n\n" + guide("book") if br.get("book") else "") + "".join("\n\n" + guide(m) for m in modes(br, con))
+def mode_guides(br, con=None): return ("\n\n" + guide("book") if br.get("book") else "") + "".join("\n\n" + guide(m) for m in modes(br, con)) + (f"\n\n# الشكل الذي اختاره صاحب القناة: {kit(br)[0]}\n{kit(br)[3]}" if kit(br) else "")
 
 
 def lessons():

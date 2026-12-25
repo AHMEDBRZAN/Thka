@@ -1,0 +1,7 @@
+{"title":"الغرفة التي تغيّرت في يوم","style":"cartoon","music":"hope",
+"characters":[{"id":"salem","name":"سالم","voice":"m","look":{"outfit":"shirt","top":"#5fa3c4","hairStyle":"short"}}],
+"scenes":[
+{"type":"story","narration":"كان سالم يؤجل كل شيء إلى الغد.","set":{"name":"room","time":"night"},"actors":[{"id":"salem","x":50,"emotion":"tired","actions":[{"do":"sigh"}]}],"camera":[{"shot":"medium","target":"salem","move":"push"}],"transition":"cut"},
+{"type":"countdown","from":5,"text":"قاعدة الخمس ثوانٍ","end":"قُم!","narration":"ثم جرّب شيئاً بسيطاً: يعدّ من خمسة إلى واحد، ثم يقوم.","transition":"cut"},
+{"type":"beforeafter","before":{"title":"قبل","set":{"name":"room","time":"night"},"actors":[{"id":"salem","x":50,"emotion":"sad"}],"props":[{"name":"box","x":22},{"name":"box","x":80}],"tone":"cold"},"after":{"title":"بعد","set":{"name":"room","time":"day"},"actors":[{"id":"salem","x":50,"emotion":"happy"}],"props":[{"name":"flower","x":22},{"name":"lamp","x":80}]},"on":"صارت","narration":"الغرفة نفسها، والشخص نفسه، لكنها صارت مكاناً آخر في يوم واحد.","transition":"cut"},
+{"type":"kinetic","text":"لا تنتظر أن تشعر بالرغبة، ابدأ وستأتي الرغبة بعدك","key":["ابدأ"],"narration":"لا تنتظر أن تشعر بالرغبة، ابدأ وستأتي الرغبة بعدك.","transition":"cut"}]}
