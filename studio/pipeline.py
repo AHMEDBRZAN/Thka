@@ -422,6 +422,7 @@ def worker():
         try:
             if load(pid)["status"] != "queued": continue
             NOW["id"] = pid; patch(pid, status="working", error=""); job = Job(pid); net.LOCAL.cancel = job.halt; getattr(job, step)()
+            if step == "review" and load(pid)["status"] == "working": patch(pid, status="done", stage="جاهز", progress=1)  # تدقيق استُؤنف بعد انقطاع: انتهى فعلاً، فلا يبقى «يعمل» إلى الأبد
         except (Stopped, InterruptedError): patch(pid, status="stopped", stage="أوقفته أنت؛ يمكنك المتابعة")
         except Exception as e:
             print(config.redact(traceback.format_exc()))
@@ -437,6 +438,7 @@ def worker():
 def start():
     for d in sorted(config.PROJECTS.iterdir(), key=lambda d: (config.read_json(d / "project.json") or {}).get("created", 0)):  # عمل انقطع بإغلاق الجهاز، الأقدم أولاً
         p = config.read_json(d / "project.json")
+        if p and p.get("step") == "review" and p.get("out") and p["status"] == "stopped" and p["stage"].startswith("انقطع العمل") and len((p.get("review") or {}).get("team") or []) == 4: p.update(status="done", stage="جاهز", progress=1); config.write_json(d / "project.json", p)  # الفيديو كامل ومدقَّق، وإنما علقت حالته
         if p and p["status"] in ("working", "queued"):
             n = p.get("resumed", 0); was = p["status"]; step = "make" if p.get("board") else "plan"
             if n < 3 and not (d / "stop").exists():  # يكمل وحده من حيث وقف، ثلاث مرات كحد أقصى

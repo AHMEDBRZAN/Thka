@@ -32,3 +32,12 @@ def test_full_3d_video():
 
 def test_missing_shots_fall_back(monkeypatch, tmp_path):
     monkeypatch.setattr(film3d, "SRC", tmp_path / "none.mp4"); m = []; assert film3d.dress({"scenes": [W("شيء")]}, [{"dur": 2}], tmp_path, lambda *a: 1 / 0, m.append) == 0 and m
+
+
+def test_resumed_review_does_not_hang_as_working(monkeypatch):
+    """«سر القوة»: دقّق الأربعة وانتهوا، وبقي المشروع «يعمل» 99% لأن التدقيق استؤنف بعد انقطاع."""
+    import threading, time
+    p = pl.create({"board": {"title": "علق", "scenes": [W("شيء")]}, "voice": "none"}); T = [{"who": w, "name": w, "say": "", "by": "", "seen": True} for w in "abcd"]
+    pl.patch(p["id"], out={"qa": []}, status="queued", step="review", progress=.99); monkeypatch.setattr(pl.review, "run", lambda job, q: {"team": T, "items": [], "past": [], "pending": 0})
+    monkeypatch.setattr(pl, "Q", pl.queue.Queue()); pl.Q.put((p["id"], "review")); threading.Thread(target=pl.worker, daemon=True).start(); pl.Q.join(); assert pl.load(p["id"])["status"] == "done"
+    pl.patch(p["id"], status="stopped", stage="انقطع العمل؛ اضغط متابعة"); monkeypatch.setattr(pl.config, "cleanup", lambda: None); monkeypatch.setattr(pl, "worker", lambda: None); pl.start(); assert pl.load(p["id"])["status"] == "done"
