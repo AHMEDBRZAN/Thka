@@ -214,6 +214,7 @@ def polish(im, style, asp="16:9", real=False):
     elif style == "neon": im = E.Color(E.Brightness(im).enhance(.62)).enhance(1.35)
     elif style == "noir": im = E.Contrast(ImageOps.grayscale(im).convert("RGB")).enhance(1.18)
     elif style == "cinematic": im = E.Contrast(im).enhance(1.06)
+    if style in ("cartoon", "chibi", "comic", "storybook", "clay") and (sat := sum(im.resize((48, 48)).convert("HSV").split()[1].tobytes()) / 587520) > .50: im = E.Color(im).enhance(max(.62, .50 / sat))  # رسامان مختلفان: تشبّع لوني متقارب، فلا يصرخ مكان بين مكانين
     return im if style == "clay" else im.filter(ImageFilter.UnsharpMask(2, 70, 3))
 
 
