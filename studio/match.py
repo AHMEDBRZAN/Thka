@@ -291,7 +291,7 @@ def fit(b):
                     if abs(z["to"] - x) < (30 if z["do"] not in ("walk", "sneak") else 6): z["to"] = 88 if x < 50 else 12  # من يركض يقطع مسافة
                     x = z["to"]
                 if z.get("on") and not any(root(z["on"].split()[0]) == root(w) or norm(z["on"].split()[0]) in norm(w) for w in ws): z.pop("on")  # كلمة ليست في النص
-    F += sensible(b); b["matched"] = 2; return b, F
+    F += sensible(b); b["matched"] = 3; return b, F
 
 
 HEARD = re.compile(r"(سمع|يسمع|سمعت|صوت|وقع حوافر)")
