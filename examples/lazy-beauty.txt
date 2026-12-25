@@ -1,0 +1,52 @@
+id: lazybeauty
+title: الجمال الكسول والعمّات السحريات
+cat: حكايات
+style: cartoon
+music: oriental
+from: من حكاية شعبية أيرلندية قديمة جمعها باتريك كينيدي سنة 1870، بصياغة أصلية
+about: فتاة جميلة لا تحب العمل تكذب أمها كذبة صغيرة، فيأخذها الأمير إلى قصر ينتظر منها المستحيل.
+lesson: الكذبة الصغيرة تطلب منك كل ليلة معجزة جديدة.
+cast: anty|أنتي|f|outfit=dress,top=#d98a5b,pants=#d98a5b,hair=#8a4a2b,hairStyle=long,lashes=true
+cast: mom|الأم|f|outfit=dress,top=#5f7f6b,pants=#5f7f6b,hair=#6a5148,hairStyle=bun,lashes=true,old=true
+cast: prince|الأمير|m|outfit=suit,top=#2f4f8a,pants=#26365c,hair=#2f2430,hat=crown,cape=#b8373f
+cast: queen|الملكة|f|outfit=dress,top=#7a3f86,pants=#7a3f86,hair=#5a3d33,hairStyle=bun,hat=crown,lashes=true
+cast: foot|العجوز الأولى|f|outfit=dress,top=#6b5a8a,pants=#6b5a8a,hair=#d8d4cc,hairStyle=bun,old=true,foot=2.4,lashes=true
+cast: wide|العجوز الثانية|f|outfit=dress,top=#8a5a44,pants=#8a5a44,hair=#cfcac0,hairStyle=bun,old=true,girth=1.5,lashes=true
+cast: nose|العجوز الثالثة|f|outfit=dress,top=#4a6a5a,pants=#4a6a5a,hair=#e4e0d8,hairStyle=bun,old=true,nose=2.4,stoop=true,lashes=true
+== الحكاية
+@ cottage day warm
+ر: كانت أنتي أجمل فتاة في القرية، وأكسلهن أيضاً. :: anty@30 smug sit stretch#وأكسلهن ; +wheel@74 ; ~wide.anty.push ; =وأكسلهن
+mom: لم تغزلي اليوم خيطاً واحداً! :: mom@52< angry hips talk ; anty@24 tired sit ; ~medium.mom.push ; =خيطاً
+anty: المغزل متعب يا أمي. والنوم مريح. :: anty@26 tired sit talk ; mom@56< angry ; ~medium.anty.still ; =والنوم
+ر: ارتفع صراخ الأم، فسمعه أمير كان يمر قرب البيت. :: mom@46 angry talk ; anty@16 tired sit ; prince@112< curious walk>80 ; -prop:wheel ; ~wide.prince.push ; =أمير
+prince: لماذا تصرخين على هذه الجميلة يا سيدتي؟ :: prince@80< curious talk ; mom@46 surprised ; anty@16 shy sit ; ~wide.prince.push
+ر: خجلت الأم من الحقيقة، فقالت كذبة صغيرة. :: mom@46 shy look.down ; prince@80< curious ; ~close.mom.push ; =كذبة
+mom: لأنها لا تتوقف عن العمل! تغزل ثلاثة أرطال كل يوم. :: mom@46 smug talk ; prince@80< surprised ; ~medium.mom.still ; =ثلاثة
+prince: أمي الملكة تحلم بفتاة مثلها. تعالي معي إلى القصر! :: prince@80< happy talk wave#تعالي ; mom@46 happy ; anty@16 surprised ; ~wide.prince.push ; =القصر
+@ hall day warm
+queen: هذه ثلاثة أرطال من الكتان. أريدها خيوطاً قبل الصباح. :: queen@70< proud talk point#أريدها ; anty@28 scared ; ~medium.queen.push ; =الصباح
+@ chamber night cold
+ر: جلست أنتي أمام المغزل، وهي لا تعرف حتى كيف يدور. :: anty@26 sad ; +wheel@66 ; ~wide.anty.push ; =يدور
+ر: بكت. وفجأة، ظهرت خلفها عجوز بقدم كبيرة جداً. :: anty@26 cry cry ; foot@112< smug walk>72 ; -prop:wheel ; ~wide.foot.push ; !magic#وفجأة ; =بقدم
+foot: سأغزلها كلها. بشرط واحد: ادعيني إلى عرسك. :: foot@70< smug talk ; anty@28 surprised ; ~medium.foot.push ; =عرسك
+ر: دار المغزل الليل كله، ونامت أنتي. :: -anty ; foot@28 determined ; +wheel@68 ; ~wide.foot.push ; =المغزل
+@ hall dawn warm
+queen: خيوط ناعمة كالحرير! والآن، انسجيها قماشاً. :: queen@70< happy talk ; anty@28 scared ; ~medium.queen.push ; =قماشاً
+@ chamber night cold
+ر: في الليلة الثانية جاءت عجوز عريضة، وجلست إلى النول حتى نسجته كله. :: wide@24 determined ; +loom@70 ; ~wide.wide.push ; =النول
+wide: وأنا أيضاً، لا تنسيني يوم العرس. :: wide@66< smug talk ; -prop:loom ; anty@26 happy nod ; ~medium.wide.still ; =العرس
+ر: وفي الليلة الثالثة جاءت عجوز بأنف أحمر كبير، وخاطت منه القمصان. :: -anty ; -wide ; nose@28 determined ; +sewing@70 ; ~wide.nose.push ; =القمصان
+nose: نلتقي في العرس، أيتها الكسولة الجميلة! :: nose@66< smug talk wink#الكسولة ; -prop:sewing ; anty@26 shy ; ~medium.nose.still ; =الكسولة
+@ hall day warm
+ر: فرحت الملكة، وأقامت عرساً لم تشهد المملكة مثله. :: queen@80< happy ; prince@52< happy clap ; anty@24 happy ; *confetti ; ~wide ; =عرساً
+queen: من الغد ستغزلين وتنسجين لنا كل يوم! :: queen@72< proud talk ; -prince ; anty@28 scared ; ~medium.queen.push ; =الغد
+ر: شحب وجه أنتي. وفي تلك اللحظة، طُرق باب القاعة. :: anty@40 scared look.right#طُرق ; -queen ; !knock#طُرق ; ~close.anty.push ; =طُرق
+ر: دخلت العجائز الثلاث معاً، فسكت الجميع. :: -anty ; foot@20 proud ; wide@50 smug ; nose@80< smug ; ~wide ; =الثلاث
+prince: أهلاً بكنّ! لكن، ما الذي كبّر قدمك هكذا؟ :: -wide ; -nose ; prince@72< curious talk look.down#قدمك ; foot@34 proud ; ~wide.foot.push ; =قدمك
+foot: ستون سنة وأنا أدير عجلة المغزل يا بني. :: foot@28 smug talk ; prince@74< surprised ; ~wide.foot.push ; =المغزل
+wide: وأنا ستون سنة جالسة أمام النول. :: -foot ; wide@28 smug talk ; prince@74< worried ; ~medium.wide.push ; =النول
+nose: وأنا ستون سنة منحنية فوق الإبرة. انظر إلى أنفي! :: -wide ; nose@30 smug talk ; prince@74< scared ; ~medium.nose.push ; =أنفي
+ر: نظر الأمير إلى الأنف، ثم إلى وجه عروسه الجميلة. :: -nose ; prince@66< scared ; anty@28 shy ; ~medium.prince.push ; =عروسه
+prince: لن تلمس زوجتي مغزلاً ولا نولاً ولا إبرة، ما دمت حياً! :: prince@68< determined talk ; anty@30 surprised ; ~medium.prince.push ; !hit#حياً ; =إبرة
+ر: غمزت لها العجائز. فقد جئن من أجل هذا الجواب. :: -prince ; -anty ; foot@20 smug wink#غمزت ; wide@50 smug wink#غمزت ; nose@80< smug laugh ; ~wide ; =غمزت
+ر: أنقذتها المعجزة ثلاث مرات. لكن، من يضمن أن تأتي الرابعة؟ :: -foot ; -wide ; -nose ; anty@48 worried look.up#الرابعة ; ~close.anty.push ; =الرابعة

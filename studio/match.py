@@ -5,7 +5,7 @@ from .voice import norm, words_of
 
 # الاسم في الرسم: الكلمات العربية التي تعنيه
 THINGS = {"train": "قطار قاطرة", "tunnel": "نفق", "rails": "قضبان سكة تحويلة", "mirror": "مرآة مرايا", "candle": "شمعة شموع", "clock": "ساعة ساعات", "bridge": "جسر", "lake": "بحيرة", "clocktower": "برج", "gears": "تروس ترس", "boat": "سفينة قارب زورق", "car": "سيارة", "rocket": "صاروخ",
-          "door": "باب", "chest": "كنز صندوق", "well": "بئر", "tent": "خيمة", "house": "كوخ", "fire": "نار", "telescope": "تلسكوب", "bed": "سرير", "map": "خريطة", "key": "مفتاح", "book": "كتاب", "scroll": "رسالة مخطوطة", "sword": "سيف", "crown": "تاج", "crystal": "بلورة", "phone": "هاتف", "rock": "صخرة صخور انهيار", "lighthouse": "فنار فناره", "oven": "فرن تنور", "bread": "رغيف خبز أرغفة", "cradle": "مهد", "snake": "أفعى ثعبان", "nail": "مسمار مسامير", "necklace": "قلادة"}
+          "door": "باب", "chest": "كنز صندوق", "well": "بئر", "tent": "خيمة", "house": "كوخ", "fire": "نار", "telescope": "تلسكوب", "bed": "سرير", "map": "خريطة", "key": "مفتاح", "book": "كتاب", "scroll": "رسالة مخطوطة", "sword": "سيف", "crown": "تاج", "crystal": "بلورة", "phone": "هاتف", "rock": "صخرة صخور انهيار", "lighthouse": "فنار فناره", "oven": "فرن تنور", "bread": "رغيف خبز أرغفة", "cradle": "مهد", "snake": "أفعى ثعبان", "nail": "مسمار مسامير", "necklace": "قلادة", "wheel": "مغزل غزل", "loom": "نول نسيج", "sewing": "خياطة إبرة"}
 PLACES = {"room": "غرفة سرير مرآة نافذة منزل", "station": "محطة رصيف", "alley": "أزقة زقاق حارة"}
 SAME = {"room": "room chamber cottage hall library office palace classroom", "station": "station", "alley": "alley village souk bakery iceshop"}
 DOES = {"run": "ركض جرى اندفع هرب", "jump": "قفز", "fall": "سقط وقع تعثر", "sleep": "نام غفا", "sit": "جلس", "cry": "بكى", "walk": "مشى سار"}
@@ -95,9 +95,57 @@ def shown(s):
     return got - {None}
 
 
+OWNED = {norm(w) for w in "ابن ابنة بنت زوجة قصر باب بيت تاج عرش جيش حراس غرفة خاتم سيف اسم أمر أوامر خزنة خزائن ثياب".split()}  # «ابن الملك» لا يعني حضور الملك
+ORD = {norm("الأولى"): 1, norm("الأول"): 1, norm("الثانية"): 2, norm("الثاني"): 2, norm("الثالثة"): 3, norm("الثالث"): 3}
+MANY = {norm(w) for w in "عجائز العجائز عمات العمات خالات الخالات الثلاث الثلاثة".split()}
 def cast_in(s, chars):
     """الشخصيات التي سمّاها النص في هذه الجملة."""
-    f = set().union(*[forms(w) for w in words_of(s["narration"])] or [set()]); return [c["id"] for c in chars if c["id"] != "narrator" and any(stem(w) in f for k, w in enumerate(words_of(c["name"])) if len(stem(w)) > 1 and (k == 0 or not w.startswith("ال")))]  # «شيخ الحلم» لا يحضر لأن النص قال «الحلم»
+    ws = [w for j, w in enumerate(words_of(s["narration"])) if not (j and re.sub(r"^[وفبل](?=\w{3})", "", norm(words_of(s["narration"])[j - 1])) in OWNED)]; N = {norm(w) for w in ws}; f = set().union(*[forms(w) for w in ws] or [set()]); all3 = bool(N & MANY) and len(N & MANY) > 1 or bool(N & {norm("العجائز"), norm("العمات"), norm("الخالات")}); out = []
+    for c in chars:
+        if c["id"] == "narrator": continue
+        nw = words_of(c["name"]); nth = ORD.get(norm(nw[-1])) if len(nw) > 1 else None; hit = any(stem(w) in f for k, w in enumerate(nw) if len(stem(w)) > 1 and (k == 0 or not w.startswith("ال")))  # «شيخ الحلم» لا يحضر لأن النص قال «الحلم»
+        if nth: said = {ORD[w] for w in N if w in ORD}; hit = all3 or hit and nth in (said or {1})
+        if hit: out.append(c["id"])
+    return out
+
+
+# أدوار يذكرها النص ولم يضعها المخرج في قائمة الشخصيات: (الكلمات، المعرف، الاسم، الصوت، الشكل)
+OLDW = {"kind": "human", "outfit": "dress", "top": "#6b5a7a", "pants": "#6b5a7a", "hair": "#d8d4cc", "hairStyle": "bun", "old": True, "lashes": True}
+ROLES = [("عجوز", "old", "العجوز", "f", OLDW), ("ملكة", "queen", "الملكة", "f", {"outfit": "dress", "top": "#7a3f86", "pants": "#7a3f86", "hat": "crown", "hair": "#6a4a3a", "hairStyle": "long", "lashes": True}), ("خادم", "servant", "الخادم", "m", {"outfit": "coat", "top": "#4f6b5c", "hair": "#3a2a26"}), ("خادمة", "maid", "الخادمة", "f", {"outfit": "dress", "top": "#5c7f86", "pants": "#5c7f86", "hairStyle": "bun", "lashes": True}),
+         ("حارس", "guard", "الحارس", "m", {"outfit": "armor", "top": "#6b7280", "hat": "warrior"}), ("قاضي", "judge", "القاضي", "m", {"outfit": "robe", "top": "#2f3a4a", "hat": "turban", "beard": "long", "hair": "#d8d4cc"}), ("وزير", "vizier", "الوزير", "m", {"outfit": "robe", "top": "#3f6b8a", "hat": "turban", "beard": "short"}), ("ساحرة", "witch", "الساحرة", "f", {"outfit": "robe", "top": "#4b2f66", "hairStyle": "long", "hair": "#2a1a30", "lashes": True})]
+COMES = re.compile(r"(ظهر|جاء|أتت|أتى|دخل|وصل|رأى|رأت|قابل|سأل|طلب|قال|أقام|أنجز|مرّ|مر|وقف|اقترب|طرق|أمر|فتح|ساعد|نادى|نادت)")
+TRAIT = [("foot", r"قدم\S*\s+(ال)?كبير|(ال)?كبير\S*\s+(ال)?قدم", 2.3), ("nose", r"أنف\S*\s+(\S+\s+)?(ال)?(كبير|أحمر|ضخم)", 2.3), ("girth", r"(سمين|بدين|عريض|اتساع|ضخم الجس)", 1.5), ("stoop", r"(منحني|محدودب|أحدب)", True)]
+def people(b):
+    """من يذكره النص فاعلاً يصير شخصية بصفته، ولا يبقى صوتاً بلا جسد."""
+    C, F = b["characters"], []
+    if b.get("style") in ("stars",): return F
+    have = lambda w: any(stem(w) in {stem(x) for x in words_of(c["name"])} for c in C); al = " ".join(s["narration"] for s in b["scenes"])
+    trio = re.search(r"(العمات|عمات|العجائز|عجائز|الخالات)", al)
+    for w, i, name, v, look in ROLES:
+        if have(w) or any(c["id"] == i for c in C) or len(C) >= 11: continue
+        if w == "عجوز" and any(c["look"].get("old") or c["look"].get("beard") == "long" and re.search(r"رجل عجوز|العجوز قال", al) for c in C): continue
+        if w in ("ملكة",) and any(c["look"].get("hat") == "crown" and c["voice"] == "f" for c in C): continue
+        for s in b["scenes"]:
+            ws = words_of(s["narration"]); j = next((j for j, x in enumerate(ws) if stem(w) in forms(x) and j and COMES.search(ws[j - 1])), None)
+            if s["type"] != "story" or j is None: continue
+            n = 3 if w == "عجوز" and trio else 1
+            for k in range(n):
+                L = dict(look)
+                if n == 1:
+                    near = " ".join(ws[j:j + 6])
+                    for t, rx, val in TRAIT:
+                        if re.search(rx, near): L[t] = val
+                else: L.update([{"foot": 2.3}, {"girth": 1.5, "top": "#7a5a4a", "pants": "#7a5a4a"}, {"nose": 2.3, "stoop": True, "top": "#4a6a5a", "pants": "#4a6a5a"}][k])
+                C.append({"id": i + (str(k + 1) if n > 1 else ""), "name": name + ((" الأولى", " الثانية", " الثالثة")[k] if n > 1 else ""), "voice": v, "voiceName": "", "look": {"kind": "human", "skin": "medium", "hairStyle": "short", "hat": "none", "hatColor": "#fff4dc", "beard": "none", "glasses": False, "lashes": False, "scale": 1, "pants": "#3f5f8a", "shoe": "#7a3b3a", "hair": "#4a2b45", "outfit": "shirt", "top": "#5fa3c4", **L}})
+            F.append(f"النص يذكر «{name}» فصار{'ت ثلاث شخصيات' if n > 1 else ' شخصية'} في القصة"); break
+    return F
+
+
+DIRECT = re.compile(r"(^|\s)(أنا|إنني|إني|سأ\w{3,}|أستطيع|قضيتُ?|أحتاج|أجد|اذهبي|تعالي|تعالين)(\s|$)|(قدمكِ?|أنفكِ?|جسدكِ?|ابنتكِ?|مساعدتكِ?|وجهكِ?|اسمكِ?)(\s|[؟?.!،]|$)")
+def mouths(L):
+    """أسطر فيها كلام مباشر لشخصية، وصاحبها مكتوب «الراوي». راوٍ يحكي عن نفسه من أولها إلى آخرها سليم."""
+    R = [(i, x) for i, x in enumerate(L, 1) if (x.get("speaker") or "narrator") == "narrator"]; bad = [i for i, x in R if DIRECT.search(str(x.get("say") or ""))]
+    return bad if len(bad) >= 2 and len(bad) < len(R) * .55 else []
 
 
 def gaps(b):
@@ -128,6 +176,7 @@ def fit(b):
         if c["look"]["kind"] == "human" and n & {"ظل", "ظلال"}:
             c["look"]["kind"] = "shadow"; o = next((x for x in human if x is not c and x["look"]["kind"] == "human"), None); F.append(f"«{c['name']}» صار ظلاً حقيقياً")
             if o: c["look"].update({k: o["look"][k] for k in ("hairStyle", "outfit", "hat", "scale", "beard")})
+    if b.get("exact") is not True: F += people(b); human = [c for c in C if c["id"] != "narrator"]
     all_say = {n for s in b["scenes"] for n, _, _ in things(s)}
     for i, s in enumerate(b["scenes"], 1):
         t = s["narration"]; ws = words_of(t); hint = f"{t} {s.get('see', '')}"
@@ -182,7 +231,7 @@ def fit(b):
             for x, y in ((18, 470), (84, 430)): s["props"].append({**ck[0], "x": x, "y": y, "scale": .8})
         s["props"] = s["props"][:8]
         # لا يبدأ الفيديو بمكان خالٍ
-        if not s["actors"] and not set(names) & {"train", "boat", "rocket", "car"} and human and (i == 1 or not s["props"]):
+        if not s["actors"] and not set(names) & {"train", "boat", "rocket", "car"} and human and (i == 1 or not s["props"] or not {p["name"] for p in s["props"]} & set(names)):
             s["actors"].append({"id": human[0]["id"], "x": 34, "y": 0, "dir": "right", "emotion": "curious", "actions": [{"do": "look", "dir": "up"}]}); F.append(f"مشهد {i}: أضفت {human[0]['id']} حتى لا يكون المشهد خالياً")
             if len(human) > 1 and human[1]["look"]["kind"] == "shadow" and "ظل" in t: s["actors"].append({"id": human[1]["id"], "x": 66, "y": 0, "dir": "left", "emotion": "curious", "actions": [{"do": "walk", "to": 84}]})
         lone = human and s["actors"] and all(next((c["look"]["kind"] for c in C if c["id"] == a["id"]), "") == "shadow" for a in s["actors"])

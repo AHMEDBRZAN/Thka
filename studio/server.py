@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, config, council, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__, packs
+from . import board, books, cast, channel, config, council, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__, packs, playbook
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -277,7 +277,7 @@ def ideas(): t = board.text((request.get_json() or {}).get("topic"), 200); retur
 @app.post("/api/analytics")
 def analytics(): return jsonify(channel.analyze(request.files["file"].stream.read(8_000_000).decode("utf-8-sig", "ignore")))
 @app.get("/api/channel")
-def ch(): m = channel.memory(); return jsonify(growth=memory.growth(), memory=memory.listing(), lessons=[x["t"] for x in m.get("lessons", [])], stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
+def ch(): m = channel.memory(); return jsonify(growth=memory.growth(), playbook=playbook.listing(), memory=memory.listing(), lessons=[x["t"] for x in m.get("lessons", [])], stats=m.get("stats"), episodes=[{k: e.get(k) for k in ("title", "style", "world", "at")} for e in m.get("episodes", [])][::-1])
 
 
 def run(host="127.0.0.1", port=7860, open_browser=True):

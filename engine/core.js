@@ -42,7 +42,9 @@ const isAr=s=>/[\u0600-\u06ff]/.test(s);
 const font=(z,b=1)=>`${b?'800':'500'} ${z}px "Studio${b?'Bold':''}","DejaVu Sans",sans-serif`;
 /* دفتر النصوص: مكان كل كلمة على الشاشة، يملؤه مدقق الكتابة وحده */
 const AUD={on:false,g:'card',L:[]};
-function audit_(s,x,y,z,w,al){if(!AUD.on||c.canvas.id!='k')return;const m=c.getTransform(),l=al=='right'?x-w:al=='left'?x:x-w/2,P9=[[l,y-z*.42],[l+w,y-z*.42],[l,y+z*.42],[l+w,y+z*.42]].map(([a,b])=>[m.a*a+m.c*b+m.e,m.b*a+m.d*b+m.f]),X=P9.map(p=>p[0]),Y=P9.map(p=>p[1]);AUD.L.push({s,g:AUD.g,a:c.globalAlpha,z:z*Math.hypot(m.a,m.b),x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)})}
+function audit_(s,x,y,z,w,al){if(!AUD.on||c.canvas.id!='k')return;const m=c.getTransform(),l=al=='right'?x-w:al=='left'?x:x-w/2,M9=c.measureText(s),up=M9.actualBoundingBoxAscent??z*.42,dn=M9.actualBoundingBoxDescent??z*.42,P9=[[l,y-up],[l+w,y-up],[l,y+dn],[l+w,y+dn]].map(([a,b])=>[m.a*a+m.c*b+m.e,m.b*a+m.d*b+m.f]),X=P9.map(p=>p[0]),Y=P9.map(p=>p[1]);AUD.L.push({s,g:AUD.g,a:c.globalAlpha,z:z*Math.hypot(m.a,m.b),x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)})}
+/* لوح خلف كلمة: يُقاس مع النصوص، فلا تلمسه كلمة أخرى ولا تخرج منه كلمته */
+function plate_(own,x,y,w,h){if(!AUD.on||c.canvas.id!='k')return;const m=c.getTransform(),P9=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>[m.a*a+m.c*b+m.e,m.b*a+m.d*b+m.f]),X=P9.map(p=>p[0]),Y=P9.map(p=>p[1]);AUD.L.push({plate:1,s:String(own),g:AUD.g,a:c.globalAlpha,z:99,x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)})}
 /* نص بحد خارجي داكن؛ يعيد القياس حتى لا يخرج عن العرض */
 function txt(s,x,y,z,f,o={}){s=String(s);c.save();c.font=font(z,o.b??1);let w=c.measureText(s).width;if(o.max&&w>o.max){z*=o.max/w;c.font=font(z,o.b??1);w=o.max}
  c.textAlign=o.al||'center';c.textBaseline='middle';c.direction=isAr(s)?'rtl':'ltr';c.lineJoin='round';if(o.st){c.strokeStyle=o.st;c.lineWidth=z*(o.sw||.16);c.strokeText(s,x,y)}c.fillStyle=f;c.fillText(s,x,y);audit_(s,x,y,z,w,o.al);c.restore();return w}

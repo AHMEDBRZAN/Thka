@@ -100,7 +100,7 @@ def approve(what, material, log, *, images=(), want=5):
 
 def confirm(what, claims, log, *, images=(), by="", want=2):
     """ملاحظات مدقق واحد: يبقى منها ما يؤيده نصف المجلس فأكثر، وصوت المدقق محسوب. يعيد أرقام المقبول، أو None إن لم يردّ أحد."""
-    q = f'{what}\n\nملاحظات مدقق:\n' + "\n".join(f"{i}. {c}" for i, c in enumerate(claims, 1)) + '\n\nأي الملاحظات صحيحة فعلاً ويلاحظها المشاهد؟ أعد JSON: {"true":[أرقام الصحيحة],"why":"جملة"}'
+    q = f'{what}\n\nملاحظات مدقق:\n' + "\n".join(f"{i}. {c}" for i, c in enumerate(claims, 1)) + '\n\nابدأ بمحاولة نقض كل ملاحظة: انظر إلى الموضع المذكور نفسه، فقد يكون المدقق أخطأ. ما بين [] قياس من الملف وليس رأياً. أي الملاحظات صحيحة فعلاً ويلاحظها المشاهد؟ أعد JSON: {"true":[أرقام الصحيحة],"why":"جملة"}'
     def ok(j):
         if not isinstance(j.get("true"), list): raise ValueError
         return {"yes": {int(x) - 1 for x in j["true"] if str(x).isdigit()}}

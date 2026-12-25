@@ -202,8 +202,8 @@ def mode_guides(br, con=None): return ("\n\n" + guide("book") if br.get("book") 
 
 def lessons():
     """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
-    from . import memory
-    L = list(dict.fromkeys(memory.rules() + channel.lessons())); return "\n\n# أخطاء سبق اكتشافها وإصلاحها، ودروس من صاحب القناة: لا تكررها\n" + "\n".join("- " + x for x in L) if L else ""
+    from . import memory, playbook
+    L = list(dict.fromkeys(memory.rules() + channel.lessons())); return "\n\n# أخطاء سبق اكتشافها وإصلاحها، ودروس من صاحب القناة: لا تكررها\n" + "\n".join("- " + x for x in L) + "\n\n# دليل العقول: امنع الخطأ قبل أن يقع\n" + playbook.prevent() if L else ""
 
 
 def guide(name): f = skills.BUILTIN / f"{name}.md"; return f.read_text("utf8") if f.exists() else ""
@@ -222,6 +222,7 @@ def script(br, con, src, mats, log):
         if len(S) < 3: raise ValueError("أريد lines فيها ثلاثة أسطر على الأقل")
         talk = sum(board.text(x.get("speaker")) not in ("", "narrator") for x in S)
         if br.get("style") != "documentary" and len(j.get("characters") or []) and talk < max(2, len(S) * .2): raise llm.Weak(f"{talk} أسطر فقط بأصوات الشخصيات. اجعل ثلث الأسطر حواراً مباشراً، speaker فيه معرّف الشخصية", j)
+        if bad := match.mouths(S): raise llm.Weak(f"الأسطر {bad[:8]} كلام مباشر لشخصية، وspeaker فيها الراوي. اجعل speaker صاحب الكلام، وأضفه إلى characters إن غاب", j)
         if n < lo: raise llm.Weak(f"النص {n} كلمة فقط؛ المطلوب بين {lo} و{int(lo * 1.4)} كلمة موزعة على جمل", j)
         return j
     j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\n{_part(br)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة واحدة من 6 إلى 16 كلمة، فيها شيء واحد يُرى. أول سطر أقل من 12 كلمة وفيه الشخصية أو الشيء الأهم. اكتب بأشياء وأفعال تُرسم، لا بأفكار مجردة مثل «الزمن سجن». أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف","voice":"m|f"}],"lines":[{"speaker":"narrator|id","say":"","see":"المكان بالضبط، ومن فيه، وماذا يفعل، والشيء المهم الذي يظهر"}],"facts":[{"claim":"","source":1}]}', js=True, log=log, check=chk)
@@ -279,6 +280,33 @@ def faithful(br, j, chk, log):
         for n in (k.get("notes") or [])[:4]: log(f"مدقق الكتاب: {board.text(n)}")
         return {**j, **{x: k[x] for x in ("title", "characters", "lines") if k.get(x)}}
     except ApiError as e: log(f"لم أستطع مطابقة السيناريو بالكتاب، فراجع النهاية بنفسك: {e}"); return j
+
+
+def proof(scr, log):
+    """تدقيق العربية قبل الصوت: عقل يقترح التصحيح، وعقلان من شركتين أخريين يؤكدانه. تُصحح الكلمة وحدها، ولا يُعاد كتابة السطر."""
+    L = scr["lines"]; T = "\n".join(f"{i}. {board.text(x.get('say'), 300)}" for i, x in enumerate(L, 1)); by = {}
+    def ok(j):
+        if not isinstance(j.get("fixes"), list): raise ValueError("أعد fixes")
+        out = []
+        for x in j["fixes"][:24]:
+            n, w, r = int(board.num(x.get("line"), 1, len(L), 0)), board.text(x.get("wrong"), 90), board.text(x.get("right"), 110)
+            if n and w and r and w != r and w in str(L[n - 1]["say"]) and len(words_of(w)) <= 5 and len(words_of(r)) <= len(words_of(w)) + 2: out.append((n, w, r, board.text(x.get("why"), 90)))
+        return {"fixes": out}
+    def note(m):
+        if m.startswith("العقل: "): by["m"] = m[7:]
+        log(m)
+    try: F = llm.ask("أنت مدقق لغة عربية فصحى لنصوص تُقرأ بصوت عالٍ.", f"""<نص>\n{T}\n</نص>
+ابحث عن الخطأ اللغوي الواضح فقط: فعل لا يوافق فاعله («أنتِ لا تغزي» صوابها «لا تغزلين»)، تذكير وتأنيث، كلمة في غير معناها («منسوجة ماهرة» صوابها «نسّاجة ماهرة»)، جمع أو عدد خاطئ، كلمة غير عربية الصياغة. لا تغيّر الأسلوب ولا الأسماء ولا التشكيل، ولا تلمس جملة سليمة.
+أعد JSON: {{"fixes":[{{"line":1,"wrong":"الكلمات كما هي في النص","right":"الصواب","why":"السبب"}}]}} و fixes فارغة إن كان سليماً.""", js=True, temp=.1, log=note, check=ok, total=150)["fixes"]
+    except (ApiError, ValueError) as e: log(f"تدقيق اللغة: {str(e)[:120]}"); return scr
+    if not F: log("مدقق اللغة: النص سليم"); return scr
+    try: k = council.confirm("سيناريو عربي:\n" + T[:7000], [f"السطر {n}: «{w}» خطأ لغوي صوابه «{r}» ({why})" for n, w, r, why in F], log, by=by.get("m", ""))
+    except ApiError: k = None
+    done = 0
+    for i, (n, w, r, _) in enumerate(F):
+        if k is None or i not in k: continue
+        L[n - 1]["say"] = str(L[n - 1]["say"]).replace(w, r, 1); done += 1; log(f"صححت اللغة، السطر {n}: «{w}» ← «{r}»")
+    log(f"مدقق اللغة: اقترح {len(F)} واعتُمد {done}" if k is not None else "مدقق اللغة: لم يتأكد المجلس من التصحيحات، فتركت النص كما هو. راجعه قبل الصنع"); return scr
 
 
 def lead_stick(j):

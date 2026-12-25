@@ -34,7 +34,7 @@ class Actor{
   const p={x,hip,lean,feet:g.feet,dir,turn:turn*.92,fd:turn,hair:g.bob*.5,v,byaw:tb*bS,yawS:yS/.92,spin:0,lag:CL((this.X(t-.02)-this.X(t-.24))*-.5-(turn-lagT)*34+S(t*1.3+this.bo)*2.5,-78,78),look:[CL(turn*.55+(eyeL-turn)*.9,-1,1),0],hands:[[sx-52*xs*m.w*dir+dir*(8*g.w+g.sw*swing),sy+lift-Math.abs(g.sw)*30],[sx+60*xs*m.w*dir+dir*(6*g.w-g.sw*swing),sy+lift-Math.abs(g.sw)*22]],bend:[1,1],eye:{open:1,brow:0,ang:0,pupil:1},mouth:{w:16,c:.35,open:0},tilt:0,fxs:[]};
   // استعداد قبل الحركة واستقرار بعدها: الجسم يسبق الخطوة ولا يتوقف فجأة
   for(const[a0,b0,d0]of this.moves){const u=winU(t,a0-.30,a0+.08,.2,.18),z=winU(t,b0-.06,b0+.42,.12,.3);p.lean-=.10*d0*u;p.hip-=11*u;p.lean+=.09*d0*z*S((t-b0)*9+1);p.hip-=9*z}
-  if(run>.4)p.fist=[1,1];
+  if(run>.4)p.fist=[1,1];if(this.L.stoop){p.lean+=.40*dir;p.hip-=14;p.tilt-=.16*dir;p.hands=p.hands.map(h=>[h[0]+dir*44,h[1]+34])}
   const em=EMO[this.emo(t)]||{};p.eye=mixo(p.eye,em.eye||{},1);p.mouth=mixo(p.mouth,em.mouth||{},1);p.tilt+=em.tilt||0;p.mark=em.mark;p.markT=t-this.emoAt;if(p.markT>2.6)p.mark=em.mark=='gloom'?'gloom':0;if(p.mouth.open)p.mouth.open*=1-.92*e(t,this.emoAt+.7,this.emoAt+1.3);if(p.eye.open>1.2)p.eye.open=lerp(p.eye.open,1.14,e(t,this.emoAt+1,this.emoAt+1.8));
   let talk=0;for(const a of this.acts){const u=winU(t,a.a,a.b);if(u<=0)continue;const f=POSE[a.do];if(f)f(p,u,t,a,this,dir);if(a.do=='talk'||a.say)talk=Math.max(talk,u)}
   if(this.d.speaks)talk=1;

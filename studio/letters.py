@@ -12,7 +12,13 @@ def times(s):
 
 def judge(R, w, h):
     """مستطيلات النصوص في إطار واحد ← عيوبها. لا رأي، أرقام فقط."""
-    out, k = [], min(w, h) / 1080; R = [r for r in R if re.search(r"\w", r["s"]) and r["a"] > .5 and r["x1"] - r["x0"] > 2]
+    out, k = [], min(w, h) / 1080; R = [r for r in R if re.search(r"\w", r["s"]) and r["a"] > .5 and r["x1"] - r["x0"] > 2]; B = [r for r in R if r.get("plate")]; R = [r for r in R if not r.get("plate")]
+    for b in B:  # اللوح خلف كلمته: لا تخرج منه همزتها، ولا تلمسه كلمة أخرى
+        for a in R:
+            x, y = min(a["x1"], b["x1"]) - max(a["x0"], b["x0"]), min(a["y1"], b["y1"]) - max(a["y0"], b["y0"])
+            if x <= 2 * k or y <= 2 * k: continue
+            if a["s"] == b["s"]: (a["y0"] < b["y0"] - k or a["y1"] > b["y1"] + k or a["x0"] < b["x0"] - k or a["x1"] > b["x1"] + k) and out.append(("textcut", a["s"], a["g"]))
+            else: out.append(("textover", f"{a['s']} ⁄ لوح «{b['s']}»", a["g"]))
     for r in R:
         if r["x0"] < -.004 * w or r["x1"] > 1.004 * w or r["y0"] < -.004 * h or r["y1"] > 1.004 * h: out.append(("textout", r["s"], r["g"]))
         if r["z"] < 25 * k and r["g"] != "end": out.append(("texttiny", r["s"], r["g"]))

@@ -129,6 +129,7 @@ class Job:
             else:
                 br.pop("saga", None); self.tick("أبحث عن المصادر", .08); src = director.research(br, self.log); self.tick("أفكر في ثلاث أفكار", .2); cons = director.concept(br, src, mats, self.log); con = cons["concepts"][cons["best"]]; self.log("اخترت: " + board.text(con["title"])); self.saga_plan(br, con); self.tick("أكتب السيناريو وأنقده", .38); scr = director.script(br, con, src, mats, self.log); patch(self.id, cache={"for": br["topic"] + br["notes"], "src": src, "cons": cons, "scr": scr})
             if br.get("saga") and not br.get("_saga"): br["_saga"] = config.read_json(SAGA(br["saga"]["id"]))
+            if not br["script"]: self.tick("أدقق العربية", .6); scr = director.proof(scr, self.log)
             self.tick("أوزّع المشاهد والحركة", .62)
             try: b = director.storyboard(br, con, scr, mats, self.log, self.tick)
             except ApiError as e: self.log(f"{e} — أكمل بالمخرج الداخلي"); b = director.offline({**br, "script": " ".join(x["say"] for x in scr["lines"]), "title": con["title"]})
