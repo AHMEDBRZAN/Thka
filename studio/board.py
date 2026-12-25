@@ -5,8 +5,9 @@ from . import atlas, match, cast, config, models3d
 from .voice import norm, words_of, silent
 from .audio import SFX, MOODS
 
-STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "silhouette": "خيال الظل", "noir": "أبيض وأسود", "pixel": "بكسل", "chalk": "سبورة", "documentary": "وثائقي", "chibi": "تشيبي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "neon": "نيون", "hologram": "هولوغرام", "blueprint": "مخطط هندسي", "stars": "نجوم مجسّمة", "history": "كرتون التاريخ"}
-PLAIN = {"silhouette", "chalk", "pixel", "hologram", "blueprint", "rubber", "history"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
+STYLES = {"cartoon": "كرتون", "anime": "أنمي", "cinematic": "سينمائي", "storybook": "كتاب قصص", "documentary": "وثائقي", "comic": "كوميكس", "clay": "صلصال", "paper": "قصاصات ورق", "rubber": "كرتون الثلاثينات", "stars": "رسوم مجسّمة", "history": "كرتون التاريخ", "chibi": "تشيبي"}
+GONE = {"noir": "documentary", "silhouette": "paper", "pixel": "cartoon", "chalk": "cartoon", "neon": "anime", "hologram": "cinematic", "blueprint": "cinematic"}  # أساليب حذفها صاحب القناة؛ المشروع القديم ينتقل إلى أقربها
+PLAIN = {"rubber", "history"}  # تُرسم خلفياتها بالكود كي تطابق خطوطها
 SETS = "city village desert forest mountains snow shore sea space underwater room office library classroom lab palace cave spaceship stage void station alley souk chamber hall terrace bakery iceshop cottage glade riverside".split()
 TIMES = "day dusk night dawn storm".split()
 PROPS = "ice halves cheese coldoven nestoven birdnest book openbook pen lantern lamp phone laptop chest door opendoor tree palm rock fire boat rocket car table chair bed telescope clock coin key crystal flag sign box star heart bulb map scroll sword shovel crown flower cup ball camera house tent potion portal well train rails tunnel mirror window candle bridge lake clocktower streetlight gears lighthouse oven bread cradle snake nail necklace wheel loom sewing astrolabe".split()
@@ -74,7 +75,7 @@ def D(v): return v if isinstance(v, dict) else {}
 def clean(b, *, style=None):
     """يعيد لوحة صالحة دائماً، مع قائمة بما أُصلح."""
     if not isinstance(b, dict): raise ValueError("اللوحة يجب أن تكون كائناً")
-    fixes = []; out = {"title": text(b.get("title"), 90) or "فيديو جديد", "style": style or pick(b.get("style"), STYLES, "cartoon"), "music": pick(b.get("music"), [*MOODS, "none"], "mystery"), "characters": [], "scenes": []}
+    fixes = []; out = {"title": text(b.get("title"), 90) or "فيديو جديد", "style": GONE.get(style, style) or pick(GONE.get(b.get("style"), b.get("style")), STYLES, "cartoon"), "music": pick(b.get("music"), [*MOODS, "none"], "mystery"), "characters": [], "scenes": []}
     ids = {}
     for i, c in enumerate(L(b.get("characters"))[:12]):
         c = D(c); k, l = str(c.get("id") or f"c{i}"), D(c.get("look")); cid = re.sub(r"\W+", "_", k)[:24] or f"c{i}"
@@ -411,7 +412,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
     sakuga(b, scenes)
     if end: scenes.append({"type": "end", "start": round(t0, 4), "dur": 3.2, "transition": "fade", "sfx": [{"name": "bell", "a": .3, "gain": .35}], "noCaptions": True}); t0 += 3.2
     assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups)); th = cast.things(b) if pups or b["style"] == "stars" else {}; assets.update({"thing:" + n: f"/things/{n}.webp" for n in th}); bs = beasts(b); assets.update({"beast:" + k: f"/engine/beasts/{k}.webp" for k in bs})
-    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": {"stars": "cartoon", "history": "paper"}.get(b["style"], b["style"]), **({"engine": "history"} if b["style"] == "history" else {}), **({"world": True} if any(s["type"] == "map" for s in scenes) else {}), "puppets": {i: cast.meta(i) for i in pups}, "things": th, "beasts": bs, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
+    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": {"stars": "cartoon", "history": "paper"}.get(b["style"], b["style"]), **({"look": "stars"} if b["style"] == "stars" else {}), **({"engine": "history"} if b["style"] == "history" else {}), **({"world": True} if any(s["type"] == "map" for s in scenes) else {}), "puppets": {i: cast.meta(i) for i in pups}, "things": th, "beasts": bs, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
 
 
 TIED = {norm(w) for w in "على من في إلى عن مع ثم أن إن أنّ إنّ أو حتى لا لم لن ما كل بعض بين تحت فوق عند قبل بعد داخل خارج خلف أمام نحو حول مثل غير هذا هذه ذلك تلك الذي التي الذين كان كانت كانوا قد لقد هو هي هم يا أي بلا دون بدون حين عندما كلما لأن كأن لكن لكنه لكنها ليس ليست سوى إلا أكثر أقل أول آخر منذ خلال كما كيف ماذا لماذا متى هل حيث إذا لو أما فقد وقد".split()}

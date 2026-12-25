@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, config, council, director, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__, packs, playbook
+from . import board, books, cast, channel, config, council, director, film3d, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__, packs, playbook
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -81,7 +81,7 @@ def static_(f):
 
 @app.get("/api/state")
 def state():
-    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, d3={"chars": film3d.CHARS, "kits": film3d.KITS, "seconds": film3d.SECONDS, "stories": film3d.STORIES, "talk": bool(film3d.talk_set())}, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
 @app.get("/api/doctor")
 def doctor(): return jsonify(config.doctor())
 @app.post("/api/settings")

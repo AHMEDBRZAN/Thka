@@ -91,7 +91,7 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4, path
 كل ملاحظة تحمل rule و seen و where. ملاحظة بلا seen تُرمى.
 {OPS}"""
     user = f"""{extra}
-العنوان: {b['title']}. الأسلوب: {board.STYLES[b['style']]}. المدة: {film['dur']:.0f} ثانية.
+العنوان: {b['title']}. الأسلوب: {board.STYLES.get(b['style'], b['style'])}. المدة: {film['dur']:.0f} ثانية.
 الشخصيات: {json.dumps([{'id': c['id'], 'name': c['name'], 'kind': c['look']['kind']} for c in b['characters']], ensure_ascii=False)}
 {'التعليق مسجل بصوت صاحب القناة: لا تغيّر narration ولا عدد المشاهد.' if locked else ''}
 {('أخطاء سبق إصلاحها في فيديوهات سابقة، تأكد أنها لم تعد: ' + ' | '.join(memory.rules(8))) if memory.rules(8) else ''}

@@ -153,7 +153,7 @@ def brain(m, u, **k):
 
 def test_whole_journey(monkeypatch):
     config.save_keys({"gemini": "gem-key-12345678"}); monkeypatch.setattr(net.requests, "request", brain); p = pl.create({"topic": "ساعاتي عجوز", "seconds": 20, "aspect": "16:9", "voice": "none", "draft": True, "approve": True}); pl.Q.get(); pl.patch(p["id"], status="working"); pl.Job(p["id"]).plan(); q = pl.load(p["id"])
-    assert q["status"] == "review" and q["board"]["style"] == "noir" and len(q["board"]["scenes"]) == 8 and q["concepts"]["best"] == 1 and q["board"]["facts"][0]["url"].startswith("https://ar.wiki")
+    assert q["status"] == "review" and q["board"]["style"] == "documentary" and len(q["board"]["scenes"]) == 8 and q["concepts"]["best"] == 1 and q["board"]["facts"][0]["url"].startswith("https://ar.wiki")
     b = q["board"]; b["scenes"] = b["scenes"][:3]; pl.edit(p["id"], b); pl.patch(p["id"], status="working"); pl.Job(p["id"]).make(); q = pl.load(p["id"]); assert q["status"] == "done" and not [r for r in q["out"]["qa"] if r["s"] == "bad"], q["out"]["qa"]; d = pl.folder(p["id"]); assert (d / "thumb2.jpg").exists() and "ar.wikipedia" in (d / "publish.txt").read_text("utf8") and "-->" in (d / "captions.srt").read_text("utf8")
 def test_stop(monkeypatch):
     p = pl.create({"script": " ".join(LINES), "draft": True}); pl.Q.get(); (pl.folder(p["id"]) / "stop").touch()

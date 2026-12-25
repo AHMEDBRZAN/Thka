@@ -11,6 +11,7 @@ const MODE={
  pixel:{head:1.16,w:.92,limb:.95,leg:.8,tor:.84,face:'round',eye:'chibi',shade:'cel',line:1.05,lock:'round'},
  chalk:{head:.96,w:.9,limb:.8,leg:1,tor:1,face:'round',eye:'cartoon',shade:'none',line:.8,lock:'round'},
  chibi:{head:1.42,w:.72,limb:.62,leg:.56,tor:.62,face:'chibi',eye:'chibi',shade:'cel',line:.6,tint:.35,lock:'sharp',blush:1,marks:1},
+ stars:{head:1.04,w:.98,limb:.98,leg:.96,tor:.98,face:'round',eye:'cartoon',shade:'toy',line:.16,tint:.9,lock:'round',blush:1},/* رسوم مجسّمة: تظليل ناعم بلا حدود سوداء */
  clay:{head:1,w:1,limb:1.04,leg:.92,tor:.94,face:'round',eye:'ball',shade:'clay',line:0,lock:'blob',step:12},
  paper:{head:.94,w:.92,limb:.84,leg:1,tor:1,face:'round',eye:'dot',shade:'paper',line:0,lock:'round',step:12},
  comic:{head:.76,w:.98,limb:.76,leg:1.13,tor:1.02,face:'real',eye:'real',shade:'comic',line:.85,lock:'sharp',marks:1},
@@ -18,7 +19,7 @@ const MODE={
  neon:{head:.76,w:.86,limb:.66,leg:1.15,tor:.98,face:'real',eye:'glow',shade:'none',line:.6,lock:'sharp'},
  hologram:{head:.76,w:.86,limb:.66,leg:1.15,tor:.98,face:'real',eye:'glow',shade:'none',line:.5,lock:'sharp'},
  blueprint:{head:.78,w:.88,limb:.7,leg:1.13,tor:.98,face:'real',eye:'line',shade:'none',line:.5,lock:'sharp'}};
-const md=()=>MODE[FILM.style]||MODE.cartoon;
+const md=()=>FILM.film?.look=='stars'&&FILM.style=='cartoon'?MODE.stars:MODE[FILM.style]||MODE.cartoon;
 let LX=-1,RIM='#bfe0ff',AMB=null;           // جهة الضوء ولونه: يُقاسان من الخلفية
 const HIP0=()=>257*md().leg-(md().leg<1?0:10*(md().leg-1));
 const headY=()=>-(HIP0()+178*md().tor+72*md().head);
@@ -43,10 +44,11 @@ function paint(p,col,o={}){const m=md(),st=RAW?'':FILM.style,L0=LINE[st],k=o.k??
  if(!o.flat&&!RAW&&col[0]=='#'&&m.shade!='none'){c.save();c.clip(p);const a0=c.globalAlpha,D=(o.d??16)*k,far=(d,f,a,y=.5)=>{c.globalAlpha=a0*a;c.fillStyle=f;c.fill(shiftP(p,LX*d,-d*y),'evenodd')},near=(d,f,a,y=.5)=>{c.globalAlpha=a0*a;c.fillStyle=f;c.fill(shiftP(p,-LX*d,d*y),'evenodd')};
   const sh=o.sh||mixc(shade(col,-.32),'#4a3a86',.26);
   switch(m.shade){
-   case'flat':far(D,sh,.42);near(D*.28,shade(col,.5),.35);break;
+   case'flat':far(D*1.5,sh,.16);far(D*.9,sh,.36);near(D*.28,shade(col,.5),.38);break;
    case'cel':far(D*1.05,sh,.72,.35);near(D*.2,shade(col,.6),.5);break;
    case'soft':for(let i=1;i<6;i++)far(D*i*.42,mixc(shade(col,-.55),'#1a1836',.4),.15,.3);for(let i=1;i<3;i++)near(D*i*.3,'#fff1d8',.09);if(m.rim)near(3.4*k+1,RIM,.55,.1);break;
    case'clay':for(let i=1;i<7;i++)far(D*i*.4,shade(col,-.5),.12,.6);for(let i=1;i<5;i++)near(D*i*.34,'#fff6e6',.09,.7);break;
+   case'toy':for(let i=1;i<8;i++)far(D*i*.36,mixc(shade(col,-.5),'#3a2a6a',.3),.12,.45);for(let i=1;i<7;i++)near(D*i*.3,'#fff3dc',.075,.65);near(3*k+1,RIM,.5,.12);break;
    case'ink':far(D*1.3,'#07060c',.92,.25);near(D*.22,'#ffffff',.4);break;
    case'comic':far(D*1.15,mixc(col,'#3a1f5c',.5),.6,.3);far(D*.42,'#140a1c',.95,.2);near(D*.2,'#fff',.35);break;
    case'wash':for(let i=1;i<4;i++)far(D*i*.6,sh,.15,.4);c.globalAlpha=a0*.16;c.fillStyle='#fffaf0';near(D*.7,'#fffaf0',.34);break;
@@ -54,7 +56,7 @@ function paint(p,col,o={}){const m=md(),st=RAW?'':FILM.style,L0=LINE[st],k=o.k??
   c.restore()}
  if(lw>0&&o.lw!==0){c.strokeStyle=o.line||LCOL(col,m);c.lineWidth=lw;c.lineJoin=c.lineCap='round';c.stroke(p);if(m.shade=='wash'){c.save();c.globalAlpha*=.35;c.translate(1.6,1.2);c.lineWidth=lw*.6;c.stroke(p);c.restore()}}}
 /* خط تفصيل: ثنية قماش، خياطة، خصلة */
-function crease(p,col,w=4,a=.7){const m=md(),st=FILM.style;if(st=='silhouette'||(m.shade=='paper'&&w<4))return;const L0=LINE[st];c.save();c.globalAlpha*=L0?a*.7:a;c.strokeStyle=L0?L0.edge(col):m.shade=='clay'||m.shade=='paper'||m.shade=='flat'||m.shade=='wash'?shade(col,-.34):LCOL(shade(col,-.2));c.lineWidth=w*Math.max(.42,m.line||.7);c.lineCap=c.lineJoin='round';c.stroke(p instanceof Path2D?p:pathOf(p,false));c.restore()}
+function crease(p,col,w=4,a=.7){const m=md(),st=FILM.style;if(st=='silhouette'||(m.shade=='paper'&&w<4))return;const L0=LINE[st];c.save();c.globalAlpha*=L0?a*.7:a;c.strokeStyle=L0?L0.edge(col):m.shade=='clay'||m.shade=='toy'||m.shade=='paper'||m.shade=='flat'||m.shade=='wash'?shade(col,-.34):LCOL(shade(col,-.2));c.lineWidth=w*Math.max(.42,m.line||.7);c.lineCap=c.lineJoin='round';c.stroke(p instanceof Path2D?p:pathOf(p,false));c.restore()}
 /* طرف مستدق من ثلاث نقاط: عضلة أعرض من المفصل، وينحني كله في كرتون الثلاثينات */
 function tube(a,j,b,w0,w1,w2,col,o={}){const m=md(),n=12,Q=[];for(let i=0;i<=n;i++){const u=i/n;let x,y;if(m.hose||o.soft){const q=m.hose?1.35:1,J=[(a[0]+b[0])/2+(j[0]-(a[0]+b[0])/2)*q,(a[1]+b[1])/2+(j[1]-(a[1]+b[1])/2)*q];x=(1-u)*(1-u)*a[0]+2*u*(1-u)*J[0]+u*u*b[0];y=(1-u)*(1-u)*a[1]+2*u*(1-u)*J[1]+u*u*b[1]}else{const v=u*2,k=.24;const A=v<1?[lerp(a[0],j[0],v),lerp(a[1],j[1],v)]:[lerp(j[0],b[0],v-1),lerp(j[1],b[1],v-1)],d=Math.max(0,1-Math.abs(v-1)/k),r=d*d*k*.5;const mx=(a[0]+b[0])/2-j[0],my=(a[1]+b[1])/2-j[1];x=A[0]+mx*r*.5;y=A[1]+my*r*.5}Q.push([x,y,(u<.5?lerp(w0,w1,u*2)+S(u*2*PI)*w0*(o.mus??.05):lerp(w1,w2,u*2-1)+S((u*2-1)*PI)*w1*(o.mus??.05)*1.4)/2])}
  const l=[],r=[];Q.forEach((q,i)=>{const p=Q[Math.max(0,i-1)],z=Q[Math.min(n,i+1)],g=Math.atan2(z[1]-p[1],z[0]-p[0]);l.push([q[0]+S(g)*q[2],q[1]-C(g)*q[2]]);r.push([q[0]-S(g)*q[2],q[1]+C(g)*q[2]])});
