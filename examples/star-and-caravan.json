@@ -1,0 +1,1068 @@
+{
+"title": "النجمة التي أنقذت القافلة",
+"style": "cartoon",
+"music": "oriental",
+"characters": [
+{
+"id": "layla",
+"name": "ليلى",
+"voice": "f",
+"voiceName": "",
+"look": {
+"kind": "human",
+"skin": "medium",
+"hair": "#3a2430",
+"hairStyle": "long",
+"outfit": "dress",
+"top": "#2f9c95",
+"pants": "#2f9c95",
+"shoe": "#7a3b3a",
+"hat": "hijab",
+"hatColor": "#f2c14e",
+"beard": "none",
+"glasses": false,
+"lashes": true,
+"scale": 1.0
+}
+},
+{
+"id": "father",
+"name": "الأب",
+"voice": "m",
+"voiceName": "",
+"look": {
+"kind": "human",
+"skin": "medium",
+"hair": "#6a5a50",
+"hairStyle": "short",
+"outfit": "thobe",
+"top": "#e9dcc0",
+"pants": "#e9dcc0",
+"shoe": "#7a3b3a",
+"hat": "turban",
+"hatColor": "#b8483f",
+"beard": "short",
+"glasses": false,
+"lashes": false,
+"scale": 1.0,
+"old": true
+}
+},
+{
+"id": "guide",
+"name": "الدليل",
+"voice": "m",
+"voiceName": "",
+"look": {
+"kind": "human",
+"skin": "medium",
+"hair": "#2f2430",
+"hairStyle": "short",
+"outfit": "robe",
+"top": "#7a4f8a",
+"pants": "#5a3a68",
+"shoe": "#7a3b3a",
+"hat": "ghutra",
+"hatColor": "#fff4dc",
+"beard": "mustache",
+"glasses": false,
+"lashes": false,
+"scale": 1.0
+}
+},
+{
+"id": "camel",
+"name": "الجمل",
+"voice": "m",
+"voiceName": "",
+"look": {
+"kind": "camel",
+"skin": "medium",
+"hair": "#4a2b45",
+"hairStyle": "short",
+"outfit": "shirt",
+"top": "#8a6fb8",
+"pants": "#3f5f8a",
+"shoe": "#7a3b3a",
+"hat": "none",
+"hatColor": "#fff4dc",
+"beard": "none",
+"glasses": false,
+"lashes": false,
+"scale": 1.0,
+"color": "#d9a86a"
+}
+}
+],
+"scenes": [
+{
+"type": "blender",
+"narration": "قبل هاتفك بألف سنة، كان للناس جهاز بألف استعمال: الأسطرلاب!",
+"speaker": "narrator",
+"set": {
+"name": "void",
+"time": "night"
+},
+"text": "",
+"sub": "",
+"template": "model",
+"expression": "",
+"model": {
+"use": "astrolabe",
+"shot": "assemble"
+},
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"الأسطرلاب"
+],
+"transition": "fade",
+"hold": 0,
+"sid": "s13"
+},
+{
+"type": "story",
+"narration": "في سوق بغداد القديم، صنع أبو ليلى أسطرلاباً لابنته.",
+"speaker": "narrator",
+"set": {
+"name": "souk",
+"time": "day"
+},
+"actors": [
+{
+"id": "father",
+"x": 66.0,
+"y": 0,
+"dir": "left",
+"emotion": "proud",
+"actions": [
+{
+"do": "give",
+"on": "أسطرلاباً",
+"prop": "astrolabe"
+}
+]
+},
+{
+"id": "layla",
+"x": 28.0,
+"y": 0,
+"dir": "right",
+"emotion": "happy",
+"actions": [
+{
+"do": "clap",
+"on": "لابنته"
+}
+]
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "wide",
+"target": "father",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"أسطرلاباً"
+],
+"transition": "cut",
+"hold": 0,
+"calm": true,
+"tone": "warm",
+"sid": "s1"
+},
+{
+"type": "story",
+"narration": "خذيه يا ليلى. من يقرأ السماء لا يضيع.",
+"speaker": "father",
+"set": {
+"name": "souk",
+"time": "day"
+},
+"actors": [
+{
+"id": "father",
+"x": 66.0,
+"y": 0,
+"dir": "left",
+"emotion": "happy",
+"actions": [
+{
+"do": "talk"
+},
+{
+"do": "point",
+"on": "السماء",
+"dir": "up"
+}
+]
+},
+{
+"id": "layla",
+"x": 28.0,
+"y": 0,
+"dir": "right",
+"carry": "astrolabe",
+"emotion": "curious",
+"actions": []
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "medium",
+"target": "father",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"السماء"
+],
+"transition": "cut",
+"hold": 0,
+"calm": true,
+"tone": "warm",
+"sid": "s2"
+},
+{
+"type": "story",
+"narration": "لكن السماء بعيدة يا أبي! فكيف أقرؤها؟",
+"speaker": "layla",
+"set": {
+"name": "souk",
+"time": "day"
+},
+"actors": [
+{
+"id": "father",
+"x": 66.0,
+"y": 0,
+"dir": "left",
+"emotion": "happy",
+"actions": []
+},
+{
+"id": "layla",
+"x": 28.0,
+"y": 0,
+"dir": "right",
+"carry": "astrolabe",
+"emotion": "curious",
+"actions": [
+{
+"do": "look",
+"dir": "up"
+},
+{
+"do": "talk"
+}
+]
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "medium",
+"target": "layla",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"أقرؤها"
+],
+"transition": "cut",
+"hold": 0,
+"calm": true,
+"tone": "warm",
+"sid": "s3"
+},
+{
+"type": "blender",
+"narration": "في قلبه صفيحة لمدينتك، وفوقها شبكة للنجوم، وذراع تقيس ارتفاع أي نجمة.",
+"speaker": "narrator",
+"set": {
+"name": "void",
+"time": "night"
+},
+"text": "",
+"sub": "",
+"template": "model",
+"expression": "",
+"model": {
+"use": "astrolabe",
+"shot": "explode"
+},
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"النجوم"
+],
+"transition": "fade",
+"hold": 0,
+"sid": "s14"
+},
+{
+"type": "map",
+"narration": "كبرت ليلى، وخرجت مع قافلة من بغداد إلى دمشق.",
+"speaker": "narrator",
+"set": {
+"name": "void",
+"time": "night"
+},
+"text": "رحلة القافلة",
+"sub": "",
+"items": [
+{
+"place": "بغداد",
+"text": "بغداد",
+"value": "",
+"at": [
+44.39,
+33.34
+],
+"lon": 44.39,
+"lat": 33.34
+},
+{
+"place": "دمشق",
+"text": "دمشق",
+"value": "",
+"at": [
+36.3,
+33.5
+],
+"lon": 36.3,
+"lat": 33.5
+}
+],
+"area": "",
+"route": true,
+"count": false,
+"vehicle": "",
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [],
+"transition": "fade",
+"hold": 0,
+"sid": "s15"
+},
+{
+"type": "story",
+"narration": "وفي قلب الصحراء، هبّت عاصفة ومحت الطريق.",
+"speaker": "narrator",
+"set": {
+"name": "desert",
+"time": "dusk"
+},
+"actors": [
+{
+"id": "camel",
+"x": 22.0,
+"y": 0,
+"dir": "right",
+"emotion": "scared",
+"actions": []
+},
+{
+"id": "layla",
+"x": 76.0,
+"y": 0,
+"dir": "left",
+"emotion": "scared",
+"actions": []
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "wide",
+"target": "layla",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [
+"sandstorm"
+],
+"pixel": [],
+"sfx": [
+{
+"name": "whoosh",
+"on": "هبّت",
+"at": null
+},
+{
+"name": "whoosh",
+"on": "عاصفة",
+"at": null,
+"find": "desert wind"
+}
+],
+"key": [
+"عاصفة"
+],
+"transition": "fade",
+"hold": 0,
+"tone": "warm",
+"sid": "s4"
+},
+{
+"type": "story",
+"narration": "ضعنا! لا أثر ولا علامة!",
+"speaker": "guide",
+"set": {
+"name": "desert",
+"time": "dusk"
+},
+"actors": [
+{
+"id": "layla",
+"x": 70.0,
+"y": 0,
+"dir": "left",
+"emotion": "worried",
+"actions": []
+},
+{
+"id": "guide",
+"x": 36.0,
+"y": 0,
+"dir": "right",
+"emotion": "scared",
+"actions": [
+{
+"do": "talk"
+},
+{
+"do": "facepalm",
+"on": "علامة"
+}
+]
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "medium",
+"target": "guide",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [
+"sandstorm"
+],
+"pixel": [],
+"sfx": [
+{
+"name": "whoosh",
+"on": "ضعنا",
+"at": null,
+"find": "desert wind"
+}
+],
+"key": [
+"ضعنا"
+],
+"transition": "cut",
+"hold": 0,
+"tone": "warm",
+"sid": "s5"
+},
+{
+"type": "story",
+"narration": "ثم سكنت الريح، وظهرت النجوم.",
+"speaker": "narrator",
+"set": {
+"name": "desert",
+"time": "night"
+},
+"actors": [
+{
+"id": "layla",
+"x": 76.0,
+"y": 0,
+"dir": "left",
+"emotion": "surprised",
+"actions": [
+{
+"do": "look",
+"on": "وظهرت",
+"dir": "up"
+}
+]
+},
+{
+"id": "camel",
+"x": 22.0,
+"y": 0,
+"dir": "right",
+"emotion": "neutral",
+"actions": []
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "wide",
+"target": "layla",
+"move": "crane",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [
+"northstar"
+],
+"pixel": [],
+"sfx": [
+{
+"name": "magic",
+"on": "وظهرت",
+"at": null
+}
+],
+"key": [
+"النجوم"
+],
+"transition": "fade",
+"hold": 0,
+"tone": "cold",
+"sid": "s6"
+},
+{
+"type": "story",
+"narration": "من يقرأ السماء، لا يضيع!",
+"speaker": "layla",
+"set": {
+"name": "desert",
+"time": "night"
+},
+"actors": [
+{
+"id": "layla",
+"x": 70.0,
+"y": 0,
+"dir": "left",
+"carry": "astrolabe",
+"emotion": "determined",
+"actions": [
+{
+"do": "talk"
+},
+{
+"do": "point",
+"on": "السماء",
+"dir": "up"
+}
+]
+},
+{
+"id": "guide",
+"x": 34.0,
+"y": 0,
+"dir": "right",
+"emotion": "curious",
+"actions": []
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "medium",
+"target": "layla",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [
+"northstar"
+],
+"pixel": [],
+"sfx": [],
+"key": [
+"السماء"
+],
+"transition": "cut",
+"hold": 0,
+"tone": "cold",
+"sid": "s7"
+},
+{
+"type": "closeup",
+"narration": "علّقت الأسطرلاب، ووجّهت ذراعه نحو نجم الشمال.",
+"speaker": "narrator",
+"set": {
+"name": "void",
+"time": "night"
+},
+"text": "",
+"sub": "",
+"object": "astrolabe",
+"sight": 33.0,
+"lock": false,
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"الشمال"
+],
+"transition": "fade",
+"hold": 0,
+"sid": "s16"
+},
+{
+"type": "closeup",
+"narration": "ثلاث وثلاثون درجة! الارتفاع نفسه الذي تعرفه من بيتها.",
+"speaker": "narrator",
+"set": {
+"name": "void",
+"time": "night"
+},
+"text": "",
+"sub": "",
+"object": "astrolabe",
+"sight": 33.0,
+"lock": true,
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"نفسه"
+],
+"transition": "cut",
+"hold": 0,
+"sid": "s17"
+},
+{
+"type": "story",
+"narration": "ودمشق على خط بغداد نفسه! نمشي غرباً، والنجم عن يميننا.",
+"speaker": "layla",
+"set": {
+"name": "desert",
+"time": "night"
+},
+"actors": [
+{
+"id": "layla",
+"x": 66.0,
+"y": 0,
+"dir": "left",
+"carry": "astrolabe",
+"emotion": "happy",
+"actions": [
+{
+"do": "talk"
+},
+{
+"do": "point",
+"on": "غرباً"
+}
+]
+},
+{
+"id": "guide",
+"x": 30.0,
+"y": 0,
+"dir": "right",
+"emotion": "surprised",
+"actions": []
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "medium",
+"target": "layla",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [
+"northstar"
+],
+"pixel": [],
+"sfx": [],
+"key": [
+"غرباً"
+],
+"transition": "cut",
+"hold": 0,
+"tone": "cold",
+"sid": "s8"
+},
+{
+"type": "story",
+"narration": "مشوا ليلتين، والنجم عن يمينهم لا يغيب.",
+"speaker": "narrator",
+"set": {
+"name": "desert",
+"time": "night"
+},
+"actors": [
+{
+"id": "layla",
+"x": 28.0,
+"y": 0,
+"dir": "left",
+"carry": "astrolabe",
+"emotion": "determined",
+"actions": [
+{
+"do": "walk",
+"for": 1.0,
+"to": 12.0
+}
+]
+},
+{
+"id": "guide",
+"x": 52.0,
+"y": 0,
+"dir": "left",
+"emotion": "tired",
+"actions": [
+{
+"do": "walk",
+"for": 1.0,
+"to": 36.0
+}
+]
+},
+{
+"id": "camel",
+"x": 106.0,
+"y": 0,
+"dir": "left",
+"emotion": "neutral",
+"actions": [
+{
+"do": "walk",
+"for": 1.0,
+"to": 90.0
+}
+]
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "wide",
+"target": "guide",
+"move": "still",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [
+"northstar"
+],
+"pixel": [],
+"sfx": [],
+"key": [
+"والنجم"
+],
+"transition": "wipe",
+"hold": 0,
+"tone": "cold",
+"sid": "s9"
+},
+{
+"type": "story",
+"narration": "ومع الفجر، ظهرت أمامهم دمشق!",
+"speaker": "narrator",
+"set": {
+"name": "village",
+"time": "dawn"
+},
+"actors": [
+{
+"id": "layla",
+"x": 30.0,
+"y": 0,
+"dir": "right",
+"carry": "astrolabe",
+"emotion": "happy",
+"actions": [
+{
+"do": "cheer",
+"on": "دمشق"
+}
+]
+},
+{
+"id": "guide",
+"x": 66.0,
+"y": 0,
+"dir": "right",
+"emotion": "happy",
+"actions": [
+{
+"do": "cheer",
+"on": "دمشق"
+}
+]
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "wide",
+"target": "layla",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [],
+"pixel": [],
+"sfx": [
+{
+"name": "success",
+"on": "دمشق",
+"at": null
+}
+],
+"key": [
+"دمشق"
+],
+"transition": "fade",
+"hold": 0,
+"tone": "warm",
+"sid": "s10"
+},
+{
+"type": "story",
+"narration": "كيف عرفتِ الطريق يا ليلى؟",
+"speaker": "guide",
+"set": {
+"name": "village",
+"time": "dawn"
+},
+"actors": [
+{
+"id": "layla",
+"x": 32.0,
+"y": 0,
+"dir": "right",
+"carry": "astrolabe",
+"emotion": "smug",
+"actions": []
+},
+{
+"id": "guide",
+"x": 68.0,
+"y": 0,
+"dir": "left",
+"emotion": "curious",
+"actions": [
+{
+"do": "talk"
+}
+]
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "medium",
+"target": "guide",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"الطريق"
+],
+"transition": "cut",
+"hold": 0,
+"tone": "warm",
+"sid": "s11"
+},
+{
+"type": "story",
+"narration": "لم أعرف الطريق. عرفتُ أين أقف.",
+"speaker": "layla",
+"set": {
+"name": "village",
+"time": "dawn"
+},
+"actors": [
+{
+"id": "layla",
+"x": 32.0,
+"y": 0,
+"dir": "right",
+"carry": "astrolabe",
+"emotion": "proud",
+"actions": [
+{
+"do": "talk"
+},
+{
+"do": "point",
+"on": "أقف",
+"dir": "down"
+}
+]
+},
+{
+"id": "guide",
+"x": 68.0,
+"y": 0,
+"dir": "left",
+"emotion": "surprised",
+"actions": []
+}
+],
+"props": [],
+"camera": [
+{
+"shot": "medium",
+"target": "layla",
+"move": "push",
+"on": "",
+"at": null,
+"cut": false
+}
+],
+"text": "",
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"أقف"
+],
+"transition": "cut",
+"hold": 0,
+"tone": "warm",
+"sid": "s12"
+},
+{
+"type": "blender",
+"narration": "واليوم، يسأل هاتفك الأقمار الصناعية السؤال نفسه: أين أنا؟",
+"speaker": "narrator",
+"set": {
+"name": "void",
+"time": "night"
+},
+"text": "",
+"sub": "",
+"template": "model",
+"expression": "",
+"model": {
+"use": "phone",
+"shot": "explode"
+},
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"أين"
+],
+"transition": "fade",
+"hold": 0,
+"sid": "s18"
+},
+{
+"type": "kinetic",
+"narration": "لا تحتاج أن ترى الطريق كله. اعرف أين تقف، ثم امشِ.",
+"speaker": "narrator",
+"set": {
+"name": "void",
+"time": "night"
+},
+"text": "لا تحتاج أن ترى الطريق كله. اعرف أين تقف، ثم امشِ.",
+"sub": "",
+"fx": [],
+"pixel": [],
+"sfx": [],
+"key": [
+"تقف"
+],
+"transition": "fade",
+"hold": 0,
+"sid": "s19"
+}
+],
+"youtube": {
+"titles": [
+"جهاز عمره ألف سنة سبق هاتفك",
+"النجمة التي أنقذت القافلة",
+"كيف عرفت ليلى الطريق بلا طريق؟"
+],
+"description": "حكاية متخيلة عن جهاز حقيقي. ذُكر أن الفلكي عبد الرحمن الصوفي وصف في القرن العاشر أكثر من ألف استعمال للأسطرلاب. وتقع بغداد ودمشق على خط عرض متقارب (نحو 33 درجة)، وارتفاع نجم الشمال يقارب خط العرض.\n\nالمصادر:\nhttps://en.wikipedia.org/wiki/Astrolabe\nhttps://www.mhs.ox.ac.uk/students/03to04/Astrolabes/Starholder_astronomy.html",
+"tags": [
+"أسطرلاب",
+"بغداد",
+"اختراعات",
+"قصص عربية",
+"تاريخ العلوم",
+"علم الفلك"
+],
+"hashtags": [
+"#الأسطرلاب",
+"#قصص",
+"#ألف_قصة_وفكرة"
+],
+"comment": "لو ضعت في الصحراء ومعك شيء واحد، ماذا تختار؟",
+"thumb_text": [
+"النجمة التي أنقذت القافلة"
+],
+"thumb_scene": 1
+},
+"matched": 2,
+"exact": true,
+"previewed": 1
+}
