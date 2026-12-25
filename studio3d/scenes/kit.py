@@ -79,7 +79,7 @@ def camera(lens, a, b, aim_a, aim_b, focus, fstop, n):
     t = empty("CAM_target"); c = cam.constraints.new("TRACK_TO"); c.target = t; c.track_axis = "TRACK_NEGATIVE_Z"; c.up_axis = "UP_Y"; key(cam, "location", [(1, Vector(a)), (n, Vector(b))]); key(t, "location", [(1, Vector(aim_a)), (n, Vector(aim_b))])
     cd.dof.use_dof = True; cd.dof.focus_object = empty("CAM_focus", focus); cd.dof.aperture_fstop = fstop; return cam
 def world(color, k=1): w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True; b = w.node_tree.nodes["Background"].inputs; b[0].default_value = (*color, 1); b[1].default_value = k
-def run(exposure=0, look="AgX - Medium High Contrast"):
+def setup(exposure=0, look="AgX - Medium High Contrast"):
     r, y = S.render, S.cycles if hasattr(S, "cycles") else None; r.engine = "CYCLES"; y = S.cycles; r.resolution_x, r.resolution_y = 1080, 1920; y.device = "CPU"; y.use_adaptive_sampling = True; y.adaptive_threshold = .05; y.use_denoising = True; y.denoiser = "OPENIMAGEDENOISE"
     y.max_bounces, y.diffuse_bounces, y.glossy_bounces, y.transparent_max_bounces = 5, 2, 3, 10; y.sample_clamp_indirect = 4; y.caustics_reflective = y.caustics_refractive = False; r.use_persistent_data = True
     S.view_settings.view_transform = "AgX"; S.view_settings.look = look; S.view_settings.exposure = exposure; r.image_settings.file_format = "JPEG"; r.image_settings.quality = 93
@@ -91,4 +91,6 @@ def run(exposure=0, look="AgX - Medium High Contrast"):
         for d in pr.devices: d.use = d.type != "CPU"
         y.device = "GPU"
     r.resolution_percentage = int(A[3]) if len(A) > 3 else 50; y.samples = int(A[4]) if len(A) > 4 else 32
+def run(exposure=0, look="AgX - Medium High Contrast"):
+    setup(exposure, look); r = S.render
     for f in [int(q) for q in A[1].split(",")]: S.frame_set(f); r.filepath = str(R / A[2].replace("%", str(f))); t = time.time(); bpy.ops.render.render(write_still=True); print("TIME", f, round(time.time() - t, 1), "s", flush=True)
