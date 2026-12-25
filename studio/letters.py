@@ -67,13 +67,20 @@ def audit(st, film):
     return out
 
 
+def echoes(s):
+    """هل تكتب البطاقة كلام الراوي نفسه؟ عندها فقط يجوز إخفاء الترجمة، وإلا ضاع الكلام على من يشاهد بلا صوت."""
+    from .voice import norm, words_of
+    say = {norm(w) for w in words_of(s.get("narration") or "") if len(norm(w)) > 2}; card = {norm(w) for w in words_of(" ".join(str(v) for k in ("text", "sub", "items", "events", "right", "left", "data") for v in [s.get(k)] if v))}
+    return not say or len(say & card) >= .5 * len(say)
+
+
 def mend(b, iss):
     """يصلح دون أن يغيّر كلام الراوي: يفصل الترجمة عن البطاقة، ويختصر السطر الثانوي، ثم العنوان."""
     b = copy.deepcopy(b); done = []
     for x in iss:
         if not x["code"].startswith("text"): continue
         s = b["scenes"][x["scene"] - 1]; old = copy.deepcopy(s)
-        if x["code"] == "textover" and x["g"] == "cap" and s["type"] != "story": s["nocap"] = True  # البطاقة تكتب الكلام نفسه
+        if x["code"] == "textover" and x["g"] == "cap" and s["type"] != "story" and echoes(s): s["nocap"] = True  # البطاقة تكتب الكلام نفسه
         elif s.get("sub"): s["sub"] = ""
         elif any(isinstance(q, dict) and q.get("sub") for q in s.get("items") or []): [q.update(sub="") for q in s["items"]]
         elif s["type"] == "story" and s.get("text"): s["text"] = ""

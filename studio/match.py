@@ -213,7 +213,7 @@ def motor(b):
     hot = [i for i, s in enumerate(S) if MOTOR.search(s["narration"])]
     for i, s in enumerate(S):
         if s["type"] == "story" and (i in hot or any(abs(i - h) <= 2 for h in hot) and MOTION.search(s["narration"]) and not re.search(r"(أبواب|الباب|رصيف|السر)", s["narration"]) and s["narration"].strip()[-1:] not in "؟?"):
-            s.update(type="closeup", object="engine", text=""); s["actors"], s["props"] = [], []; F.append(f"مشهد {i + 1}: محرك مقطوع يعمل، لأن الكلام عن داخله")
+            s.update(type="closeup", object="engine", text=""); s["actors"], s["props"] = [], []; s.pop("nocap", None); F.append(f"مشهد {i + 1}: محرك مقطوع يعمل، لأن الكلام عن داخله")
     return F
 
 

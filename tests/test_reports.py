@@ -102,3 +102,12 @@ def test_engine_talk_shows_engine():
     mk = lambda T: match.fit(board.clean({"title": "سر القوة", "characters": [{"id": "e", "name": "المحرك", "look": {"kind": "robot"}}], "scenes": [{"type": "story", "speaker": "e", "narration": t, "actors": [{"id": "e", "x": 50}]} for t in T]})[0])[0]["scenes"]
     assert [s["type"] for s in mk(say)] == ["story", "closeup", "closeup", "closeup", "story", "story"] and mk(say)[1]["object"] == "engine"
     assert all(s["type"] == "story" for s in mk(["رأى شرارة في الظلام.", "دارت العجلات على الطريق."]))
+
+
+def test_captions_are_hidden_only_when_the_card_says_the_same(tmp_path):
+    from studio import letters
+    b = clean([{"type": "closeup", "object": "engine", "narration": "شاهدت شرارة تلتهم الوقود في اللحظة نفسها."}, {"type": "title", "text": "السر في الحركة", "narration": "السر في الحركة."}], style="cinematic")
+    q = letters.mend(b, [{"code": "textover", "g": "cap", "scene": n, "what": "", "text": ""} for n in (1, 2)]); q = q[0] if isinstance(q, tuple) else q
+    assert not q["scenes"][0].get("nocap") and q["scenes"][1].get("nocap")
+    F = board.compile(b, pack(b["scenes"]), aspect="9:16", quality=540)[0]
+    with render.Stage(F, tmp_path) as s: assert not [x for x in letters.audit(s, F) if x["scene"] == 1]
