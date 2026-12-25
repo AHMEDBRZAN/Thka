@@ -95,3 +95,10 @@ def test_sambanova_joins_the_council(monkeypatch):
 
 def test_the_playbook_learned_the_reports():
     assert {"blackframe", "phrase", "samecolor", "timepass", "wronganimal", "event", "face", "padding"} <= playbook.ids() and "إطار أسود" in playbook.prevent()
+
+
+def test_engine_talk_shows_engine():
+    say = ["ماذا يحدث داخل قلب السيارة الضخم؟", "انظر إلى الأسطوانة وهي ترفع المكبس.", "شاهدت شرارة تلتهم الوقود في اللحظة نفسها.", "هذه الحركة تدور العجلات مباشرة.", "فتحت الأبواب ورميتني على الرصيف البارد.", "السر هو أن الأجزاء تتحرك معاً."]
+    mk = lambda T: match.fit(board.clean({"title": "سر القوة", "characters": [{"id": "e", "name": "المحرك", "look": {"kind": "robot"}}], "scenes": [{"type": "story", "speaker": "e", "narration": t, "actors": [{"id": "e", "x": 50}]} for t in T]})[0])[0]["scenes"]
+    assert [s["type"] for s in mk(say)] == ["story", "closeup", "closeup", "closeup", "story", "story"] and mk(say)[1]["object"] == "engine"
+    assert all(s["type"] == "story" for s in mk(["رأى شرارة في الظلام.", "دارت العجلات على الطريق."]))

@@ -21,7 +21,7 @@ SKINS = "light medium tan brown dark".split()
 KINDS = "human cat dog bear deer wolf fox lion horse camel sheep cow elephant rooster chicken rabbit mouse goat tiger leopard dino bird robot shadow puppet".split()
 TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map phone beforeafter countdown kinetic".split()
 PINS, FEEL = "photo note paper map".split(), "good bad plain".split()  # لوحة الأدلة، وبطاقة الفكرة الواحدة
-CLOSE = "lock watch telephone typewriter letter key camera footprints hook".split()
+CLOSE = "lock watch telephone typewriter letter key camera footprints hook engine".split()
 SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane orbit dutch crash handheld".split()
 TRANS = "fade cut iris wipe flash whip zoom".split()
 TONES = "warm cold danger dream toxic".split()  # لون العالم: يفرّق بين الواقع والعالم الآخر
@@ -395,7 +395,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
         if s["type"] in ("evidence", "hero", "map"): q["sfx"] += [{"name": "whoosh" if s["type"] == "evidence" else "pop", "a": max(0, c - .35 if s["type"] == "evidence" else c), "gain": .3} for c in q["cues"][1:]]
         if s["type"] in ("list", "compare", "timeline"): q["sfx"] += [{"name": "pop", "a": c, "gain": .35} for c in q["cues"]]
         if s["type"] == "newspaper": q["sfx"].append({"name": "hit", "a": .12, "gain": .3})
-        if s["type"] == "closeup" and (z := {"lock": "tick", "watch": "tick", "typewriter": "type", "telephone": "bell", "key": "tick", "camera": "pop", "footprints": "step"}.get(s["object"])): q["sfx"].append({"name": z, "a": .25, "gain": .4})
+        if s["type"] == "closeup" and (z := {"lock": "tick", "watch": "tick", "typewriter": "type", "telephone": "bell", "key": "tick", "camera": "pop", "footprints": "step", "engine": "tick"}.get(s["object"])): q["sfx"].append({"name": z, "a": .25, "gain": .4})
         if s["type"] == "number": q["sfx"].append({"name": "success", "a": 1.4, "gain": .4})
         if images.get(i): q["bg"] = f"img{i}"
         if s.get("frames"): q["frames"] = s["frames"]

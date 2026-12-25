@@ -192,7 +192,7 @@ class Job:
 
     def _make(self):
         t0 = time.time(); p = load(self.id); llm.spent(); board.number(p["board"])
-        if p["board"].get("matched") not in ((2, 3, 4) if p["board"].get("exact") else (4,)):  # لوحة قديمة: طابقها مع كلامها قبل الرسم
+        if p["board"].get("matched") not in ((2, 3, 4, 5) if p["board"].get("exact") else (5,)):  # لوحة قديمة: طابقها مع كلامها قبل الرسم
             if not p["brief"].get("script") and not p["board"].get("exact"): [s.update(narration=director.unpad(s["narration"])) for s in p["board"]["scenes"]]
             if p["board"].get("matched"): p["board"].pop("previewed", None)  # لوحة من إصدار أقدم: ينظر إليها المدقق من جديد
             p["board"], fx = match.fit(p["board"]); board.number(p["board"])

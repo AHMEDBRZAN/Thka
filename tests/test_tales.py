@@ -15,7 +15,7 @@ def test_every_tale_is_whole():
         assert t["style"] in board.STYLES and t["music"] in audio.MOODS and t["lesson"] and t["from"] and t["about"]; N = len(t["parts"])
         for k, p in enumerate(t["parts"]):
             b, bad = tales.build(t, k); assert not bad, (t["id"], k, bad); L = [l for l in p["lines"] if "say" in l]
-            assert [s["narration"] for s in b["scenes"]] == [l["say"] for l in L] and b["matched"] == 4 and not [x for x in board.review(b) if "حركة" not in x], board.review(b)
+            assert [s["narration"] for s in b["scenes"]] == [l["say"] for l in L] and b["matched"] == 5 and not [x for x in board.review(b) if "حركة" not in x], board.review(b)
             assert sum(s["speaker"] != "narrator" for s in b["scenes"]) >= 3, (t["id"], k)
             tail = " ".join(l["say"] for l in L[-2:]); assert ("الجزء" in tail) == (k + 1 < N), (t["id"], k)
             place = None; want = []

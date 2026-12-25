@@ -374,7 +374,7 @@ def storyboard(br, con, scr, mats, log, tick=None):
             log(f"الجزء {n + 1}: {e} — أكملته بالمخرج الداخلي"); b = voices_of(offline({**br, "script": " ".join(x["say"] for x in part)}, cast), part)
         cast = cast or b["characters"]; meta = meta or b; out += b["scenes"]
         for f in b.pop("_fix", [])[:5]: log("أصلحت: " + f)
-    return {"matched": 4, "title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
+    return {"matched": 5, "title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
 
 
 # ---------- التشكيل: علامة واحدة على الكلمة التي قد يخطئ الصوت في قراءتها

@@ -205,6 +205,18 @@ def _free(s, want, need=20):
     return next((x for x in sorted(range(10, 93, 3), key=lambda x: abs(x - want)) if all(abs(x - y) >= need for y in X)), want)
 
 
+MOTOR = re.compile(r"(مكبس|مكابس|أسطوان|اسطوان|عمود (المرفق|الكامات)|شمعة (الإشعال|الاشعال)|احتراق داخلي)"); MOTION = re.compile(r"(شرار|وقود|بنزين|انفجار|عجلات|العجلة|تتحرك|يدور|تدور)")
+def motor(b):
+    """كلام عن داخل المحرك يُرى داخل المحرك: مقطع يعمل بمكبسه وشرارته، لا روبوت يتكلم عنه."""
+    F = []; S = b["scenes"]
+    if b.get("exact") is True or not any(MOTOR.search(s["narration"]) for s in S): return F
+    hot = [i for i, s in enumerate(S) if MOTOR.search(s["narration"])]
+    for i, s in enumerate(S):
+        if s["type"] == "story" and (i in hot or any(abs(i - h) <= 2 for h in hot) and MOTION.search(s["narration"]) and not re.search(r"(أبواب|الباب|رصيف|السر)", s["narration"]) and s["narration"].strip()[-1:] not in "؟?"):
+            s.update(type="closeup", object="engine", text=""); s["actors"], s["props"] = [], []; F.append(f"مشهد {i + 1}: محرك مقطوع يعمل، لأن الكلام عن داخله")
+    return F
+
+
 def fit(b):
     """يكمل اللوحة حتى تطابق كلامها. يعيد (اللوحة، ما غيّره)."""
     b = copy.deepcopy(b); F = []; C = b["characters"]; human = [c for c in C if c["id"] != "narrator"]
@@ -213,6 +225,7 @@ def fit(b):
         if c["look"]["kind"] == "human" and n & {"ظل", "ظلال"}:
             c["look"]["kind"] = "shadow"; o = next((x for x in human if x is not c and x["look"]["kind"] == "human"), None); F.append(f"«{c['name']}» صار ظلاً حقيقياً")
             if o: c["look"].update({k: o["look"][k] for k in ("hairStyle", "outfit", "hat", "scale", "beard")})
+    F += motor(b)
     if b.get("exact") is not True: F += people(b) + animals(b); human = [c for c in C if c["id"] != "narrator"]
     all_say = {n for s in b["scenes"] for n, _, _ in things(s)}
     for i, s in enumerate(b["scenes"], 1):
@@ -300,7 +313,7 @@ def fit(b):
                     if abs(z["to"] - x) < (30 if z["do"] not in ("walk", "sneak") else 6): z["to"] = 88 if x < 50 else 12  # من يركض يقطع مسافة
                     x = z["to"]
                 if z.get("on") and not any(root(z["on"].split()[0]) == root(w) or norm(z["on"].split()[0]) in norm(w) for w in ws): z.pop("on")  # كلمة ليست في النص
-    F += sensible(b); b["matched"] = 4; return b, F
+    F += sensible(b); b["matched"] = 5; return b, F
 
 
 HEARD = re.compile(r"(سمع|يسمع|سمعت|صوت|وقع حوافر)")
