@@ -1,7 +1,7 @@
 """محرّكات خارجية اختيارية: Manim و Blender و pixelfx. القوالب مكتوبة هنا، ولا يُنفَّذ أي كود يكتبه الذكاء."""
 from __future__ import annotations
 import ast, json, os, pathlib, re, shutil, subprocess, sys, unicodedata
-from .. import config, models3d, skills
+from .. import config, models3d, skills, webgl
 from ..net import ApiError
 FN = {"sin", "cos", "tan", "exp", "sqrt", "abs", "log"}
 
@@ -119,8 +119,8 @@ def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
         r = subprocess.run([sys.executable, "-m", "manim", "render", "-r", f"{W},{H}", "--fps", "30", "--media_dir", str(folder / "media"), "-o", "out.mp4", "scene.py", "Alf"], cwd=folder, env=safe_env(), capture_output=True, text=True, timeout=900); f = next(iter((folder / "media").rglob("out.mp4")), None)
         if r.returncode or not f: raise ApiError(f"Manim فشل: {(r.stderr or r.stdout)[-200:]}")
         return f
-    if not shutil.which("blender"): raise ApiError("Blender غير مثبت")
     if s.get("template") == "model" and (m := models3d.clean(s.get("model"))): return model(m, folder, dur, pal, wh, still)
+    if not shutil.which("blender"): raise ApiError("Blender غير مثبت")
     # في العمودي يُقسم العنوان أسطراً قصيرة ليملأ العرض بدل سطر صغير
     rows = [""]
     for x in s.get("text", "")[:40].split():
@@ -139,9 +139,17 @@ def scene(kind, s, folder, dur, pal, wh, font=None, still=False):
 
 
 def model(m, folder, dur, pal, wh, still=False, at=.8):
-    """مجسم من قطع: يُفكك أو يُجمع أو تدور حوله الكاميرا. 10 صور حقيقية في الثانية ثم تنعيم، والمرسوم من قبل لا يُعاد."""
-    W, H = wh; dur = min(5, max(3, round(dur, 1))); q = .5 if still else .45; out = folder / "out.mp4"
-    p = {"model": models3d.spec(m), "still": still, "at": at, "fps": 10, "dur": dur, "w": int(W * q) // 2 * 2, "h": int(H * q) // 2 * 2, "floor": pal["bg"], "out": str(folder / ("f_0001.png" if still else "f_"))}
+    """مجسم من قطع: يُفكك أو يُجمع أو تدور حوله الكاميرا. الرسم بـ Three.js (دقائق)، وBlender احتياط إن فشل. المرسوم من قبل لا يُعاد."""
+    W, H = wh; full = dur; dur = min(8, max(3, round(dur, 1))); q = .75; out = folder / "out.mp4"; spec = models3d.spec(m)
+    p = {"by": "three", "model": spec, "fps": 30, "dur": dur, "w": int(W * q) // 2 * 2, "h": int(H * q) // 2 * 2, "floor": pal["bg"]}
+    if not still and out.exists() and config.read_json(folder / "done.json") == p: return out
+    try:
+        if still: return webgl.still(p, at, folder / "f_0001.jpg")
+        webgl.video(p, out, wh); config.write_json(folder / "done.json", p); return out
+    except Exception as e:
+        if not shutil.which("blender"): raise ApiError(f"تعذّر رسم المجسم: {str(e)[:200]}")
+    dur = min(5, max(3, round(full, 1))); q = .5 if still else .45
+    p = {"model": spec, "still": still, "at": at, "fps": 10, "dur": dur, "w": int(W * q) // 2 * 2, "h": int(H * q) // 2 * 2, "floor": pal["bg"], "out": str(folder / ("f_0001.png" if still else "f_"))}
     if not still and out.exists() and config.read_json(folder / "done.json") == p: return out
     [f.unlink() for f in folder.glob("f_*.png")]; (folder / "s.py").write_text(models3d.BLENDER, "utf8"); config.write_json(folder / "p.json", p)
     r = subprocess.run(["blender", "-b", "--factory-startup", "-P", str(folder / "s.py"), "--", str(folder / "p.json")], env=safe_env(), capture_output=True, text=True, timeout=3000)

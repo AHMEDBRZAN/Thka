@@ -299,7 +299,7 @@ class Job:
             if m and m["kind"] == "image": shutil.copy(m["path"], w / f"img{i}.jpg"); imgs[i] = f"/p/work/img{i}.jpg"; s["type"] = "image" if s["type"] == "clip" else s["type"]
             elif m and m["kind"] == "video": self.clip(s, i, m["path"], s.get("media_start", 0), V, W, H, m)
             elif s["type"] in ("manim", "blender"):
-                if s.get("model"): self.log(f"مشهد {i + 1}: Blender يبني المجسم ويصوره، وقد يأخذ نحو ثلث ساعة")
+                if s.get("model"): self.log(f"مشهد {i + 1}: أبني المجسم وأصوره، وقد يأخذ بضع دقائق")
                 try: f = engines.scene(s["type"], s, w / f"eng{i}", max(4, V[i]["dur"] + .8), pal, (W, H), str(config.font_file(True) or "")); self.clip(s, i, f, 0, V, W, H, None); self.log(f"مشهد {i + 1}: رُسم بـ {s['type']}")
                 except (ApiError, subprocess.SubprocessError, OSError, KeyError) as e: self.log(f"مشهد {i + 1}: {e}؛ استعملت بطاقة مرسومة"); s["type"] = "title"; s["text"] = s.get("text") or s.get("expression") or b["title"]; s.setdefault("sub", "")
             elif s["type"] in ("image", "newspaper") and s.get("image") and mode != "code":

@@ -30,3 +30,6 @@
 
 ## الكتب
 `studio/library.json` فهرس بعناوين كتب ملك عام مع روابطها ووصف بكلماتنا. لا نصوص كتب في هذا المستودع. المصدر: Project Gutenberg (gutenberg.org) وويكي مصدر العربية (نصوصها المضافة CC BY-SA).
+
+## Three.js
+`engine/three/three.module.js` و`three.core.js` من [Three.js](https://github.com/mrdoob/three.js) الإصدار r188 برخصة MIT، ونص الرخصة في `engine/three/LICENSE`. الملف `model.html` من كتابتنا.
