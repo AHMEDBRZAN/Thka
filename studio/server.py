@@ -81,7 +81,7 @@ def static_(f):
 
 @app.get("/api/state")
 def state():
-    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
 @app.get("/api/doctor")
 def doctor(): return jsonify(config.doctor())
 @app.post("/api/settings")
@@ -95,6 +95,7 @@ def set_settings():
     r = b.get("render") or {}
     if r: p["render"] = {k: int(board.num(r[k], lo, hi, d)) for k, lo, hi, d in (("fps", 24, 60, 30), ("workers", 0, 16, 0)) if k in r} | ({"quality": str(r["quality"])} if str(r.get("quality")) in ("720", "1080", "1440", "2160") else {})
     if isinstance(b.get("sound"), dict) and "real" in b["sound"]: p["sound"] = {"real": b["sound"]["real"] is True}
+    if isinstance(b.get("animals"), dict) and "real" in b["animals"]: p["animals"] = {"real": b["animals"]["real"] is True}
     if isinstance(b.get("hear"), dict) and "auto" in b["hear"]: p["hear"] = {"auto": b["hear"]["auto"] is True}
     if isinstance(b.get("learn"), dict) and "auto" in b["learn"]: p["learn"] = {"auto": b["learn"]["auto"] is True}
     cl = b.get("claude") or {}

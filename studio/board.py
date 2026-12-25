@@ -1,7 +1,7 @@
 """لوحة الفيديو: المفردات المسموحة، تصحيح ما يكتبه الذكاء، ثم تحويلها إلى فيلم بتوقيت دقيق."""
 from __future__ import annotations
 import datetime, difflib, itertools, re
-from . import atlas, match, cast, models3d
+from . import atlas, match, cast, config, models3d
 from .voice import norm, words_of, silent
 from .audio import SFX, MOODS
 
@@ -18,7 +18,8 @@ HATS = "none hijab ghutra turban tarboosh cap crown helmet warrior".split()
 HAIRS = "short spiky long curly bun bald ponytail bob wavy braid".split()
 BEARDS = "none short long mustache".split()
 SKINS = "light medium tan brown dark".split()
-KINDS = "human cat dog bear deer wolf fox lion horse camel sheep cow elephant rooster chicken rabbit mouse goat tiger leopard dino bird robot shadow puppet".split()
+KINDS = "human cat dog bear deer wolf fox lion horse donkey zebra camel sheep cow pig elephant rooster chicken rabbit mouse goat tiger leopard turtle frog snake crocodile whale shark dolphin fish spider bat crow dino triceratops longneck bird robot shadow puppet".split()
+BEASTS = config.read_json(config.ROOT / "engine/beasts/beasts.json") or {}  # حيوانات مأخوذة من مجسمات متحركة
 TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map phone beforeafter countdown kinetic".split()
 PINS, FEEL = "photo note paper map".split(), "good bad plain".split()  # لوحة الأدلة، وبطاقة الفكرة الواحدة
 CLOSE = "lock watch telephone typewriter letter key camera footprints hook engine".split()
@@ -407,12 +408,27 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
             a, z = t0 + lead + T[n][0] - .06, t0 + lead + T[m][1] + .22; nx = t0 + lead + T[m + 1][0] - .06 if m + 1 < len(ws) else t0 + dur - .1
             caps.append({"a": round(max(0, a), 3), "b": round(nx if nx - z < .9 else max(z, min(nx, a + 1.3)), 3), "w": [re.sub(r"[،؛:.]$", "", w) for w in ws[n:m + 1]], "s": [round(t0 + lead + T[j][0], 3) for j in range(n, m + 1)], "k": [j - n for j in range(n, m + 1) if j in keys], **tag})
         vox.append({"file": v.get("file"), "start": t0 + lead, "words": [[t0 + lead + a, t0 + lead + z] for a, z in T]}); scenes.append(q); t0 += dur
+    sakuga(b, scenes)
     if end: scenes.append({"type": "end", "start": round(t0, 4), "dur": 3.2, "transition": "fade", "sfx": [{"name": "bell", "a": .3, "gain": .35}], "noCaptions": True}); t0 += 3.2
-    assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups)); th = cast.things(b) if pups or b["style"] == "stars" else {}; assets.update({"thing:" + n: f"/things/{n}.webp" for n in th})
-    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": {"stars": "cartoon", "history": "paper"}.get(b["style"], b["style"]), **({"engine": "history"} if b["style"] == "history" else {}), **({"world": True} if any(s["type"] == "map" for s in scenes) else {}), "puppets": {i: cast.meta(i) for i in pups}, "things": th, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
+    assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups)); th = cast.things(b) if pups or b["style"] == "stars" else {}; assets.update({"thing:" + n: f"/things/{n}.webp" for n in th}); bs = beasts(b); assets.update({"beast:" + k: f"/engine/beasts/{k}.webp" for k in bs})
+    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": {"stars": "cartoon", "history": "paper"}.get(b["style"], b["style"]), **({"engine": "history"} if b["style"] == "history" else {}), **({"world": True} if any(s["type"] == "map" for s in scenes) else {}), "puppets": {i: cast.meta(i) for i in pups}, "things": th, "beasts": bs, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
 
 
 TIED = {norm(w) for w in "على من في إلى عن مع ثم أن إن أنّ إنّ أو حتى لا لم لن ما كل بعض بين تحت فوق عند قبل بعد داخل خارج خلف أمام نحو حول مثل غير هذا هذه ذلك تلك الذي التي الذين كان كانت كانوا قد لقد هو هي هم يا أي بلا دون بدون حين عندما كلما لأن كأن لكن لكنه لكنها ليس ليست سوى إلا أكثر أقل أول آخر منذ خلال كما كيف ماذا لماذا متى هل حيث إذا لو أما فقد وقد".split()}
+def beasts(b):
+    """الحيوانات التي تظهر في هذا الفيلم ولها مجسم."""
+    if not config.settings()["animals"]["real"] or b["style"] in ("history", "stars"): return {}
+    K = {c["look"].get("kind") for c in b["characters"]} | {(s.get("outside") or {}).get("kind") for s in b["scenes"]}; return {k: BEASTS[k] for k in sorted(x for x in K if x) if k in BEASTS}
+
+
+HOT = ("power", "dash", "raise", "jump")
+def sakuga(b, scenes):
+    """أسلوب الأنمي: لقطة ذروة واحدة في الفيلم كله، ولها وحدها إطار الصدمة. نفضّل آخر ضربة قبل الخاتمة."""
+    if b["style"] != "anime" or any(q.get("hits") for q in scenes): return  # للضربة إطار صدمتها أصلاً
+    L = [(HOT.index(z["do"]), -q["start"], q, z, a) for q in scenes if q["type"] == "story" for a in q.get("actors", []) for z in a["actions"] if z["do"] in HOT and z["a"] + .5 < q["dur"]]
+    if L: _, _, q, z, a = min(L, key=lambda x: x[:2]); q["fx"] = q.get("fx", []) + [{"name": "sakuga", "a": round(max(0, z["a"]) + .22, 3), "x": round(max(10, min(90, a["x"])), 1)}]
+
+
 def tie(a, b):
     """كم يؤلم فصل الكلمتين المتجاورتين: حرف عن مجروره، ومضاف عن مضاف إليه، وموصوف عن صفته."""
     x, y = norm(a), norm(b); al = lambda w: re.match(r"(وال|بال|فال|كال|لل|ال)\w{2}", w)

@@ -31,7 +31,7 @@ def test_no_black_first_or_last_frame_and_clothes_keep_their_colour(tmp_path):
 def test_the_named_animal_is_the_one_drawn():
     b = board.clean({"title": "ت", "characters": [{"id": "x", "name": "القط", "look": {"kind": "cat"}}], "scenes": [{**st("سقطت حبة على الأرض."), "actors": []}, {**st("الديك يقترب منها."), "actors": [{"id": "x", "x": 50}]}]})[0]
     b, f = match.fit(b); assert [c["look"]["kind"] for c in b["characters"]] == ["rooster"], f
-    assert match.kinds("لم يرَ قط مثل هذا") == [] and "سلحفاة" in " ".join(match.gaps(clean([st("مشت السلحفاة ببطء.")], exact=False)) + ["سلحفاة" if not board.KINDS.count("turtle") else ""])
+    assert match.kinds("لم يرَ قط مثل هذا") == [] and match.kinds("مشت السلحفاة ببطء.") == ["turtle"] and "زرافة" in " ".join(match.gaps(clean([st("مشت الزرافة ببطء.")], exact=False)))
     assert {"rooster", "chicken", "rabbit", "mouse"} <= set(board.KINDS)
 
 

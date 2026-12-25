@@ -37,7 +37,7 @@ def thumbs(film, b, folder, texts, idx):
 
 
 def write(b, film, folder, pk, credits, sim, br, voice_kind):
-    bk = br.get("book"); folder = pathlib.Path(folder); (folder / "captions.srt").write_text(srt(film), "utf8"); ch = chapters(b, film); used = sorted({f"- {c['source']} ({c['license']})" for c in credits if c})
+    bk = br.get("book"); folder = pathlib.Path(folder); (folder / "captions.srt").write_text(srt(film), "utf8"); ch = chapters(b, film); used = sorted({f"- {c['source']} ({c['license']})" for c in credits if c} | ({"- الثعلب: PixelMannen وtomkranis و@AsoboStudio و@scurest، بألوان معدّلة (CC BY 4.0)"} if "fox" in film.get("beasts", {}) else set()))
     facts = [f"- {board.text(f.get('claim'), 200)} — {f.get('url') or 'راجعها بنفسك قبل النشر'}" for f in b.get("facts", []) if isinstance(f, dict) and f.get("claim")]; ai = any(c and c.get("ai") for c in credits); real = b["style"] == "cinematic" and ai
     checks = [("ok" if sim[0] < .35 else "bad", f"التشابه مع حلقاتك السابقة {sim[0]:.0%}" + (f" (الأقرب: {sim[1]})" if sim[1] else "")),
               ("warn" if voice_kind in ("edge", "eleven", "hamsa") else "ok", {"edge": "الصوت من خدمة Edge غير الرسمية، وشروط استخدامها التجاري غير واضحة. الأسلم لقناة مربحة تسجيل صوتك", "gemini": "الصوت من Gemini", "orpheus": "الصوت من Orpheus عبر Groq", "hamsa": "الصوت من همسة؛ راجع شروط خطتك قبل الربح", "eleven": "الصوت من ElevenLabs. إن كانت خطتك مجانية فلا يُسمح بالربح منه، ويلزم ذكر elevenlabs.io في العنوان أو الوصف", "user": "الصوت صوتك، وهذا أقوى دليل أصالة", "caption": "بلا تعليق صوتي؛ سجّل صوتك لتقوية الفيديو"}.get(voice_kind, "")),

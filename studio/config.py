@@ -35,6 +35,7 @@ DEFAULTS = {
     "images": {"order": ["cloudflare", "pollinations", "huggingface", "horde", "commons", "openverse"],
                "watermarked": False, "local_url": "", "painters": 3},
     "sound": {"real": True},  # أصوات مسجلة من Openverse بدل المولّدة، ملك عام فقط
+    "animals": {"real": True},  # الحيوانات المجسّمة بدل المرسومة باليد
     "hear": {"auto": True},  # يسمع كل جملة بعد تسجيلها ويعيد الكلمة المغلوطة قبل تركيب الفيديو
     "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
     "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "requesty", "cloudflare", "sambanova", "openrouter", "pollinations", "huggingface", "ollama"], "ollama_url": "http://127.0.0.1:11434",

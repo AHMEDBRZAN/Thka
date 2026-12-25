@@ -36,3 +36,10 @@
 
 ## Libtashkeel
 `studio/tashkeel_model/model.onnx` وخرائط حروفه من [Libtashkeel](https://github.com/mush42/libtashkeel) برخصة MIT، ونص الرخصة بجانبه. يشكّل الكلمة التي أخطأ الصوت الآلي في نطقها. الملف `studio/tashkeel.py` من كتابتنا.
+
+## الحيوانات
+`engine/beasts/*.webp` صور رسمناها من مجسمات متحركة في مكتبة [html-anime لصاحبها nrknithin](https://github.com/nrknithin/html-anime) (الكود برخصة MIT، وحقوقه لـ blixvip) بألوان معدّلة:
+- **CC0:** الحصان والحمار الوحشي والبقرة والخروف والخنزير والسمكة والحوت والقرش والدلفين والضفدع والأفعى والعنكبوت والخفاش والديناصورات من Quaternius، والغزال والدجاجة والأرنب من CDmir، والسلحفاة من Heathal، والتمساح من br-n518، والغراب من Teh_Bucket.
+- **MIT:** الحمار من المكتبة نفسها.
+- **CC BY 4.0:** الثعلب من PixelMannen (المجسم) وtomkranis (الحركة) و@AsoboStudio و@scurest (التحويل). يُضاف ذكرهم تلقائياً إلى وصف الفيديو.
+`engine/beasts.js` و`tools/beasts` من كتابتنا.

@@ -56,6 +56,7 @@ class Stage:
         path = urllib.parse.unquote(urllib.parse.urlparse(route.request.url).path)
         f = None
         if path == "/": f = config.ROOT / "engine/index.html"
+        elif path.startswith("/engine/beasts/"): f = config.ROOT / "engine/beasts" / pathlib.PurePosixPath(path).name
         elif path.startswith("/engine/"): f = config.ROOT / "engine" / pathlib.PurePosixPath(path).name
         elif path.startswith("/fonts/"): f = config.font_file("bold" in path)
         elif path.startswith("/cast/"): f = cast.file(*path[6:].split("/", 1)) if path.count("/") == 3 else None

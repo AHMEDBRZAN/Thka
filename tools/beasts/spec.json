@@ -1,0 +1,554 @@
+{
+"horse": {
+"id": "horse",
+"tall": 430,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {
+"coat": "#8a5233",
+"coatShade": "#5e3524",
+"hair": "#33201e",
+"hairShade": "#241513"
+},
+"eye": [
+0.755,
+0.21
+],
+"mouth": [
+0.81,
+0.365
+],
+"er": 0.024
+},
+"donkey": {
+"id": "donkey",
+"tall": 330,
+"clips": {
+"idle": "walk",
+"walk": "walk"
+},
+"colors": {},
+"code": 1,
+"mouth": [
+0.937,
+0.44
+],
+"er": 0.02
+},
+"zebra": {
+"id": "zebra",
+"tall": 370,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {},
+"eye": [
+0.766,
+0.22
+],
+"mouth": [
+0.82,
+0.363
+],
+"er": 0.022
+},
+"cow": {
+"id": "cow",
+"tall": 330,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {
+"coat": "#f7efe2",
+"coatShade": "#cdbba4",
+"patch": "#4a3029",
+"patchShade": "#33201c",
+"muzzle": "#efb8a4",
+"muzzleShade": "#cf8f7e"
+},
+"eye": [
+0.777,
+0.29
+],
+"mouth": [
+0.847,
+0.43
+],
+"er": 0.025
+},
+"sheep": {
+"id": "sheep",
+"tall": 200,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {
+"fleece": "#f6efe2",
+"fleeceShade": "#cfc1ab",
+"face": "#4a3a42",
+"faceShade": "#33262e"
+},
+"eye": [
+0.78,
+0.27
+],
+"mouth": [
+0.83,
+0.385
+],
+"er": 0.026
+},
+"pig": {
+"id": "pig",
+"tall": 180,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {
+"skin": "#f2b8a8",
+"skinShade": "#cf8a7f",
+"hoof": "#6b4038",
+"hoofShade": "#4a2a26"
+},
+"eye": [
+0.796,
+0.485
+],
+"mouth": [
+0.858,
+0.636
+],
+"er": 0.022
+},
+"deer": {
+"id": "deer",
+"tall": 400,
+"clips": {
+"idle": "idle",
+"run": "run",
+"eat": "eat",
+"sleep": "death"
+},
+"colors": {
+"coat": "#b9793f",
+"coatShade": "#86522c",
+"antler": "#e6d3ae",
+"antlerShade": "#a98a60",
+"eye": "#1c1210",
+"eyeShade": "#1c1210"
+},
+"eye": [
+0.73,
+0.36
+],
+"mouth": [
+0.81,
+0.41
+],
+"er": 0.02
+},
+"fox": {
+"id": "fox",
+"tall": 165,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run"
+},
+"colors": {
+"coat": "#e2792c",
+"coatShade": "#b2521f",
+"fur": "#fff4e2",
+"furShade": "#ead0ac",
+"sock": "#4a2c22",
+"sockShade": "#33201a",
+"nose": "#1c1210",
+"noseShade": "#1c1210"
+},
+"eye": [
+0.745,
+0.27
+],
+"mouth": [
+0.795,
+0.39
+],
+"er": 0.018,
+"eye2": [
+0.812,
+0.255
+]
+},
+"chicken": {
+"id": "chicken",
+"tall": 140,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"eat": "eat",
+"sleep": "death"
+},
+"colors": {
+"coat": "#f1e6d2",
+"coatShade": "#c9b392",
+"comb": "#d8362f",
+"combShade": "#a3241f",
+"legs": "#e9a53a",
+"legsShade": "#b9771f",
+"eye": "#1c1210",
+"eyeShade": "#1c1210"
+},
+"eye": [
+0.684,
+0.097
+],
+"mouth": [
+0.763,
+0.112
+],
+"er": 0.024
+},
+"rabbit": {
+"id": "rabbit-realistic",
+"tall": 150,
+"clips": {
+"idle": "idle",
+"sit": "sit",
+"run": "run",
+"sleep": "death"
+},
+"colors": {
+"coat": "#efe6da",
+"coatShade": "#c4b5a4",
+"eye": "#1c1210",
+"eyeShade": "#1c1210"
+},
+"eye": [
+0.64,
+0.373
+],
+"mouth": [
+0.708,
+0.49
+],
+"er": 0.026
+},
+"turtle": {
+"id": "turtle",
+"tall": 150,
+"clips": {
+"idle": "walk",
+"walk": "walk"
+},
+"colors": {
+"shell": "#7a6a35",
+"shellShade": "#53481f",
+"skin": "#93b45a",
+"skinShade": "#64823a"
+},
+"eye": [
+0.891,
+0.204
+],
+"mouth": [
+0.973,
+0.254
+],
+"er": 0.026,
+"size": 420
+},
+"frog": {
+"id": "frog-quaternius",
+"tall": 115,
+"clips": {
+"idle": "idle",
+"jump": "jump"
+},
+"colors": {
+"skin": "#8fc24a",
+"skinShade": "#5b8a33",
+"belly": "#f3eccb",
+"bellyShade": "#d9cc8f",
+"iris": "#e8b53a",
+"irisShade": "#c08f22"
+},
+"mouth": [
+0.828,
+0.626
+],
+"er": 0.02,
+"size": 420
+},
+"snake": {
+"id": "snake",
+"tall": 205,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"attack": "attack"
+},
+"colors": {
+"scale": "#6f9a3f",
+"scaleShade": "#48692a",
+"belly": "#e9dfae",
+"bellyShade": "#c9b87c",
+"mouth": "#d98a86",
+"mouthShade": "#a8504f",
+"tongue": "#b3242f",
+"tongueShade": "#8a1a24"
+}
+},
+"crocodile": {
+"id": "crocodile",
+"tall": 105,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"attack": "attack"
+},
+"colors": {
+"hide": "#5f8246",
+"hideShade": "#3f5a30",
+"belly": "#e6ddb4",
+"bellyShade": "#b9ad7c",
+"mouth": "#d98a86",
+"mouthShade": "#a8504f"
+},
+"eye": [
+0.828,
+0.42
+],
+"er": 0.016,
+"size": 760,
+"ink": 7
+},
+"whale": {
+"id": "whale",
+"tall": 300,
+"clips": {
+"swim": "swim"
+},
+"colors": {
+"back": "#3f5f86",
+"backShade": "#2b4362",
+"belly": "#e9eef2",
+"bellyShade": "#b5c4d3"
+},
+"eye": [
+0.79,
+0.36
+],
+"er": 0.012,
+"size": 760,
+"ink": 7
+},
+"shark": {
+"id": "shark",
+"tall": 190,
+"clips": {
+"swim": "swim"
+},
+"colors": {
+"back": "#6c7f94",
+"backShade": "#48586b",
+"belly": "#eef2f5",
+"bellyShade": "#b9c6d2"
+},
+"eye": [
+0.893,
+0.457
+],
+"er": 0.014
+},
+"dolphin": {
+"id": "dolphin",
+"tall": 170,
+"clips": {
+"swim": "swim"
+},
+"colors": {
+"back": "#5b87ad",
+"backShade": "#3b6189",
+"belly": "#eaf1f6",
+"bellyShade": "#b4c9da"
+},
+"eye": [
+0.863,
+0.544
+],
+"er": 0.015
+},
+"fish": {
+"id": "koi",
+"tall": 110,
+"clips": {
+"swim": "swim"
+},
+"colors": {
+"scale": "#f0883a",
+"scaleShade": "#c55f22",
+"belly": "#fff3e0",
+"bellyShade": "#ecd0a8",
+"fin": "#ffe0b8",
+"finShade": "#e0a765"
+},
+"eye": [
+0.891,
+0.385
+],
+"er": 0.032,
+"size": 420
+},
+"spider": {
+"id": "spider",
+"tall": 105,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"attack": "attack"
+},
+"colors": {
+"body": "#4a3a44",
+"bodyShade": "#2d222b",
+"mark": "#c4452d",
+"markShade": "#8a2c1c"
+},
+"size": 420
+},
+"bat": {
+"id": "bat",
+"tall": 170,
+"clips": {
+"fly": "fly"
+},
+"colors": {
+"fur": "#4b4058",
+"furShade": "#30283c",
+"wing": "#6a5674",
+"wingShade": "#443650",
+"belly": "#8a7690",
+"bellyShade": "#5f4f68",
+"nose": "#d98a86",
+"noseShade": "#a8605e",
+"eye": "#1c1210",
+"eyeShade": "#1c1210"
+},
+"size": 420
+},
+"crow": {
+"id": "crow",
+"tall": 130,
+"clips": {
+"idle": "idle",
+"fly": "fly"
+},
+"colors": {
+"plumage": "#33323f",
+"plumageShade": "#1e1d28"
+},
+"eye": [
+0.771,
+0.507
+],
+"er": 0.024,
+"size": 420
+},
+"dino": {
+"id": "t-rex",
+"tall": 500,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {
+"hide": "#7d9450",
+"hideShade": "#54673a",
+"belly": "#e6dcb0",
+"bellyShade": "#b8ab78",
+"mouth": "#d98a86",
+"mouthShade": "#a8504f"
+},
+"eye": [
+0.85,
+0.394
+],
+"er": 0.018,
+"size": 760,
+"ink": 7
+},
+"triceratops": {
+"id": "triceratops",
+"tall": 430,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {
+"hide": "#a58a5e",
+"hideShade": "#75603f",
+"horn": "#f2ead6",
+"hornShade": "#c4b796",
+"belly": "#dccb9f",
+"bellyShade": "#b09c6d"
+},
+"eye": [
+0.831,
+0.565
+],
+"mouth": [
+0.918,
+0.642
+],
+"er": 0.018,
+"size": 760,
+"ink": 7
+},
+"longneck": {
+"id": "apatosaurus",
+"tall": 560,
+"clips": {
+"idle": "idle",
+"walk": "walk",
+"run": "run",
+"jump": "jump",
+"sleep": "death"
+},
+"colors": {
+"hide": "#7f97a8",
+"hideShade": "#566c7c",
+"belly": "#dfe4dc",
+"bellyShade": "#aab4ad",
+"nail": "#e9e2d2",
+"nailShade": "#b9ae97"
+},
+"size": 760,
+"ink": 7
+}
+}
