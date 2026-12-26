@@ -7,13 +7,16 @@ cd "$(dirname "$0")"; PORT=7860; mkdir -p data; PW=data/.password; LG=data/serve
 if [ ! -d "$HOME/.lightning_studio" ] && [ ! -d /teamspace ]; then [ -n "$ALF_SYS" ] || { [ -x .venv/bin/python ] || python3 -m venv .venv; export PATH="$PWD/.venv/bin:$PATH"; }; fi
 command -v python >/dev/null || python() { python3 "$@"; }
 alive() { [ -f "$PF" ] && kill -0 "$(cat "$PF")" 2>/dev/null && grep -qa studio "/proc/$(cat "$PF")/cmdline" 2>/dev/null; }
-show() { echo; echo "الاستوديو يعمل. الرابط: ${URL:-افتح Port viewer وأضف المنفذ $PORT}"; echo "كلمة الدخول: $(cat "$PW")"; echo "لا ترسل الرابط مع كلمة الدخول لأحد."; }
+show() { echo; echo "الاستوديو يعمل. الرابط: ${URL:-افتح Port viewer وأضف المنفذ $PORT}"; if [ -f "$OPEN" ]; then echo "بلا كلمة دخول. أبقِ المنفذ في Port viewer على: Owner of this Studio"; else echo "كلمة الدخول: $(cat "$PW")"; echo "لا ترسل الرابط مع كلمة الدخول لأحد."; fi; }
 link() { URL=$(python - "$PORT" 2>/dev/null <<'P' || true
 import sys
 from lightning_sdk import Studio
 p = Studio().add_ports(int(sys.argv[1])); print(p[0].urls[0])
 P
 ); }
+OPEN=data/.open  # nopass = بلا كلمة دخول | pass = أرجعها
+[ "$1" = nopass ] && { touch "$OPEN"; set -- restart; }
+[ "$1" = pass ] && { rm -f "$OPEN" "$PW"; set -- restart; }
 [ "$1" = stop ] && { alive && kill "$(cat "$PF")"; rm -f "$PF"; echo "توقف الاستوديو"; exit 0; }
 [ -s "$PW" ] || (umask 077; python -c 'import secrets; print(secrets.token_urlsafe(12))' > "$PW")
 if [ "$1" != restart ] && alive; then link; show; exit 0; fi
@@ -29,7 +32,8 @@ if command -v npm >/dev/null; then
   [ -f data/codex_home/auth.json ] && [ ! -d data/tools/codex/node_modules ] && npm install --silent --no-fund --no-audit --prefix data/tools/codex @openai/codex || true
   [ -f data/claude_home/.credentials.json ] && [ ! -d data/tools/claude/node_modules ] && npm install --silent --no-fund --no-audit --prefix data/tools/claude @anthropic-ai/claude-code || true
 fi
-ALF_PASSWORD="$(cat "$PW")" setsid nohup "$(command -v python3)" -u -m studio serve --host 0.0.0.0 --port "$PORT" --no-browser >"$LG" 2>&1 </dev/null &
+if [ -f "$OPEN" ]; then export ALF_OPEN=1 ALF_PASSWORD=; else export ALF_PASSWORD="$(cat "$PW")"; unset ALF_OPEN; fi
+setsid nohup "$(command -v python3)" -u -m studio serve --host 0.0.0.0 --port "$PORT" --no-browser >"$LG" 2>&1 </dev/null &
 echo $! >"$PF"
 for _ in $(seq 60); do sleep .5; curl -s -o /dev/null "http://127.0.0.1:$PORT/login" && break; alive || { echo "لم يعمل الخادم:"; tail -n 20 "$LG"; exit 1; }; done
 A="$HOME/.lightning_studio/on_start.sh"  # يشتغل وحده بعد كل إعادة تشغيل

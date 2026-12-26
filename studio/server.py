@@ -24,7 +24,7 @@ def task(name, fn):
 
 def _host_ok(h):
     h = (h or "").lower(); n = h.rsplit(":", 1)[0].strip("[]") if not h.endswith("]") else h.strip("[]")
-    return n in ("localhost", "127.0.0.1", "::1") or n in ACCESS["hosts"] or bool(ACCESS["token"])  # يمنع DNS rebinding في الوضع المحلي
+    return n in ("localhost", "127.0.0.1", "::1") or n in ACCESS["hosts"] or bool(ACCESS["token"]) or bool(ACCESS.get("open")) and n.endswith(".litng.ai")  # يمنع DNS rebinding في الوضع المحلي
 
 
 @app.before_request
@@ -339,7 +339,8 @@ def ch(): m = channel.memory(); return jsonify(growth=memory.growth(), playbook=
 def run(host="127.0.0.1", port=7860, open_browser=True):
     local = host in ("127.0.0.1", "localhost", "::1"); cs = os.environ.get("CODESPACE_NAME"); ACCESS["token"] = os.environ.get("ALF_PASSWORD", "")
     if cs: ACCESS["hosts"].add(f"{cs}-{port}.{os.environ.get('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN', 'app.github.dev')}".lower())
-    if not local and not ACCESS["token"]: ACCESS["token"] = secrets.token_urlsafe(9)
+    ACCESS["open"] = os.environ.get("ALF_OPEN") == "1" and not ACCESS["token"]  # بلا كلمة: الحماية من Lightning وحده، حين يكون المنفذ لصاحبه فقط
+    if not local and not ACCESS["token"] and not ACCESS["open"]: ACCESS["token"] = secrets.token_urlsafe(9)
     pl.start(); url = f"http://{'127.0.0.1' if local or host == '0.0.0.0' else host}:{port}"; print(f"\n  استوديو ألف {__version__}\n  افتح: {url}")
     if ACCESS["token"] and not local: print(f"  كلمة الدخول: {ACCESS['token']}")
     print("  للإيقاف: Ctrl+C\n", flush=True)
