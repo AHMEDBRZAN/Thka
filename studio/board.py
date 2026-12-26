@@ -21,7 +21,7 @@ BEARDS = "none short long mustache".split()
 SKINS = "light medium tan brown dark".split()
 KINDS = "human cat dog bear deer wolf fox lion horse donkey zebra camel sheep cow pig elephant rooster chicken rabbit mouse goat tiger leopard turtle frog snake crocodile whale shark dolphin fish spider bat crow dino triceratops longneck bird robot shadow puppet".split()
 BEASTS = config.read_json(config.ROOT / "engine/beasts/beasts.json") or {}  # حيوانات مأخوذة من مجسمات متحركة
-TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map phone beforeafter countdown kinetic".split()
+TYPES = "story title number list compare chart timeline quote image clip physics manim blender newspaper closeup evidence hero map phone beforeafter countdown kinetic product".split()
 PINS, FEEL = "photo note paper map".split(), "good bad plain".split()  # لوحة الأدلة، وبطاقة الفكرة الواحدة
 CLOSE = "lock watch telephone typewriter letter key camera footprints hook engine".split()
 SHOTS, MOVES = "wide medium close extreme".split(), "still push pull pan_left pan_right crane orbit dutch crash handheld".split()
@@ -76,6 +76,7 @@ def clean(b, *, style=None):
     """يعيد لوحة صالحة دائماً، مع قائمة بما أُصلح."""
     if not isinstance(b, dict): raise ValueError("اللوحة يجب أن تكون كائناً")
     fixes = []; out = {"title": text(b.get("title"), 90) or "فيديو جديد", "style": GONE.get(style, style) or pick(GONE.get(b.get("style"), b.get("style")), STYLES, "cartoon"), "music": pick(b.get("music"), [*MOODS, "none"], "mystery"), "characters": [], "scenes": []}
+    if b.get("clean") is True: out["clean"] = True  # صور صاحب القناة بألوانها، بلا فلتر الأسلوب
     ids = {}
     for i, c in enumerate(L(b.get("characters"))[:12]):
         c = D(c); k, l = str(c.get("id") or f"c{i}"), D(c.get("look")); cid = re.sub(r"\W+", "_", k)[:24] or f"c{i}"
@@ -143,6 +144,11 @@ def clean(b, *, style=None):
                 v = D(s.get(z)); m9 = clean({"style": out["style"], "exact": True, "characters": [], "scenes": [{"type": "story", "set": v.get("set") or s.get("set"), "props": v.get("props"), "narration": ""}]})[0]["scenes"][0]
                 q[z] = {"title": text(v.get("title"), 16) or d, "set": m9["set"], "props": m9["props"][:4], "actors": [{"id": who(D(a).get("id")), "x": num(D(a).get("x"), 8, 92, 50), "y": 0, "dir": "left" if D(a).get("dir") == "left" else "right", "emotion": pick(D(a).get("emotion"), EMOTIONS, "neutral"), "actions": []} for a in L(v.get("actors"))[:3] if who(D(a).get("id")) in known], **({"tone": pick(v.get("tone"), TONES)} if pick(v.get("tone"), TONES) else {})}
             q["on"] = text(s.get("on"), 40); q["set"] = dict(q["after"]["set"])
+        if t == "product": q["shot"] = pick(s.get("shot"), "reveal hero turn float drop macro points final".split(), "hero"); q["items"] = [{"text": text(D(x).get("text"), 34)} for x in L(s.get("items"))[:4] if text(D(x).get("text"))]
+        if t in ("product", "image"):
+            if isinstance(s.get("focus"), list) and len(s["focus"]) == 2: q["focus"] = [num(v, 0, 1, .5) for v in s["focus"]]
+            if s.get("mv"): q["mv"] = text(s["mv"], 8)
+            if L(s.get("more")): q["more"] = [re.sub(r"[^0-9a-f]", "", str(x))[:20] for x in L(s["more"])[:8]]
         if t == "countdown": q["from"] = int(num(s.get("from") or s.get("value"), 2, 10, 5)); q["end"] = text(s.get("end"), 18)
         if t == "phone": q["items"] = [{"text": text(D(x).get("text"), 70), "sub": text(D(x).get("sub") or D(x).get("app"), 24)} for x in L(s.get("items"))[:4] if text(D(x).get("text"))]; q["text"] = text(s.get("text"), 14)
         if t == "compare":
@@ -263,6 +269,7 @@ IDLE = [{"do": "nod"}, {"do": "look", "dir": "down"}, {"do": "nod"}, {"do": "loo
 
 def review(b, seconds=None):
     """ملاحظات إخراجية تُعاد إلى المخرج ليصلحها."""
+    if b.get("clean"): return []
     n, S = [], b["scenes"]; spoken = sum(len(words_of(s["narration"])) for s in S); est = sum(silent(s["narration"])[1] + .8 for s in S)
     if seconds and not .6 <= est / seconds <= 1.45: n.append(f"المدة المقدّرة {est:.0f} ثانية والمطلوب {seconds}؛ عدّل طول النص")
     if len(S) > 4 and sum(s["type"] in ("story", "clip") for s in S) < len(S) * (.2 if b["style"] == "documentary" else .45): n.append("أكثر الفيديو بطاقات؛ حوّل بعضها إلى مشاهد story فيها شخصيات تتحرك")
@@ -354,7 +361,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
                 spots = sorted(range(4, 97, 2), key=lambda x: abs(x - p["x"])); taken = st + [r["x"] for r in q["props"] if r is not p and r.get("_ok")]
                 p["x"] = p["x"] if all(abs(p["x"] - x) >= gap for x in taken) else next((x for x in spots if all(abs(x - y) >= gap for y in taken)), max(spots, key=lambda x: min([abs(x - y) for y in taken] or [0]))); p["_ok"] = 1
                 if p.get("drop"): s["sfx"] = s["sfx"] + [{"name": "hit", "at": min(1, (p.get("a", 0) + .42) / dur), "on": ""}]
-        key = {"list": "items", "evidence": "items", "hero": "items", "map": "items", "phone": "items", "timeline": "events", "compare": "sides"}.get(s["type"])
+        key = {"list": "items", "evidence": "items", "hero": "items", "map": "items", "phone": "items", "product": "items", "timeline": "events", "compare": "sides"}.get(s["type"])
         if key:
             I = s.get(key) if key != "sides" else [s["right"]["title"], s["left"]["title"]]; cu, st = [], 0
             for n, x in enumerate(I):
@@ -412,7 +419,7 @@ def compile(b, voices, *, aspect="16:9", fps=30, brand=None, palette=None, image
     sakuga(b, scenes)
     if end: scenes.append({"type": "end", "start": round(t0, 4), "dur": 3.2, "transition": "fade", "sfx": [{"name": "bell", "a": .3, "gain": .35}], "noCaptions": True}); t0 += 3.2
     assets = {"logo": "/logo", **{f"img{i}": u for i, u in images.items()}, **{z["sheet"]: z["url"] for s in b["scenes"] for z in s.get("sprites", [])}}; pups = [c["look"]["puppet"] for c in b["characters"] if c["look"].get("puppet")]; assets.update(cast.assets(pups)); th = cast.things(b) if pups or b["style"] == "stars" else {}; assets.update({"thing:" + n: f"/things/{n}.webp" for n in th}); bs = beasts(b); assets.update({"beast:" + k: f"/engine/beasts/{k}.webp" for k in bs})
-    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": {"stars": "cartoon", "history": "paper"}.get(b["style"], b["style"]), **({"look": "stars"} if b["style"] == "stars" else {}), **({"engine": "history"} if b["style"] == "history" else {}), **({"world": True} if any(s["type"] == "map" for s in scenes) else {}), "puppets": {i: cast.meta(i) for i in pups}, "things": th, "beasts": bs, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
+    return {"w": W, "h": H, "fps": fps, "dur": round(t0 * fps) / fps, "style": {"stars": "cartoon", "history": "paper"}.get(b["style"], b["style"]), **({"look": "stars"} if b["style"] == "stars" else {}), **({"clean": True} if b.get("clean") else {}), **({"engine": "history"} if b["style"] == "history" else {}), **({"world": True} if any(s["type"] == "map" for s in scenes) else {}), "puppets": {i: cast.meta(i) for i in pups}, "things": th, "beasts": bs, "palette": palette or {}, "brand": {"year": datetime.date.today().year, **(brand or {})}, "assets": assets, "characters": {c["id"]: c for c in b["characters"]}, "scenes": scenes, "captions": caps, "env": [], "envRate": 60}, vox
 
 
 TIED = {norm(w) for w in "على من في إلى عن مع ثم أن إن أنّ إنّ أو حتى لا لم لن ما كل بعض بين تحت فوق عند قبل بعد داخل خارج خلف أمام نحو حول مثل غير هذا هذه ذلك تلك الذي التي الذين كان كانت كانوا قد لقد هو هي هم يا أي بلا دون بدون حين عندما كلما لأن كأن لكن لكنه لكنها ليس ليست سوى إلا أكثر أقل أول آخر منذ خلال كما كيف ماذا لماذا متى هل حيث إذا لو أما فقد وقد".split()}

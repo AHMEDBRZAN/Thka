@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, config, council, director, film3d, inputs, learn, llm, memory, net, review, pipeline as pl, skills, tales, voice, voices, audio, __version__, packs, playbook
+from . import board, books, cast, channel, config, council, director, film3d, inputs, learn, llm, memory, net, review, pipeline as pl, skills, stills, tales, voice, voices, audio, __version__, packs, playbook
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -220,7 +220,7 @@ def projects(): return jsonify(pl.listing())
 @app.post("/api/projects")
 def new(): return jsonify(pl.create(request.get_json() or {}))
 @app.get("/api/projects/<i>")
-def one(i): return jsonify(pl.load(i))
+def one(i): p = pl.load(i); return jsonify({**p, "prompts": stills.prompts(p["board"], p["brief"])} if stills.is_(p["brief"]) and p.get("board") else p)
 @app.put("/api/projects/<i>/board")
 def put(i): return jsonify(pl.edit(i, request.get_json()))
 @app.post("/api/projects/<i>/<a>")
@@ -231,6 +231,10 @@ def act(i, a):
     if a == "ignore": return jsonify(review.ignore(i, str(b.get("id"))))
     if a == "rate":
         p = pl.load(i); up = b.get("up") is True; why = [str(w) for w in b.get("why") or []][:5]; memory.rate(i, p["title"], (p.get("board") or {}).get("style", ""), up, why); t = board.text(b.get("text"), 180); t and channel.learn(t); pl.patch(i, rate={"up": up, "why": why}); return jsonify(ok=True)
+    if a == "pics":
+        p = pl.load(i)
+        if p["status"] in ("working", "queued"): raise ApiError("انتظر انتهاء العمل الحالي", fatal=True)
+        B, br = stills.place(p, [str(x) for x in b.get("files") or []][:60]); return jsonify(pl.patch(i, board=B, brief=br))
     if a == "undo": return jsonify(review.undo(i))
     if a == "tell": t = board.text(b.get("text"), 600); return task("إصلاح " + i, lambda log: review.tell(i, t, log))
     if a in ("make", "plan", "review"): return jsonify(pl.go(i, a, **b))
@@ -243,7 +247,7 @@ def act(i, a):
 def preview(i, n):
     """صورة سريعة لمشهد واحد قبل صناعة الفيديو كله."""
     from .render import Stage
-    p = pl.load(i); b = p["board"]; s = b["scenes"][n]; V = [dict(zip(("words", "dur"), voice.silent(s["narration"])), file=None)]; f, vx = board.compile({**b, "scenes": [s]}, V, aspect=p["brief"]["aspect"], palette=config.settings()["channel"]["palette"], brand=config.settings()["channel"], quality=540, end=False); f["env"] = pl.env(vx, f["dur"], b)
+    p = pl.load(i); b = p["board"]; s = b["scenes"][n]; V = [dict(zip(("words", "dur"), voice.silent(s["narration"])), file=None)]; s = dict(s); im = {}; W9 = pl.folder(i) / "work" / "pv"; s.get("media") and s["type"] in ("image", "product") and (W9.mkdir(parents=True, exist_ok=True), stills.dress(s, 0, W9, im)); im = {k: v.replace("/p/work/", "/p/work/pv/") for k, v in im.items()}; f, vx = board.compile({**b, "scenes": [s]}, V, images=im, aspect=p["brief"]["aspect"], palette=config.settings()["channel"]["palette"], brand=config.settings()["channel"], quality=540, end=False); f["env"] = pl.env(vx, f["dur"], b)
     with Stage(f, pl.folder(i)) as st: d = st.shot(f["dur"] * .62, .85)
     r = make_response(d); r.headers["Content-Type"] = "image/jpeg"; return r
 @app.get("/api/projects/<i>/file/<f>")

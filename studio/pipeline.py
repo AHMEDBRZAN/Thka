@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, books, channel, config, director, faith, film3d, images, inputs, letters, llm, match, memory, motion, net, publish, qa, render, review, skills, tales, voice, voices
+from . import audio, board, books, channel, config, director, faith, film3d, images, inputs, letters, llm, match, memory, motion, net, publish, qa, render, review, skills, stills, tales, voice, voices
 from .adapters import engines
 from .net import ApiError
 
@@ -56,6 +56,10 @@ def create(b, saga=None):
           "voice": b.get("voice") if b.get("voice") in ("auto", *voices.ORDER, "none", "user") else "auto", "voiceName": b.get("voiceName") if b.get("voiceName") in voices.every() else config.settings()["voice"]["name"], "music": b.get("music") if b.get("music") in (*audio.MOODS, "none") else "",
           "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "d3": b.get("d3") in (True, "on"), "q": qual(b.get("q")), "parts": int(board.num(b.get("parts"), 1, 6, 1)), "title": board.text(b.get("title"), 90), "kit": b.get("kit") if b.get("kit") in director.KITS else ""}
     if br["d3"]: br.update(style="cinematic", aspect="9:16", parts=1, seconds=min(br["seconds"], max(film3d.SECONDS)), images="auto", kit=br["kit"] if br["kit"] in film3d.KITS else "")  # ما لا يدعمه الوضع لا يدخل، ولو بقي محفوظاً في الصفحة
+    if stills.is_(br):
+        if br["style"] in ("", "documentary", "history", "stars", "rubber"): br["style"] = "cinematic"
+        br["parts"] = 1
+        if br["kit"] == "product" and not stills.pics(br) and not b.get("board"): raise ApiError("ارفع صورة المنتج من «ملفاتك» أولاً", fatal=True)
     if isinstance(b.get("book"), str):
         k = books.get(b["book"]); br.update(book=k, topic=f"{k['title']}: {k['about']}", title=br["title"] or k["title"], script="") if k else None; script = ""
     elif saga and isinstance(b.get("book"), dict): br["book"] = b["book"]  # الجزء التالي من الحكاية نفسها
@@ -116,7 +120,7 @@ class Job:
     def plan(self):
         p = load(self.id); br = p["brief"]; self.tick("أقرأ طلبك", .02)
         if br.get("d3") and film3d.GUIDE not in br["notes"]: br["notes"] = (br["notes"] + "\n" + film3d.GUIDE).strip(); patch(self.id, brief=br); self.log("فيديو ثلاثي الأبعاد: الولد يحكي القصة")
-        director.stick(br) and not br.get("style") and (br.update(style="stars"), patch(self.id, brief=br), self.log("فيديو ستيك مان: البطل ألوف")); "history" in (M9 := director.modes(br)) and not br.get("style") and (br.update(style="history"), patch(self.id, brief=br)); M9 and self.log("أدلة هذا الموضوع: " + "، ".join({"history": "كرتون التاريخ", "evidence": "لوحة الأدلة", "explainer": "الشرح السريع", "reminder": "التذكير", "whatif": "ماذا لو", "rule": "عالم بقانون واحد", "evolve": "كيف يتحول", "city": "مدينة عبر الزمن", "map": "الخريطة"}[m] for m in M9)); brain = llm.available(); src = []
+        director.stick(br) and not br.get("style") and (br.update(style="stars"), patch(self.id, brief=br), self.log("فيديو ستيك مان: البطل ألوف")); "history" in (M9 := director.modes(br)) and not br.get("style") and (br.update(style="history"), patch(self.id, brief=br)); M9 and self.log("أدلة هذا الموضوع: " + "، ".join({"history": "كرتون التاريخ", "evidence": "لوحة الأدلة", "explainer": "الشرح السريع", "reminder": "التذكير", "whatif": "ماذا لو", "rule": "عالم بقانون واحد", "evolve": "كيف يتحول", "city": "مدينة عبر الزمن", "map": "الخريطة", "photos": "فيديو من صور", "product": "عرض منتج"}.get(m, m) for m in M9)); brain = llm.available(); src = []
         if br.get("recording") and not br["script"]:
             self.tick("أفرّغ تسجيلك الصوتي", .05)
             try: br["script"] = voice.transcribe(inputs.get(br["recording"])["path"])[0]; br["voice"] = "user"; patch(self.id, brief=br); self.log("فرّغت التسجيل إلى نص")
@@ -134,7 +138,7 @@ class Job:
             else:
                 br.pop("saga", None); self.tick("أبحث عن المصادر", .08); src = director.research(br, self.log); self.tick("أفكر في ثلاث أفكار", .2); cons = director.concept(br, src, mats, self.log); con = cons["concepts"][cons["best"]]; self.log("اخترت: " + board.text(con["title"])); self.saga_plan(br, con); self.tick("أكتب السيناريو وأنقده", .38); scr = director.script(br, con, src, mats, self.log); patch(self.id, cache={"for": br["topic"] + br["notes"], "src": src, "cons": cons, "scr": scr})
             if br.get("saga") and not br.get("_saga"): br["_saga"] = config.read_json(SAGA(br["saga"]["id"]))
-            if not br["script"]: self.tick("أدقق العربية", .6); scr = director.proof(scr, self.log)
+            if not br["script"]: self.tick("أدقق العربية", .6); scr = director.proof(scr, self.log, br["dialect"])
             self.tick("أوزّع المشاهد والحركة", .62)
             try: b = director.storyboard(br, con, scr, mats, self.log, self.tick)
             except ApiError as e: self.log(f"{e} — أكمل بالمخرج الداخلي"); b = director.offline({**br, "script": " ".join(x["say"] for x in scr["lines"]), "title": con["title"]})
@@ -145,6 +149,7 @@ class Job:
                     n = f.get("source"); f["url"] = src[n - 1]["url"] if isinstance(n, int) and 0 < n <= len(src) else ""
             for n in board.review(b, br["seconds"] if not br["script"] else None): self.log("ملاحظة: " + n)
             self.tick("أكتب العناوين والوصف", .9); b["youtube"] = director.pack(b, br, src, self.log)
+        if stills.is_(br): b = stills.fit(b, br); br["kit"] == "photos" and stills.write(b, br, self.log); self.log("وزّعت الصور على المشاهد" if stills.pics(br) else "كتبت وصف كل صورة: ولّدها ثم ارفعها")
         board.number(b); s, t = channel.similarity(b, self.id)
         if (d := llm.spent()): self.log(f"كلفة Claude لهذه الكتابة: نحو {d:.3f} دولار")
         if s > .35: self.log(f"تنبيه: يشبه حلقة «{t}» بنسبة {s:.0%}")
@@ -164,7 +169,7 @@ class Job:
         self._make(); p = load(self.id); r = p.get("review") or {}
         if p["brief"]["draft"] or not r.get("team"): return
         first, fixed = len(r["items"]), 0
-        if config.settings()["learn"]["auto"] and not p["brief"].get("d3"):  # إصلاحات المدققين للرسم الكرتوني، لا للقطات الجاهزة
+        if config.settings()["learn"]["auto"] and not p["brief"].get("d3") and not stills.is_(p["brief"]):  # إصلاحات المدققين للرسم الكرتوني، لا للقطات الجاهزة
             try: fixed = self.improve(p)
             except (Stopped, InterruptedError): self.log("أوقفت التحسين؛ بقيت النسخة الأولى")
             except Exception as e: self.log(f"تعذّر التحسين، وبقيت النسخة الأولى: {e}"); print(config.redact(traceback.format_exc()))
@@ -225,7 +230,7 @@ class Job:
             with render.Stage(film, self.dir) as st:
                 st.shot(min(1, film["dur"] / 2)); steps = st.steps()
                 if st.errors: raise RuntimeError("خطأ في الرسم: " + st.errors[0])
-                shots = [] if seen or orig.get("previewed") or br.get("d3") else [st.shot(q["start"] + q["dur"] * .55) for q in film["scenes"][:-1]]
+                shots = [] if seen or orig.get("previewed") or br.get("d3") or orig.get("clean") else [st.shot(q["start"] + q["dur"] * .55) for q in film["scenes"][:-1]]
                 for x in st.warnings: self.log(x)
                 left = motion.audit(st.probe(), b) + letters.audit(st, film)
             if left and tries < 4:  # المدقق الرابع: يقيس ويصلح قبل أن يُرسم إطار واحد
@@ -329,7 +334,8 @@ class Job:
         self.paint(b, br, w); cr = {}; imgs = {}; keyed = bool((config.key("cloudflare") and config.key("cloudflare_account")) or config.key("pollinations") or config.key("huggingface") or conf["images"]["local_url"]); ref = None; mode = br["images"]
         for i, s in enumerate(S):
             self.tick(f"أجهّز الصور والمقاطع {i + 1}/{len(S)}", .15 + .15 * i / len(S)); m = inputs.get(s.get("media", "")) if s.get("media") else None
-            if m and m["kind"] == "image": shutil.copy(m["path"], w / f"img{i}.jpg"); imgs[i] = f"/p/work/img{i}.jpg"; s["type"] = "image" if s["type"] == "clip" else s["type"]
+            if m and m["kind"] == "image" and s["type"] in ("image", "product"): stills.dress(s, i, w, imgs)
+            elif m and m["kind"] == "image": shutil.copy(m["path"], w / f"img{i}.jpg"); imgs[i] = f"/p/work/img{i}.jpg"; s["type"] = "image" if s["type"] == "clip" else s["type"]
             elif m and m["kind"] == "video": self.clip(s, i, m["path"], s.get("media_start", 0), V, W, H, m)
             elif s["type"] in ("manim", "blender"):
                 if s.get("model"): self.log(f"مشهد {i + 1}: أبني المجسم وأصوره، وقد يأخذ بضع دقائق")

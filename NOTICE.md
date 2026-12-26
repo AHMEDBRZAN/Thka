@@ -47,3 +47,6 @@
 - **MIT:** الحمار من المكتبة نفسها.
 - **CC BY 4.0:** الثعلب من PixelMannen (المجسم) وtomkranis (الحركة) و@AsoboStudio و@scurest (التحويل). يُضاف ذكرهم تلقائياً إلى وصف الفيديو.
 `engine/beasts.js` و`tools/beasts` من كتابتنا.
+
+## skill-scout
+`.claude/skills/skill-scout` من alihadidai365-ops/skill-scout، رخصة MIT، حقوق علي حديد 2026. نُسخ كما هو.
