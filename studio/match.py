@@ -17,16 +17,37 @@ BEASTS = {"bear": "دب دبة دببة", "deer": "غزال غزالة غزلا�
           "donkey": "حمار حمير أتان", "pig": "خنزير خنازير", "turtle": "سلحفاة سلاحف", "frog": "ضفدع ضفدعة ضفادع", "snake": "أفعى أفاعي ثعبان ثعابين", "crocodile": "تمساح تماسيح", "whale": "حوت حيتان", "dolphin": "دلفين دلافين", "fish": "سمكة أسماك", "spider": "عنكبوت عناكب", "bat": "خفاش خفافيش وطواط", "crow": "غراب غربان", "dino": "ديناصور ديناصورات"}
 UNDRAWN = {norm(w) for w in "قرد قرود نحلة نحل فراشة فراشات بطة بومة زرافة عقرب".split()}  # لا رسم لها: لا نضع مكانها حيواناً آخر
 OPENS = re.compile(r"(انفتح|فُتح|فُتِح|يُفتح|ينفتح|انفتحت|فتح|فتحت|يفتح|تفتح)\s+(\S+\s+){0,1}(ال)?باب")
-def kinds(t):
-    """الحيوانات التي يسمّيها الكلام. «لم يرَ قط» نفي، وليست قطة."""
-    ws = words_of(t); return [k for k, w, _ in _has(ws, BEASTS) if not (k == "cat" and norm(w) == "قط" and re.search(r"(^|\s)(لم|لن|ما|لا)\s", t))]
+# كلمات لها معنيان: عقرب الساعة ليس حيواناً، و«جدي» والد أبي لا ماعز، و«جمال المكان» حُسن لا إبل، و«جمل قصيرة» كلام، و«دبّ الخوف» فعل
+_CLOCK = re.compile(r"(ساع(ة|ات|ت[يهك])|ثوان|ثاني|دقائق|دقيقة|الوقت|الزمن|منبه|ميناء)"); _STING = re.compile(r"(لدغ|لسع|سام|سمّ|سمه|ذيل|صحراء|رمال|جحر|زحف|يزحف|تحت (ال)?(حجر|صخر))")
+def beast_word(ws, j, story=""):
+    """هل الكلمة هنا حيوان فعلاً؟ يقرأ ما حولها، وللعقرب بقية القصة أيضاً."""
+    w = norm(ws[j]); b = re.sub(r"^(و|ف)?(بال|كال|لل|ال)", "", w) if re.match(r"^(و|ف)?(بال|كال|لل|ال)", w) else re.sub(r"^[وف](?=\w{3})", "", w); al = bool(re.match(r"^(و|ف)?(بال|كال|لل|ال)", w)); t = " ".join(ws); nx = norm(ws[j + 1]) if j + 1 < len(ws) else ""; pv = norm(ws[j - 1]) if j else ""
+    if pv in (norm("برج"), norm("مواليد")): return False
+    if b.startswith(norm("عقرب")): return bool(_STING.search(t)) or not (_CLOCK.search(t) or _CLOCK.search(story))
+    if b == norm("جدي"): return al or bool(re.search(r"(ماعز|معز|عنز|قطيع)", t)) or nx in (norm("صغير"), norm("أبيض"), norm("أسود"))
+    if b.startswith(norm("جمال")): return b == norm("جمال") and not (not al and nx.startswith("ال")) and bool(re.search(r"(قافل|قوافل|سنام|ناق|راع|رعاة|قطيع|بدو|ركب|رحال|جمل|تحمل|حمول)", t))
+    if b == norm("جمل"): return al or not re.search(r"(قصيرة|طويلة|مفيدة|كاملة|مكتوبة|كتب|يكتب|قرأ|يقرأ|عبار|كلمات|كلمة|سطر|أسطر)", t)
+    if b == norm("مهر") or b.startswith(norm("مهرها")): return not re.search(r"(عروس|زواج|يتزوج|تزوج|خطب|دفع|أبيها|أبوها|ذهب)", t)
+    if b == norm("دب"): return al or not (re.match(r"(ال)?(خوف|رعب|نوم|نعاس|حماس|نشاط|ذعر|حزن|ياس|فزع|خلاف|شك|قلق|حيا|دف)", nx) or nx == norm("في"))
+    if b == norm("نحل"): return not re.match(r"(جسم|جسد|وجه)", nx)
+    return not (pv.startswith(norm("اسمه")) or pv.startswith(norm("اسمها")) or pv in {norm(x) for x in "السيد الأستاذ العم الدكتور الشيخ صديقه صديقي أخوه أخي يدعى".split()} and not al)
+
+
+def kinds(t, names=()):
+    """الحيوانات التي يسمّيها الكلام. «لم يرَ قط» نفي، وليست قطة. names: أسماء بشر في القصة، مثل «فهد»."""
+    ws = words_of(t); out = []; K = {k: {norm(x) if norm(x) in WHOLE else stem(x) for x in v.split()} for k, v in BEASTS.items()}; neg = re.search(r"(^|\s)(لم|لن|ما|لا)\s", t)
+    for j, w in enumerate(ws):
+        if WOMAN.search(w) or norm(w) in names: continue
+        f = forms(w); k = next((k for k, v in K.items() if f & v), None)
+        if k and k not in out and not (k == "cat" and norm(w) == "قط" and neg) and beast_word(ws, j): out.append(k)
+    return out
 
 
 def animals(b):
     """الحيوان المذكور هو الذي يظهر: لا قطة مكان الديك. وما يعود في القصة ولم يضعه المخرج يُضاف."""
-    C, F, N = b["characters"], [], {}
+    C, F, N = b["characters"], [], {}; people_ = {norm(w) for c in C if c["look"].get("kind") == "human" for w in words_of(c["name"]) if not norm(w).startswith("ال")}
     for i, s in enumerate(b["scenes"]):
-        for k in kinds(s["narration"]): N.setdefault(k, []).append(i)
+        for k in kinds(s["narration"], people_): N.setdefault(k, []).append(i)
     for c in C:  # «الديك» ديك، لا رجل اسمه الديك
         k9 = kinds(" ".join(words_of(c["name"])[:1])); h9 = c["look"]
         if k9 and h9.get("kind") == "human" and re.match(r"^ال", norm(c["name"])) or k9 and h9.get("kind") in BEASTS and h9["kind"] not in k9 and k9[0] in N: h9["kind"] = k9[0]; h9.pop("color", None); F.append(f"«{c['name']}» رُسم حيواناً لا إنساناً")
@@ -103,7 +124,7 @@ def _has(ws, table, skip=()):
 
 def doer(ws, j):
     """من فعل الفعل؟ «ركض حصان» فاعله الحصان، فلا يركض البطل مكانه."""
-    w = ws[j + 1] if j + 1 < len(ws) else ""; f = forms(w) if w else set()
+    w = ws[j + 1] if j + 1 < len(ws) else ""; f = forms(w) if w and beast_word(ws, j + 1) else set()
     k = next((k for k, v in BEASTS.items() if f & {stem(x) for x in v.split()}), None)
     if not k and j and not re.match(r"[وف]", norm(ws[j])) and not (j > 1 and norm(ws[j - 2]) in {norm("على"), norm("فوق")}):  # «شاهد حصاناً يركض»: الفاعل قبل الفعل
         f = {x for y in (ws[j - 1], re.sub(r"(اً|ًا|ا)$", "", ws[j - 1])) for x in forms(y)}; k = next((k for k, v in BEASTS.items() if f & {stem(x) for x in v.split()}), None)
@@ -188,12 +209,13 @@ def mouths(L):
 def gaps(b):
     """ما قاله الراوي ولا يراه المشاهد. تُعرض على المخرج قبل الرسم."""
     out = []
+    story = " ".join([b.get("title") or "", *[s["narration"] for s in b["scenes"]]])
     if b.get("exact") is True: return out  # قصص المكتبة أُخرجت مشهداً مشهداً؛ ما غاب عن الصورة غاب عمداً
     for i, s in enumerate(b["scenes"], 1):
         if s["type"] not in ("story", "closeup"): continue
         miss = [w for n, w, _ in things(s) if n not in shown(s)]
         if miss: out.append(f"المشهد {i}: النص يذكر «{'» و«'.join(miss[:4])}» ولا يظهر في الصورة")
-        if bad := [w for w in words_of(s["narration"]) if re.sub(r"^(و|ف)?(بال|كال|لل|ال)?", "", norm(w)) in UNDRAWN]: out.append(f"المشهد {i}: لا رسم عندي لـ«{bad[0]}». اجعله مشهد image، أو غيّر الجملة إلى حيوان من القائمة، ولا تضع مكانه حيواناً آخر")
+        if bad := [w for ws in [words_of(s["narration"])] for j, w in enumerate(ws) if re.sub(r"^(و|ف)?(بال|كال|لل|ال)?", "", norm(w)) in UNDRAWN and beast_word(ws, j, story)]: out.append(f"المشهد {i}: لا رسم عندي لـ«{bad[0]}». اجعله مشهد image، أو غيّر الجملة إلى حيوان من القائمة، ولا تضع مكانه حيواناً آخر")
         if s["type"] == "story":
             no = [c for c in cast_in(s, b["characters"]) if c not in {a["id"] for a in s["actors"]}]
             if no: out.append(f"المشهد {i}: الشخصية {'، '.join(no)} مذكورة وغير موجودة")

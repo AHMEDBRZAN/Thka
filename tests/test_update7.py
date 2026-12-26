@@ -303,6 +303,7 @@ def test_system_learns_from_repeats_rejections_and_owner():
 @pytest.mark.parametrize("after,kept", [(0, "new"), (3, "old")])
 def test_self_improvement_keeps_the_better_version(monkeypatch, after, kept):
     from studio import pipeline as pl, review
+    monkeypatch.setattr(pl, "Q", type("Q", (), {"put": lambda s, x: None})())  # عامل خلفي بدأه اختبار سابق كان يلتقط هذا المشروع أحياناً
     b, _ = tales.build(tales.every()["dragon"], 0); board.number(b); p = pl.create({"topic": "x", "style": "stars", "aspect": "9:16", "seconds": 60, "voice": "none"}); pid = p["id"]; J = pl.Job(pid); sid = b["scenes"][2]["sid"]; N = []
     it = lambda k, **o: {"id": f"i{k}", "who": "motion", "scene": 3, "at": 1, "problem": f"الكاميرا قريبة أكثر من اللازم {k}", "fix": "أبعدها", "sev": "warn", "ops": [], "st": "open", **o}
     def fake(s):
