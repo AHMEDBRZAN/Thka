@@ -31,7 +31,7 @@ def _host_ok(h):
 def guard():
     if not _host_ok(request.host): return jsonify(error="عنوان غير مسموح"), 403
     if ACCESS["token"]:
-        if request.path in ("/login", "/login.css", "/font-bold", "/font-regular"):
+        if request.path in ("/login", "/login.css", "/login.js", "/font-bold", "/font-regular"):
             return None
         if not hmac.compare_digest(request.cookies.get("alf", "").encode(), ACCESS["token"].encode()):
             return (jsonify(error="سجّل الدخول"), 401) if request.path.startswith("/api/") else redirect("/login")
@@ -41,7 +41,7 @@ def guard():
 
 @app.after_request
 def headers(r):
-    r.headers["X-Content-Type-Options"] = "nosniff"; r.headers["Referrer-Policy"] = "no-referrer"
+    r.headers["X-Content-Type-Options"] = "nosniff"; r.headers["Referrer-Policy"] = "same-origin"  # no-referrer يجعل Origin فارغاً، فترفض بوابة Lightning أي إرسال
     r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"
     if request.path.startswith("/api/"): r.headers["Cache-Control"] = "no-store"
     return r
@@ -62,10 +62,12 @@ def login():
         now = time.time(); _fails[:] = [t for t in _fails if now - t < 60]
         if len(_fails) >= 8: return "محاولات كثيرة، انتظر دقيقة", 429
         if hmac.compare_digest(request.form.get("p", "").strip().encode(), ACCESS["token"].encode()):
-            r = redirect("/"); r.set_cookie("alf", ACCESS["token"], max_age=30 * 86400, httponly=True, samesite="Strict" if not request.headers.get("X-Forwarded-Proto") else "Lax", secure=request.headers.get("X-Forwarded-Proto") == "https"); return r
-        _fails.append(now); bad = '<p role="alert" style="color:#ff9a8a;margin:0 0 10px">كلمة الدخول غير صحيحة. انسخها كاملة من الطرفية: الحروف الكبيرة والصغيرة تختلف.</p>'
+            r = jsonify(ok=True) if request.headers.get("X-Alf") == "1" else redirect("/"); r.set_cookie("alf", ACCESS["token"], max_age=30 * 86400, httponly=True, samesite="Strict" if not request.headers.get("X-Forwarded-Proto") else "Lax", secure=request.headers.get("X-Forwarded-Proto") == "https"); return r
+        _fails.append(now)
+        if request.headers.get("X-Alf") == "1": return jsonify(error="كلمة الدخول غير صحيحة. الحروف الكبيرة والصغيرة تختلف."), 403
+        bad = '<p role="alert" style="color:#ff9a8a;margin:0 0 10px">كلمة الدخول غير صحيحة. انسخها كاملة من الطرفية: الحروف الكبيرة والصغيرة تختلف.</p>'
     else: bad = ""
-    return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الدخول</title><link rel="stylesheet" href="/login.css"><form class="login" method="post"><h1>استوديو ألف</h1><label for="p">كلمة الدخول</label><input id="p" name="p" type="password" autocomplete="current-password" autocapitalize="off" autofocus>' + bad + '<button class="btn main">دخول</button></form>'
+    return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الدخول</title><link rel="stylesheet" href="/login.css"><form class="login" method="post"><h1>استوديو ألف</h1><label for="p">كلمة الدخول</label><input id="p" name="p" type="password" autocomplete="current-password" autocapitalize="off" autofocus>' + bad + '<button class="btn main">دخول</button></form><script src="/login.js"></script>'
 
 
 @app.get("/")
@@ -76,7 +78,7 @@ def static_(f):
     if f in ("font-bold", "font-regular"):
         p = config.font_file("bold" in f); return send_file(p) if p else ("", 404)
     if re.fullmatch(r"styles/[a-z]{3,20}\.jpg", f): return send_file(WEB / f, max_age=86400) if (WEB / f).exists() else ("", 404)
-    if f not in ("app.css", "app.js", "login.css", "icon.png", "manifest.webmanifest"): return jsonify(error="غير موجود"), 404
+    if f not in ("app.css", "app.js", "login.css", "login.js", "icon.png", "manifest.webmanifest"): return jsonify(error="غير موجود"), 404
     return send_file((config.ROOT / "assets/channel/avatar.png") if f == "icon.png" else WEB / ("app.css" if f == "login.css" else f))
 
 
