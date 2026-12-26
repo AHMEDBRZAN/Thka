@@ -7,7 +7,7 @@ cd "$(dirname "$0")"; PORT=7860; mkdir -p data; PW=data/.password; LG=data/serve
 if [ ! -d "$HOME/.lightning_studio" ] && [ ! -d /teamspace ]; then [ -n "$ALF_SYS" ] || { [ -x .venv/bin/python ] || python3 -m venv .venv; export PATH="$PWD/.venv/bin:$PATH"; }; fi
 command -v python >/dev/null || python() { python3 "$@"; }
 alive() { [ -f "$PF" ] && kill -0 "$(cat "$PF")" 2>/dev/null && grep -qa studio "/proc/$(cat "$PF")/cmdline" 2>/dev/null; }
-show() { echo; echo "الاستوديو يعمل. الرابط: ${URL:-افتح Port viewer وأضف المنفذ $PORT}"; if [ -f "$OPEN" ]; then echo "بلا كلمة دخول. أبقِ المنفذ في Port viewer على: Owner of this Studio"; else echo "كلمة الدخول: $(cat "$PW")"; echo "لا ترسل الرابط مع كلمة الدخول لأحد."; fi; }
+show() { echo; echo "الاستوديو يعمل. الرابط: ${URL:-افتح Port viewer وأضف المنفذ $PORT}"; if [ -f "$OPEN" ]; then echo "بلا كلمة دخول. أبقِ المنفذ في Port viewer على: Owner of this Studio"; elif [ -n "$MINE" ]; then echo "كلمة الدخول: التي كتبتها أنت"; else echo "كلمة الدخول: $(cat "$PW")"; echo "لا ترسل الرابط مع كلمة الدخول لأحد."; fi; }
 link() { URL=$(python - "$PORT" 2>/dev/null <<'P' || true
 import sys
 from lightning_sdk import Studio
@@ -17,6 +17,11 @@ P
 OPEN=data/.open  # nopass = بلا كلمة دخول | pass = أرجعها
 [ "$1" = nopass ] && { touch "$OPEN"; set -- restart; }
 [ "$1" = pass ] && { rm -f "$OPEN" "$PW"; set -- restart; }
+if [ "$1" = setpass ]; then  # كلمة تختارها أنت، ولا تظهر وأنت تكتبها
+  read -rsp "اكتب كلمة الدخول الجديدة ثم Enter: " W; echo; W=$(printf %s "$W" | tr -d '\r\n ')
+  [ "${#W}" -ge 6 ] || { echo "قصيرة. ستة أحرف على الأقل"; exit 1; }
+  (umask 077; printf '%s\n' "$W" > "$PW"); unset W; rm -f "$OPEN"; MINE=1; set -- restart
+fi
 [ "$1" = stop ] && { alive && kill "$(cat "$PF")"; rm -f "$PF"; echo "توقف الاستوديو"; exit 0; }
 [ -s "$PW" ] || (umask 077; python -c 'import secrets; print(secrets.token_urlsafe(12))' > "$PW")
 if [ "$1" != restart ] && alive; then link; show; exit 0; fi
