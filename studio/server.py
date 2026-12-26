@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, config, council, director, film3d, inputs, learn, llm, memory, net, review, pipeline as pl, skills, stills, tales, voice, voices, audio, __version__, packs, playbook
+from . import board, books, cast, channel, codex, config, council, director, film3d, inputs, learn, llm, memory, moving, net, review, pipeline as pl, skills, stills, tales, voice, voices, audio, __version__, packs, playbook
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -81,7 +81,7 @@ def static_(f):
 
 @app.get("/api/state")
 def state():
-    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, d3={"chars": film3d.CHARS, "kits": film3d.KITS, "seconds": film3d.SECONDS, "stories": film3d.STORIES, "talk": bool(film3d.talk_set())}, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, d3={"chars": film3d.CHARS, "kits": film3d.KITS, "seconds": film3d.SECONDS, "stories": film3d.STORIES, "talk": bool(film3d.talk_set())}, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=codex.linked() or any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
 @app.get("/api/doctor")
 def doctor(): return jsonify(config.doctor())
 @app.post("/api/settings")
@@ -100,7 +100,21 @@ def set_settings():
     if isinstance(b.get("learn"), dict) and "auto" in b["learn"]: p["learn"] = {"auto": b["learn"]["auto"] is True}
     cl = b.get("claude") or {}
     if cl: p["llm"] = ({"claude": cl["when"]} if cl.get("when") in ("first", "review", "backup") else {}) | ({"claude_model": cl["model"]} if cl.get("model") in llm.CLAUDE else {})
+    cx = b.get("codex") or {}
+    if cx: p["llm"] = p.get("llm", {}) | ({"codex": cx["when"]} if cx.get("when") in ("first", "review", "backup", "off") else {}) | ({"codex_effort": cx["effort"]} if cx.get("effort") in codex.LEVEL else {})
     return jsonify(config.save_settings(p))
+@app.get("/api/codex")
+def cx_(): return jsonify(codex.status())
+@app.post("/api/codex/login")
+def cx_in(): return task("ربط ChatGPT", codex.login)
+@app.post("/api/codex/logout")
+def cx_out(): codex.logout(); return jsonify(codex.status())
+@app.post("/api/codex/test")
+def cx_test():
+    def go(log):
+        if not codex.linked(True): raise ApiError("الحساب غير مربوط بعد", fatal=True)
+        t = codex.ask("auto", "أجب بكلمة واحدة.", "قل: جاهز", False, (), 0, 90); net.COOL.ok("llm:codex"); net.COOL.ok("llm:codex:auto"); return t[:80]
+    return task("تجربة ChatGPT", go)
 @app.post("/api/keys")
 def keys(): config.save_keys(request.get_json() or {}); net.COOL.clear(); return jsonify(config.key_status())
 @app.post("/api/keys/test")
@@ -257,6 +271,19 @@ def pfile(i, f):
     return send_file(p, conditional=True, as_attachment="dl" in request.args, download_name=f"{t}{'' if f == 'video.mp4' else ' ' + p.stem}{p.suffix}") if p.exists() else (jsonify(error="غير موجود"), 404)
 
 
+@app.get("/api/moving")
+def mv(): return jsonify(list=moving.listing(), motions=moving.motions(), backs={k: v[0] for k, v in moving.BACKS.items()}, joints=moving.AR, bones=moving.BONES)
+@app.post("/api/moving")
+def mv_add():
+    m = inputs.get((request.get_json() or {}).get("file"))
+    if not m or m["kind"] != "image": raise ApiError("اختر صورة الرسمة أولاً", fatal=True)
+    return task("رسمة جديدة", lambda log: moving.add(m["path"], log))
+@app.post("/api/moving/<i>/make")
+def mv_make(i): b = request.get_json() or {}; moving.where(i); return task("تحريك الرسمة", lambda log: moving.make(i, b, log))
+@app.post("/api/moving/<i>/delete")
+def mv_del(i): moving.remove(i); return jsonify(ok=True)
+@app.get("/moving/<i>/<n>")
+def mv_file(i, n): f = moving.file(i, n); return send_file(f, conditional=True, as_attachment="dl" in request.args, download_name="رسمتي تتحرك.mp4" if n == "out.mp4" else n) if f else (jsonify(error="غير موجود"), 404)
 @app.get("/api/cast")
 def cast_(): return jsonify(cast=cast.listing(), ages=cast.AGES)
 @app.get("/cast/<i>/<n>")

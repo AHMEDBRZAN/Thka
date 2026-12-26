@@ -15,7 +15,7 @@ def family(m):
 
 def seats(images=False, skip=()):
     """الأعضاء المتاحون الآن، عضو واحد لكل عائلة أولاً، ثم البقية احتياطاً."""
-    on = set(llm.available()) - {"claude", "ollama"}; L = [tuple(x.split("|")) for x in config.settings()["llm"]["council"]]
+    on = set(llm.available()) - {"claude", "codex", "ollama"}; L = [tuple(x.split("|")) for x in config.settings()["llm"]["council"]]
     L = [(p, m) for p, m in L if p in on and llm.free_now(p, m) and (not images or SEES.search(m)) and family(m) not in skip]; first, rest, seen = [], [], set()
     for x in L: (rest if family(x[1]) in seen else first).append(x); seen.add(family(x[1]))
     return first + rest
@@ -28,12 +28,12 @@ def status(test=False, log=None):
         try: llm.deadline(35); llm.one(x[0], x[1], "أجب بكلمة واحدة.", "قل: جاهز", temp=0); net.COOL.ok(f"llm:{x[0]}:{x[1]}"); net.COOL.ok(f"llm:{x[0]}")
         except net.ApiError as e: llm.failed(x[0], x[1], e)
     if test:  # لا نختبر Claude المدفوع هنا
-        W = [threading.Thread(target=go, args=(x,), daemon=True) for x in T if x[0] != "claude"]
+        W = [threading.Thread(target=go, args=(x,), daemon=True) for x in T if x[0] not in ("claude", "codex")]
         for w in W: w.start()
         for w in W: w.join(60)
     for p, m in T:
         k = [f"llm:{p}:{m}", f"llm:{p}"]; until = max(net.COOL.until.get(x, 0) for x in k); up = llm.free_now(p, m)
-        out.append({"by": family(m) if p != "claude" else "Claude", "model": m, "via": p, "votes": f"{p}|{m}" in C and p != "claude", "ok": up, "why": "" if up else next((net.COOL.why[x] for x in k if x in net.COOL.why), "")[:140], "wait": 0 if up else round((until - time.time()) / 60)})
+        out.append({"by": "ChatGPT" if p == "codex" else family(m) if p != "claude" else "Claude", "model": m, "via": p, "votes": f"{p}|{m}" in C and p not in ("claude", "codex"), "ok": up, "why": "" if up else next((net.COOL.why[x] for x in k if x in net.COOL.why), "")[:140], "wait": 0 if up else round((until - time.time()) / 60)})
     return out
 
 

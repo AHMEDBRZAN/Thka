@@ -50,3 +50,9 @@
 
 ## skill-scout
 `.claude/skills/skill-scout` من alihadidai365-ops/skill-scout، رخصة MIT، حقوق علي حديد 2026. نُسخ كما هو.
+
+## Animated Drawings
+`studio/motions.json` زوايا حركة مستخرجة من ملفات BVH في [Animated Drawings](https://github.com/facebookresearch/AnimatedDrawings) لشركة Meta، رخصة MIT، ونص الرخصة في `studio/motions.LICENSE`. حركة القفز بالذراعين من مجموعة CMU وحركة الرقص من Rokoko كما وردتا في المستودع نفسه. الملف `studio/moving.py` من كتابتنا، ويتبع الفكرة نفسها بلا نماذجهم.
+
+## Codex
+`studio/codex.py` من كتابتنا، ويشغّل أداة Codex الرسمية من OpenAI. الأداة لا تأتي مع المستودع، وتُثبَّت عند الربط من npm.

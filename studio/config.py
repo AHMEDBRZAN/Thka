@@ -38,7 +38,7 @@ DEFAULTS = {
     "animals": {"real": True},  # الحيوانات المجسّمة بدل المرسومة باليد
     "hear": {"auto": True},  # يسمع كل جملة بعد تسجيلها ويعيد الكلمة المغلوطة قبل تركيب الفيديو
     "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
-    "llm": {"claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "requesty", "cloudflare", "sambanova", "openrouter", "pollinations", "huggingface", "ollama"], "ollama_url": "http://127.0.0.1:11434",
+    "llm": {"codex": "first", "codex_effort": "low", "codex_model": "auto", "claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "requesty", "cloudflare", "sambanova", "openrouter", "pollinations", "huggingface", "ollama"], "ollama_url": "http://127.0.0.1:11434",
             "models": {"gemini": "gemini-3.8-flash,gemini-3-flash-preview,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
                        "groq": "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b",
                        "cloudflare": "@cf/openai/gpt-oss-120b,@cf/google/gemma-4-26b-a4b-it,@cf/mistralai/mistral-small-3.1-24b-instruct,@cf/zai-org/glm-4.7-flash",
