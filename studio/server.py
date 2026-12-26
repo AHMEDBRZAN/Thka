@@ -61,10 +61,11 @@ def login():
     if request.method == "POST":
         now = time.time(); _fails[:] = [t for t in _fails if now - t < 60]
         if len(_fails) >= 8: return "محاولات كثيرة، انتظر دقيقة", 429
-        if hmac.compare_digest(request.form.get("p", "").encode(), ACCESS["token"].encode()):
+        if hmac.compare_digest(request.form.get("p", "").strip().encode(), ACCESS["token"].encode()):
             r = redirect("/"); r.set_cookie("alf", ACCESS["token"], max_age=30 * 86400, httponly=True, samesite="Strict" if not request.headers.get("X-Forwarded-Proto") else "Lax", secure=request.headers.get("X-Forwarded-Proto") == "https"); return r
-        _fails.append(now)
-    return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الدخول</title><link rel="stylesheet" href="/login.css"><form class="login" method="post"><h1>استوديو ألف</h1><label for="p">كلمة الدخول</label><input id="p" name="p" type="password" autocomplete="current-password" autofocus><button class="btn main">دخول</button></form>'
+        _fails.append(now); bad = '<p role="alert" style="color:#ff9a8a;margin:0 0 10px">كلمة الدخول غير صحيحة. انسخها كاملة من الطرفية: الحروف الكبيرة والصغيرة تختلف.</p>'
+    else: bad = ""
+    return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الدخول</title><link rel="stylesheet" href="/login.css"><form class="login" method="post"><h1>استوديو ألف</h1><label for="p">كلمة الدخول</label><input id="p" name="p" type="password" autocomplete="current-password" autocapitalize="off" autofocus>' + bad + '<button class="btn main">دخول</button></form>'
 
 
 @app.get("/")
