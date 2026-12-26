@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./data/keys.json)",
+      "Read(./data/.password)",
+      "Read(./data/codex_home/**)",
+      "Read(./data/claude_home/**)",
+      "Edit(./data/keys.json)",
+      "Bash(cat data/keys.json*)"
+    ]
+  }
+}
