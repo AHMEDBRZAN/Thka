@@ -94,6 +94,7 @@ def _openai(base, key, who, model, system, user, js, images, temp, extra=None):
     return t
 
 
+GEMINI = {"gemini-4-hydrogen": "Gemini 4 Hydrogen، الأحدث", "gemini-3.8-flash": "Gemini 3.8 Flash، سريع"}  # المجاني القوي اليوم للكتابة
 WEAK = re.compile(r"lite|20b|haiku|nano|llama")
 def deadline(sec): _DL.end = net.time.monotonic() + sec
 def free_now(p, model): return COOL.ready(f"llm:{p}:{model}") and COOL.ready(f"llm:{p}")
@@ -112,6 +113,7 @@ def line(order, s, light, images):
     out = []
     for p in order:
         names = [m.strip() for m in (s.get("claude_model", "") if p == "claude" else s.get("codex_model") or "auto" if p == "codex" else s.get("cc_model") or "sonnet" if p == "claudecode" else s["models"].get(p, "")).split(",") if m.strip()]
+        if p == "gemini" and not light and not images and s.get("gem_model") in GEMINI: names = list(dict.fromkeys([s["gem_model"], *names]))
         if p == "cloudflare" and images: names = VISION if all(m.startswith("image/") for m, _ in images) else []
         if p in SUBS and images and not all(m.startswith("image/") for m, _ in images): names = []
         if p == "zai" and images: names = ["glm-4.6v-flash"] if all(m.startswith("image/") for m, _ in images) else []
@@ -125,6 +127,7 @@ def line(order, s, light, images):
         """العقل الجاهز القوي أولاً، ثم الخفيف السريع، ثم OpenRouter المزدحم في الآخر. ومن تأخر قبل قليل يؤخَّر."""
         p, m = x; weak = bool(WEAK.search(m)); t = COOL.slow.get(f"{p}:{m}", 0)
         if p in SUBS: w = s.get("codex", "first") if p == "codex" else s.get("cc", "after"); b = bool(images) or light or w == "backup"; return (b, False, False, 2 * b, -3 if p == "claudecode" and w == "first" else -2 if p == "codex" else -1)  # للكتابة والتخطيط أولاً؛ الأسئلة الصغيرة لغيره حتى لا تنفد حصة الاشتراك
+        if p == "gemini" and s.get("gem") == "first" and not images and not light and not weak and net.time.time() - t >= 1800: return (False, False, False, 0, -9 + (m != s.get("gem_model")))
         return (p != "claude", net.time.time() - t < 1800, p in ("openrouter", "pollinations", "huggingface", "sambanova"), 0 if images else weak != light, pos[x])
     return sorted(out, key=rank)
 

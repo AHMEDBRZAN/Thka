@@ -37,3 +37,10 @@ def test_limit_and_expired_login(fake):
     assert e.value.status == 429 and e.value.daily; (fake / "err").write_text("Not logged in · Please run /login")
     with pytest.raises(ApiError) as e: cc.ask("sonnet", "s", "u", False, (), 0, 20)
     assert e.value.status == 401
+
+
+def test_gemini_card():
+    from studio import server
+    c = server.app.test_client(); H = {"X-Alf": "1"}; config.save_keys({"gemini": "gem-key-12345678"}); post = lambda **k: c.post("/api/settings", json={"gemini": k}, headers=H); L = lambda **k: llm.line(["codex", "claudecode", "gemini", "groq"], config.settings()["llm"], k.get("light", False), ())
+    assert [p for p, _ in L()][:3] == ["codex", "claudecode", "gemini"] and L()[2][1] == "gemini-4-hydrogen"; post(when="first", model="gemini-3.8-flash"); assert L()[0] == ("gemini", "gemini-3.8-flash") and "lite" in L(light=True)[0][1] or L(light=True)[0][0] != "codex"
+    j = c.get("/api/gemini", headers=H).get_json(); assert j["linked"] and j["when"] == "first" and "gem-key" not in str(j); post(when="after", model="gemini-4-hydrogen"); config.save_keys({"gemini": ""})

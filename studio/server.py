@@ -104,7 +104,17 @@ def set_settings():
     if cx: p["llm"] = p.get("llm", {}) | ({"codex": cx["when"]} if cx.get("when") in ("first", "review", "backup", "off") else {}) | ({"codex_effort": cx["effort"]} if cx.get("effort") in codex.LEVEL else {})
     cc = b.get("claudecode") or {}
     if cc: p["llm"] = p.get("llm", {}) | ({"cc": cc["when"]} if cc.get("when") in ("first", "after", "review", "backup", "off") else {}) | ({"cc_model": cc["model"]} if cc.get("model") in claudecode.MODELS else {})
+    gm = b.get("gemini") or {}
+    if gm: p["llm"] = p.get("llm", {}) | ({"gem": gm["when"]} if gm.get("when") in ("first", "after") else {}) | ({"gem_model": gm["model"]} if gm.get("model") in llm.GEMINI else {})
     return jsonify(config.save_settings(p))
+@app.get("/api/gemini")
+def gm_(): s = config.settings()["llm"]; return jsonify(linked=bool(config.key("gemini")), when=s["gem"], model=s["gem_model"], models=llm.GEMINI, why="" if llm.free_now("gemini", s["gem_model"]) else net.COOL.why.get("llm:gemini:" + s["gem_model"], ""))
+@app.post("/api/gemini/test")
+def gm_test():
+    def go(log):
+        if not config.key("gemini"): raise ApiError("أضف مفتاح Gemini أولاً", fatal=True)
+        m = config.settings()["llm"]["gem_model"]; llm.deadline(60); t = llm.one("gemini", m, "أجب بكلمة واحدة.", "قل: جاهز", temp=0); net.COOL.ok("llm:gemini:" + m); return t.strip()[:80]
+    return task("تجربة Gemini", go)
 @app.get("/api/claudecode")
 def cc_(): return jsonify(claudecode.status("fresh" in request.args))
 @app.post("/api/claudecode/logout")

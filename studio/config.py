@@ -38,8 +38,8 @@ DEFAULTS = {
     "animals": {"real": True},  # الحيوانات المجسّمة بدل المرسومة باليد
     "hear": {"auto": True},  # يسمع كل جملة بعد تسجيلها ويعيد الكلمة المغلوطة قبل تركيب الفيديو
     "learn": {"auto": True},  # جولة تحسين واحدة بلا طلب
-    "llm": {"codex": "first", "codex_effort": "low", "codex_model": "auto", "cc": "after", "cc_model": "sonnet", "claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "requesty", "cloudflare", "sambanova", "openrouter", "pollinations", "huggingface", "ollama"], "ollama_url": "http://127.0.0.1:11434",
-            "models": {"gemini": "gemini-3.8-flash,gemini-3-flash-preview,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
+    "llm": {"codex": "first", "codex_effort": "low", "codex_model": "auto", "gem": "after", "gem_model": "gemini-4-hydrogen", "cc": "after", "cc_model": "sonnet", "claude": "first", "claude_model": "claude-haiku-5-5", "order": ["gemini", "groq", "zai", "requesty", "cloudflare", "sambanova", "openrouter", "pollinations", "huggingface", "ollama"], "ollama_url": "http://127.0.0.1:11434",
+            "models": {"gemini": "gemini-3.8-flash,gemini-4-hydrogen,gemini-3-flash-preview,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
                        "groq": "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b",
                        "cloudflare": "@cf/openai/gpt-oss-120b,@cf/google/gemma-4-26b-a4b-it,@cf/mistralai/mistral-small-3.1-24b-instruct,@cf/zai-org/glm-4.7-flash",
                        "openrouter": "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3.5-lightning:free,openrouter/free", "zai": "glm-4.7-flash,glm-4.5-flash", "requesty": "nvidia/nemotron-3-ultra-550b-a55b,google/gemma-4-31b-it,nvidia/nemotron-3.5-lightning-30b-a3b", "sambanova": "gpt-oss-120b,Meta-Llama-3.3-70B-Instruct", "pollinations": "openai", "huggingface": "openai/gpt-oss-120b", "ollama": "qwen3:8b"},
