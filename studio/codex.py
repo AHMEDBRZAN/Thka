@@ -20,7 +20,8 @@ def _env():
     HOME().mkdir(parents=True, exist_ok=True)
     try: os.chmod(HOME(), 0o700)
     except OSError: pass
-    keep = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "TMPDIR", "SYSTEMROOT", "USERPROFILE", "APPDATA", "TEMP", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS")}; return {**keep, "CODEX_HOME": str(HOME()), "NO_COLOR": "1"}
+    return {**clean_env(), "CODEX_HOME": str(HOME()), "NO_COLOR": "1"}
+def clean_env(): return {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "TMPDIR", "SYSTEMROOT", "USERPROFILE", "APPDATA", "TEMP", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS")}
 def linked(fresh=False):
     """هل الحساب مربوط؟ نسأل الأداة نفسها مرة كل خمس دقائق."""
     b = binary()
@@ -82,6 +83,20 @@ def logout():
     (HOME() / "auth.json").unlink(missing_ok=True); _SEEN.update(at=0, ok=False)
 
 
+def run(cmd, data, env, cwd, wait, who):
+    """يشغّل أداة خارجية بمهلة، ويقتلها كاملة عند الإيقاف أو التأخر."""
+    try: p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, cwd=cwd, start_new_session=True)
+    except OSError as e: raise ApiError(f"{who}: تعذّر تشغيل الأداة ({e})", 404)
+    end = time.monotonic() + wait
+    try:
+        while True:
+            try: return p.communicate(data, timeout=1)[0]
+            except subprocess.TimeoutExpired:
+                data = None; net.cancelled()
+                if time.monotonic() > end: raise ApiError(f"{who}: لم يردّ خلال {int(wait)} ثانية")
+    except BaseException: _kill(p); p.wait(); raise
+
+
 def ask(model, system, user, js, images, temp, wait=150):
     """سؤال واحد ← جواب نصي. يعمل في مجلد فارغ مؤقت وبصلاحية القراءة فقط."""
     s = config.settings()["llm"]
@@ -92,16 +107,7 @@ def ask(model, system, user, js, images, temp, wait=150):
             f = d / f"{n}.{'png' if 'png' in m else 'jpg'}"; f.write_bytes(b); pics += ["-i", str(f)]
         cmd = [binary(), "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--no-subagents", "-s", "read-only", "--web-search", "disabled", "--effort", s.get("codex_effort", "low") if s.get("codex_effort") in LEVEL else "low", "--color", "never", "-C", str(d), "-o", str(out), *[x for f in OFF for x in ("--disable", f)], *(["-m", model] if model not in ("", "auto") else []), *pics, "-"]
         q = system + "\n\nأجب مباشرة من معرفتك ومما في هذه الرسالة. لا تستعمل أدوات ولا تقرأ ملفات ولا تكتب كوداً." + ("\nأعد JSON صالحاً فقط، بلا أي كلام قبله أو بعده." if js else "") + "\n\n=====\n\n" + user
-        try: p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=_env(), cwd=d, start_new_session=True)
-        except OSError as e: raise ApiError(f"ChatGPT: تعذّر تشغيل Codex ({e})", 404)
-        end = time.monotonic() + wait; said = b""; first = q.encode("utf8")
-        try:
-            while True:
-                try: said, _ = p.communicate(first, timeout=1); break
-                except subprocess.TimeoutExpired:
-                    first = None; net.cancelled()
-                    if time.monotonic() > end: raise ApiError(f"ChatGPT: لم يردّ خلال {int(wait)} ثانية")
-        except BaseException: _kill(p); p.wait(); raise
+        said = run(cmd, q.encode("utf8"), _env(), d, wait, "ChatGPT")
         t = out.read_text("utf8").strip() if out.exists() else ""
         if t: return t
         e = " ".join(said.decode("utf8", "ignore").split())

@@ -56,3 +56,6 @@
 
 ## Codex
 `studio/codex.py` من كتابتنا، ويشغّل أداة Codex الرسمية من OpenAI. الأداة لا تأتي مع المستودع، وتُثبَّت عند الربط من npm.
+
+## Claude Code
+`studio/claudecode.py` من كتابتنا، ويشغّل Claude Code الرسمي من Anthropic كما هو باشتراك صاحب الجهاز نفسه. الأداة لا تأتي مع المستودع، وتُثبَّت من npm عند تشغيل `tools/claude-login.sh`.

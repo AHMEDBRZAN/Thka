@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
 from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, codex, config, council, director, film3d, inputs, learn, llm, memory, moving, net, review, pipeline as pl, skills, stills, tales, voice, voices, audio, __version__, packs, playbook
+from . import board, books, cast, channel, claudecode, codex, config, council, director, film3d, inputs, learn, llm, memory, moving, net, review, pipeline as pl, skills, stills, tales, voice, voices, audio, __version__, packs, playbook
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -81,7 +81,7 @@ def static_(f):
 
 @app.get("/api/state")
 def state():
-    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, d3={"chars": film3d.CHARS, "kits": film3d.KITS, "seconds": film3d.SECONDS, "stories": film3d.STORIES, "talk": bool(film3d.talk_set())}, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=codex.linked() or any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, d3={"chars": film3d.CHARS, "kits": film3d.KITS, "seconds": film3d.SECONDS, "stories": film3d.STORIES, "talk": bool(film3d.talk_set())}, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=codex.linked() or claudecode.linked() or any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
 @app.get("/api/doctor")
 def doctor(): return jsonify(config.doctor())
 @app.post("/api/settings")
@@ -102,7 +102,19 @@ def set_settings():
     if cl: p["llm"] = ({"claude": cl["when"]} if cl.get("when") in ("first", "review", "backup") else {}) | ({"claude_model": cl["model"]} if cl.get("model") in llm.CLAUDE else {})
     cx = b.get("codex") or {}
     if cx: p["llm"] = p.get("llm", {}) | ({"codex": cx["when"]} if cx.get("when") in ("first", "review", "backup", "off") else {}) | ({"codex_effort": cx["effort"]} if cx.get("effort") in codex.LEVEL else {})
+    cc = b.get("claudecode") or {}
+    if cc: p["llm"] = p.get("llm", {}) | ({"cc": cc["when"]} if cc.get("when") in ("first", "after", "review", "backup", "off") else {}) | ({"cc_model": cc["model"]} if cc.get("model") in claudecode.MODELS else {})
     return jsonify(config.save_settings(p))
+@app.get("/api/claudecode")
+def cc_(): return jsonify(claudecode.status("fresh" in request.args))
+@app.post("/api/claudecode/logout")
+def cc_out(): claudecode.logout(); return jsonify(claudecode.status())
+@app.post("/api/claudecode/test")
+def cc_test():
+    def go(log):
+        if not claudecode.linked(True): raise ApiError("الحساب غير مربوط بعد", fatal=True)
+        m = config.settings()["llm"].get("cc_model", "sonnet"); t = claudecode.ask(m, "أجب بكلمة واحدة.", "قل: جاهز", False, (), 0, 90); net.COOL.ok("llm:claudecode"); net.COOL.ok("llm:claudecode:" + m); return t[:80]
+    return task("تجربة Claude", go)
 @app.get("/api/codex")
 def cx_(): return jsonify(codex.status())
 @app.post("/api/codex/login")
