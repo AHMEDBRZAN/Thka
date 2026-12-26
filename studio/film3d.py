@@ -116,6 +116,13 @@ def speak(say, words, secs, fps=24):
 
 
 GEST = {"full": ("open", "heart"), "near": ("heart", "open"), "deep": ("hush", "heart"), "bye": ("open", "heart")}
+REST = 55  # أقل ما بين رمشتين بالإطارات: رمشتان في ثانية تبدوان خللاً
+@functools.lru_cache(1)
+def awake():
+    """إطارات السكون التي يرمش فيها ← نظيرها بعين مفتوحة."""
+    return {int(k): v for k, v in json.loads((TALK / "box.json").read_text()).get("awake", {}).items()}
+
+
 def acts(name, n, seed=0):
     """ترتيب المقاطع ليملأ n إطاراً بالضبط: إيماءة ثم سكون، والسكون يطول أو يقصر قليلاً. يعيد رقم الصورة لكل إطار، ويبدأ وينتهي بالسكون نفسه."""
     G = talk_set()[0]; idle = G["idle1"][1]; size = lambda k: G[k][1]; P, used = [], 0
@@ -130,13 +137,21 @@ def acts(name, n, seed=0):
     for g, k in zip(gaps, P + [None]):
         for _ in range(g): t = round(rest * (done + 1) / m) - round(rest * done / m); play("idle1" if c % 2 == 0 else "idle2", t); done += 1; c += 1
         if k: play(k, size(k))
+    A = awake(); shut = [i for i in range(1, n) if out[i] - G["open"][0] in range(9, 11) or out[i] - G["heart"][0] in range(9, 11) or out[i] - G["hush"][0] in range(11, 13)]; i = 0
+    while i < n:  # رمشة السكون تُحذف إن قاربتها رمشة أخرى
+        if out[i] not in A: i += 1; continue
+        j = i
+        while j < n and out[j] in A: j += 1
+        if any(abs(q - (i + j) // 2) < REST for q in shut): out[i:j] = [A[x] for x in out[i:j]]
+        else: shut.append((i + j) // 2)
+        i = j
     return out
 
 
 @functools.lru_cache(12)
 def face(f, k):
     """إطار الجسم وفوقه مربع الفم: يُضبط مكانه على البكسل ثم تُنعّم حوافه."""
-    _, X, d = talk_set(); b = Image.open(d / f"b_{f:03}.jpg").convert("RGB"); p = TALK / f"m_{f:03}_{k}.jpg"
+    _, X, d = talk_set(); b = Image.open(d / f"b_{f:03}.jpg").convert("RGB"); p = TALK / f"m_{ {v: a for a, v in awake().items()}.get(f, f):03}_{k}.jpg"
     if not k or not p.is_file(): return b
     m = Image.open(p).convert("RGB"); w, h = m.size; x, y = X[f][:2]; B, M = np.asarray(b, np.int16), np.asarray(m, np.int16); e = max(3, w // 12); ring = np.ones((h, w), bool); ring[e:-e, e:-e] = False
     far = lambda q: np.abs(B[y + q[1]:y + q[1] + h, x + q[0]:x + q[0] + w] - M)[ring].mean() + .02 * (abs(q[0]) + abs(q[1]))
@@ -155,7 +170,10 @@ def lens(name, u, secs, asp, into=False, out=False, a=None):
     return .5, y, h, FULL * (e(min(1, max(0, 1 - (secs - u) / D))) if into else e(max(0, 1 - u / D)) if out else 0)
 
 
-FULL = .83  # عندها يملأ الضوء الشاشة بالضبط: لا تبقى الشاشة فارغة بعدها
+FULL = .42  # الضوء يغمر الكتاب ولا يملأ الشاشة: من داخله يفتح المحرك القصة (portal في engine/film.js)، فلا شاشة فارغة أبداً
+def gate(name, last, size):
+    """موضع الكتاب على الشاشة في آخر اللقطة أو أولها، بنسبة من العرض والارتفاع."""
+    _, y, h, _ = lens(name, 1 if last else 0, 1, size[0] / size[1]); return round(BOOK[0], 3), round((BOOK[1] - y + h / 2) / h, 3)
 def glow(z, g, cx, cy):
     """ضوء دافئ يكبر من الكتاب حتى يملأ الشاشة."""
     W, H = z.size; w, h = max(8, W // 8), max(8, H // 8); Y, X = np.mgrid[:h, :w]; r = np.hypot((X + .5) * 8 - cx, (Y + .5) * 8 - cy) / math.hypot(max(cx, W - cx), max(cy, H - cy)); R = 1.9 * g; a = np.clip((R - r) / .55, 0, 1); a = a * a * (3 - 2 * a)
@@ -198,10 +216,13 @@ def front(b, V, w, clip, size, log=lambda m: None):
     """يضع الراوي في مشاهد tell قبل رسم أي صورة."""
     P = faces(b["scenes"])
     if P and not talk_set(): log("إطارات الراوي غير موجودة؛ رُسمت مشاهده بالكود"); return 0
+    for s in b["scenes"]: s.pop("portal", None)
     for i, (k, a, z) in P.items():
-        h = ZOOM[P[i - 1][0]][1] if i - 1 in P and not z else None; s = b["scenes"][i]; T = V[i].get("words") or []; secs = round(max(V[i]["dur"] + (1.35 if a else 1.0), s.get("hold") or 0, 2.6), 1); f = w / f"tell3_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs, a, z, size, h]).encode()):08x}.mp4"
+        h = ZOOM[P[i - 1][0]][1] if i - 1 in P and not z else None; s = b["scenes"][i]; T = V[i].get("words") or []; secs = round(max(V[i]["dur"] + (1.35 if a else 1.0), s.get("hold") or 0, 2.6), 1); f = w / f"tell4_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs, a, z, size, h]).encode()):08x}.mp4"
         if not f.exists(): tell(k, secs, s.get("narration"), T, f, size, i, a, z, a=h)
-        clip(s, i, f)
+        s["hold"] = secs; clip(s, i, f)  # المقطع كاملاً: كان يُقص آخره فيضيع الضوء
+        t = b["scenes"][i + 1] if a and i + 1 < len(b["scenes"]) else s if z and i else None
+        if t is not None and (t is s or not t.get("tell")): t["portal"] = {"k": "in" if a else "out", **dict(zip("xy", gate(k, a, size)))}; t["transition"] = "fade"
     return len(P)
 
 
@@ -212,7 +233,7 @@ def dress(b, V, w, clip, log=lambda m: None):
     for i, k in P.items():
         secs = round(max(V[i]["dur"] + 1.2, b["scenes"][i].get("hold") or 0, 3), 1); s = b["scenes"][i]; T = V[i].get("words") or []
         h = ZOOM[TALKS[P[i - 1]]][1] if P.get(i - 1) in TALKS else None
-        f = w / (f"d3_v3_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs, h]).encode()):08x}.mp4" if k in TALKS else f"d3_{k}_{secs}.mp4")
+        f = w / (f"d3_v4_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs, h]).encode()):08x}.mp4" if k in TALKS else f"d3_{k}_{secs}.mp4")
         if not f.exists(): tell(TALKS[k], secs, s.get("narration"), T, f, (1080, 1920), i, a=h) if k in TALKS else build(k, secs, f)
         clip(s, i, f)
     return len(P)

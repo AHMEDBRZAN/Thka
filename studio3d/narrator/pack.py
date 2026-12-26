@@ -1,4 +1,4 @@
-"""يجمع رسم act.py في مجلد العرض: python pack.py /tmp/tell ../show/narrator
+"""يجمع رسم act.py في مجلد العرض: act.eyes("/tmp/tell", "/tmp/tell4") ثم python pack.py /tmp/tell4 ../show/narrator
 السكون والثبات مرسومان إطاراً لكل نبضتين، فيُحسب الوضع الأوسط من حركة كل بكسل بين الجارين. يحتاج opencv على جهاز الصنع وحده، لا في الاستوديو."""
 import json, pathlib, shutil, subprocess, sys
 import cv2, numpy as np
@@ -30,6 +30,9 @@ for k, first in act.starts().items():
             a, b = at[t - 1], at.get(t + 1, 1); ff.stdin.write(mid(rd(src / f"b_{a:03}.jpg"), rd(src / f"b_{b:03}.jpg")).tobytes()); q = [(u + v) // 2 for u, v in zip(box[str(a)][:2], box[str(b)][:2])]; x, y = q; w0, h0 = box[str(a)][2] - box[str(a)][0], box[str(a)][3] - box[str(a)][1]; boxes.append([x, y, x + w0, y + h0]); X0, Y0, X1, Y1 = x - 60, y - 60, x + w0 + 60, y + h0 + 60
             for s in act.SAY: wr(out / f"m_{N:03}_{s}.jpg", mid(whole(a, s)[Y0:Y1, X0:X1].copy(), whole(b, s)[Y0:Y1, X0:X1].copy())[60:-60, 60:-60])
         N += 1
+awake = {}
+for n in act.AWAKE:  # السكون بعين مفتوحة: الفم نفسه، والجسم من a_
+    t = act.EXTRA[n][1] if n in act.EXTRA else act.ticks("idle1")[n - 1]; awake[t] = N; boxes.append(boxes[t]); ff.stdin.write(rd(src / f"a_{n:03}.jpg").tobytes()); N += 1
 ff.stdin.close(); assert ff.wait() == 0
-(out / "box.json").write_text(json.dumps({"segs": segs, "box": boxes}))
+(out / "box.json").write_text(json.dumps({"segs": segs, "box": boxes, "awake": awake}))
 wr(out / "tall.jpg", rd(src / "b_001.jpg")); shutil.copy(src / "wide.jpg", out / "wide.jpg"); print(N, segs)

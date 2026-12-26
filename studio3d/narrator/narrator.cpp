@@ -71,8 +71,8 @@ static bool strand(V p,V&t,V&b,F&v,F&u,F&id){V q=(p-G0)/GS;int X=q.x,Y=q.y,Z=q.z
 static inline F mouth2(V p,F w,F u,F d){F x=p.x,y=p.y-P[MC]*(p.x*p.x-w*w*.35f)*2.2f;if(max(u,d)<.012f){F ax=fabsf(x);return ax>=w?sqrtf((ax-w)*(ax-w)+y*y):fabsf(y)-.006f*(1-x*x/(w*w));}F ax=fabsf(x),ay=fabsf(y);F q=ax*ax/(w*w);F h=y>0?u:d;if(q<1)h=mix(h,(u+d)*.5f,expf(-y*y*5200)*ss(.35f,1.f,ax/w)*ss(1.f,.85f,ax/w));F a=w,b=h,tx=.707f,ty=.707f;for(int k=0;k<4;k++){F ex=(a*a-b*b)*tx*tx*tx/a,ey=(b*b-a*a)*ty*ty*ty/b,rx=a*tx-ex,ry=b*ty-ey,qx=ax-ex,qy=ay-ey,r=sqrtf(rx*rx+ry*ry),z=sqrtf(qx*qx+qy*qy)+1e-6f;tx=cl((qx*r/z+ex)/a);ty=cl((qy*r/z+ey)/b);F t=sqrtf(tx*tx+ty*ty)+1e-6f;tx/=t;ty/=t;}F D=sqrtf((ax-a*tx)*(ax-a*tx)+(ay-b*ty)*(ay-b*ty));return q+y*y/(h*h)<1?-D:D;}
 struct Hit{F d;int m;};static inline void put(Hit&h,F d,int m){if(d<h.d){h.d=d;h.m=m;}}
 static const V MO(.0f,-.455f,.80f);
-static F faceb(V p){F ax=fabsf(p.x);V q(ax,p.y,p.z);F d=skull(p);d=smin(d,ell(q-V(.40f,-.30f,.30f),V(.50f,.46f,.52f)),.34f);d=smin(d,ell(p-V(0,-.50f,.34f),V(.50f,.40f,.52f)),.30f);d=smin(d,ell(p-V(0,-.735f,.50f),V(.215f,.17f,.22f)),.22f);
- d=smax(d,-ell(q-V(.37f,.07f,1.02f),V(.33f,.25f,.24f)),.24f);d=smin(d,ell(q-V(.36f,.40f,.70f),V(.32f,.10f,.16f)),.16f);
+static F faceb(V p){F ax=sqrtf(p.x*p.x+.0012f);V q(ax,p.y,p.z);F d=skull(p);d=smin(d,ell(q-V(.40f,-.30f,.30f),V(.50f,.46f,.52f)),.34f);d=smin(d,ell(p-V(0,-.50f,.34f),V(.50f,.40f,.52f)),.30f);d=smin(d,ell(p-V(0,-.735f,.50f),V(.215f,.17f,.22f)),.22f);
+ d=smax(d,-ell(q-V(.37f,.07f,1.02f),V(.33f,.25f,.24f)),.24f);d=smin(d,ell(q-V(.34f,.42f,.64f),V(.36f,.17f,.19f)),.26f);
  F nz=cap(p,V(0,.10f,.86f),V(0,-.145f,1.02f),.062f,.098f);nz=smin(nz,len(p-V(0,-.158f,1.055f))-.098f,.07f);nz=smin(nz,len(q-V(.088f,-.185f,.965f))-.062f,.06f);d=smin(d,nz,.12f);d=smax(d,-(ell(q-V(.050f,-.245f,1.02f),V(.032f,.026f,.050f))),.03f);
  d=smax(d,-cap(p,V(0,-.265f,1.03f),V(0,-.325f,1.0f),.022f,.026f),.05f);
  // انتفاخ الخد مع الابتسامة

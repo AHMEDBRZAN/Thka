@@ -120,9 +120,22 @@ def main(out, frames, S=4):
         box = json.loads(BOX.read_text()) if BOX.exists() else {}; box[str(n)] = list(b); BOX.write_text(json.dumps(box)); print(n, flush=True)
 
 
-def mouth_at(p):
+AWAKE = [n for n in [*range(1, sum(SEGS["idle1"]) + 1), *EXTRA] if pose(n)["LID"] < .92]  # السكون الأول بلا رمشة: يُستعمل حين تكون الرمشة قريبة
+def eyes(src, out, frames=None, S=2):
+    """يعيد رسم منطقة العينين وحدها فوق إطارات مرسومة (تعديل الجفن أو الحاجب لا يستحق رسم الجسم كله)، ويصنع نسخة a_ المفتوحة العين."""
+    src, out = pathlib.Path(src), pathlib.Path(out); out.mkdir(parents=True, exist_ok=True); BG = room(); X = (WIDE - W) // 2
+    for n in frames or range(1, LAST + len(EXTRA) + 1):
+        for k in ("b", "a") if n in AWAKE else ("b",):
+            if (out / f"{k}_{n:03}.jpg").exists(): continue
+            p = pose(n); p["LID"] = .93 if k == "a" else p["LID"]; c = mouth_at(p, (0, .22, .90)); x0, y0 = max(0, c[0] - 280), c[1] - 165; w, h = min(W, c[0] + 280) - x0, 270; a = draw([(p, (x0, y0, x0 + w, y0 + h), W)], S)[0]
+            m = Image.new("L", (w, h)); ImageDraw.Draw(m).rectangle((12, 12, w - 13, h - 13), fill=255); b = Image.open(src / f"b_{n:03}.jpg").convert("RGB")
+            b.paste(tone(a[..., :3] + (1 - a[..., 3:]) * BG[y0:y0 + h, X + x0:X + x0 + w] + halo(p)[y0:y0 + h, X + x0:X + x0 + w]), (x0, y0), m.filter(ImageFilter.GaussianBlur(5))); b.save(out / f"{k}_{n:03}.jpg", quality=93)
+        print(n, flush=True)
+
+
+def mouth_at(p, at=(0, -.47, .95)):
     """موضع الفم على الشاشة: يكرر حساب الرأس والكاميرا في narrator.cpp."""
-    a, b, c, d, e, f = (g(p[k]) for k in ("YAW", "PIT", "ROL") for g in (math.cos, math.sin)); x, y, z = 0, -.47 + .98, .95 + .12
+    a, b, c, d, e, f = (g(p[k]) for k in ("YAW", "PIT", "ROL") for g in (math.cos, math.sin)); x, y, z = at[0], at[1] + .98, at[2] + .12
     x, y = x * e - y * f, x * f + y * e; y, z = y * c - z * d, y * d + z * c; x, z = x * a + z * b, -x * b + z * a; B = np.array([p["TW"] * .12, p["BREATH"] * .018 - p["LEAN"] * .05, p["LEAN"] * .42]) * 1.35
     q = np.array([x, y - .98, z - .12]) + B - np.array([0, 1.15, 11.4]); F = np.array([0, -2.08, -11.25]); F /= np.linalg.norm(F); R = np.cross(F, [0, 1, 0]); R /= np.linalg.norm(R); U = np.cross(R, F); k = 3.62 / (q @ F); return round((q @ R * k * H + W) / 2), round((H - q @ U * k * H) / 2)
 
