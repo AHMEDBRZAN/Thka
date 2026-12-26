@@ -1,7 +1,7 @@
 """عقل ChatGPT عن طريق Codex، الأداة الرسمية من OpenAI. يعمل باشتراك صاحب القناة نفسه بلا مفتاح API.
 الدخول يتم في صفحة OpenAI برمز مؤقت: لا كلمة سر تمر من هنا. وملف الدخول يبقى في data ولا يُرفع إلى GitHub."""
 from __future__ import annotations
-import os, pathlib, re, shutil, signal, subprocess, tempfile, threading, time
+import base64, hashlib, os, pathlib, platform, re, shutil, signal, subprocess, tarfile, tempfile, threading, time
 from . import config, net
 from .net import ApiError
 
@@ -13,8 +13,17 @@ LEVEL = {"low": "سريع", "medium": "متوسط", "high": "عميق وبطيء
 _LOCK = threading.Lock(); _IN = {}; _SEEN = {"at": 0, "ok": False}
 
 
+def native():
+    """برنامج Codex نفسه، بلا Node: يوجد داخل حزمته. فإن شُغّل الاستوديو بلا node في مساره بقي الربط يعمل."""
+    x = "codex.exe" if os.name == "nt" else "codex"
+    L = [f for r in (BOX() / "native", BOX() / "node_modules" / "@openai") if r.is_dir() for f in r.glob(f"**/vendor/*/*/{x}") if f.is_file()]
+    if not L: return None
+    f = L[0]
+    if os.name != "nt" and not os.access(f, os.X_OK): f.chmod(0o755)
+    return str(f)
 def binary():
-    p = BOX() / "node_modules" / ".bin" / ("codex.cmd" if os.name == "nt" else "codex"); return str(p) if p.exists() else shutil.which("codex")
+    if n := native(): return n
+    p = BOX() / "node_modules" / ".bin" / ("codex.cmd" if os.name == "nt" else "codex"); return str(p) if p.exists() and shutil.which("node") else shutil.which("codex")
 def _env():
     """بيئة نظيفة: مفاتيح الاستوديو لا تصل إلى Codex."""
     HOME().mkdir(parents=True, exist_ok=True)
@@ -37,14 +46,33 @@ def status():
     return {"ready": bool(binary()), "linked": linked(), "when": s.get("codex", "first"), "effort": s.get("codex_effort", "low"), "url": j.get("url", ""), "code": j.get("code", ""), "why": net.COOL.why.get("llm:codex", "") if not net.COOL.ready("llm:codex") else ""}
 
 
+REG = "https://registry.npmjs.org/@openai/codex/"
+def fetch(log=print):
+    """ينزّل برنامج Codex الرسمي من سجل npm مباشرة، ويطابق بصمته، بلا Node ولا npm."""
+    o = {"Linux": "linux", "Darwin": "darwin", "Windows": "win32"}.get(platform.system()); c = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine().lower())
+    if not o or not c: raise ApiError("هذا الجهاز لا تدعمه أداة OpenAI", fatal=True)
+    import requests
+    try:
+        v = requests.get(REG + "latest", timeout=30).json()["version"]; d = requests.get(REG + f"{v}-{o}-{c}", timeout=30).json()["dist"]
+        if not d["tarball"].startswith("https://registry.npmjs.org/"): raise ValueError("عنوان غير متوقع")
+        box = BOX() / "native"; tmp = BOX() / "native.part"; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True); h = hashlib.sha512()
+        with requests.get(d["tarball"], stream=True, timeout=60) as r, open(tmp / "p.tgz", "wb") as f:
+            r.raise_for_status()
+            for q in r.iter_content(1 << 20): f.write(q); h.update(q)
+        if "sha512-" + base64.b64encode(h.digest()).decode() not in d["integrity"].split(): raise ValueError("البصمة لا تطابق، فلم أستعمله")
+        with tarfile.open(tmp / "p.tgz") as t: t.extractall(tmp, filter="data") if hasattr(tarfile, "data_filter") else t.extractall(tmp, [m for m in t.getmembers() if m.isfile() and not m.name.startswith("/") and ".." not in m.name.split("/")])
+        (tmp / "p.tgz").unlink(); shutil.rmtree(box, ignore_errors=True); tmp.rename(box)
+    except (requests.RequestException, ValueError, KeyError, OSError, tarfile.TarError) as e: raise ApiError(f"تعذّر تنزيل أداة OpenAI: {str(e)[:160]}", fatal=True)
+
+
 def install(log=print):
     if binary(): return
-    npm = shutil.which("npm")
-    if not npm: raise ApiError("يحتاج Node.js. في Codespaces موجود جاهزاً، وعلى جهازك ثبّته من nodejs.org", fatal=True)
-    log("أثبّت Codex من OpenAI، دقيقة تقريباً"); BOX().mkdir(parents=True, exist_ok=True)
-    try: r = subprocess.run([npm, "install", "--silent", "--no-fund", "--no-audit", "--prefix", str(BOX()), "@openai/codex"], capture_output=True, text=True, timeout=600)
-    except subprocess.TimeoutExpired: raise ApiError("انتهت مهلة التثبيت. جرّب مرة ثانية", fatal=True)
-    if r.returncode or not binary(): raise ApiError("تعذّر تثبيت Codex: " + (r.stderr or r.stdout)[-160:], fatal=True)
+    log("أثبّت Codex من OpenAI، دقيقة تقريباً"); BOX().mkdir(parents=True, exist_ok=True); npm = shutil.which("npm") if shutil.which("node") else None
+    if npm:
+        try: subprocess.run([npm, "install", "--silent", "--no-fund", "--no-audit", "--prefix", str(BOX()), "@openai/codex"], capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired): pass
+    if not binary(): fetch(log)
+    if not binary(): raise ApiError("نزلت أداة OpenAI لكنها غير مكتملة. جرّب مرة ثانية", fatal=True)
 
 
 def login(log=print):
@@ -67,6 +95,7 @@ def login(log=print):
         if p.poll() is not None: break
         time.sleep(.25)
     said = " ".join(_IN["out"].split())[-200:]; stop()
+    if re.search(r"(?i)no such file|not found|cannot execute|exec format|missing optional", said): raise ApiError(f"أداة OpenAI لم تعمل على جهاز الاستوديو، والمشكلة ليست من حسابك ({said})", fatal=True)
     raise ApiError("OpenAI لم تعطِ رمزاً. افتح ChatGPT ← الإعدادات ← الأمان، وفعّل الدخول برمز الجهاز لـ Codex، ثم جرّب مرة ثانية" + (f" ({said})" if said else ""), fatal=True)
 
 

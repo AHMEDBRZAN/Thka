@@ -148,19 +148,21 @@ def face(f, k):
 def room(): return Image.open(TALK / "wide.jpg").convert("RGB")
 BOOK = (.5, .885)  # وسط الكتاب المفتوح داخل الإطار الطولي: منه يخرج الضوء الذي ينقلنا إلى القصة ويرجعنا منها
 SAFE = (.115, .955)  # من أعلى الشعر إلى أسفل الكتاب: لا تقصّه الكاميرا أبداً
-def lens(name, u, secs, asp, into=False, out=False):
-    """أين تنظر الكاميرا بعد u من الثانية: مركز وارتفاع بنسبة من ارتفاع الإطار، ثم مقدار ضوء الكتاب. حركة واحدة هادئة في اللقطة، بلا اقتراب مفاجئ، والرأس واليدان والكتاب داخلها دائماً."""
-    e = lambda t: t * t * (3 - 2 * t); a, b = {"full": (1, .95), "near": (.89, .86), "deep": (.95, .87), "bye": (.88, .98)}[name]; h = a + (b - a) * e(min(1, max(0, u / max(1, secs)))); lo, hi = SAFE; y = min(1 - h / 2, max(h / 2, (lo + hi) / 2)); D = 1.0
-    return .5, y, h, e(min(1, max(0, 1 - (secs - u) / D))) if into else e(max(0, 1 - u / D)) if out else 0
+ZOOM = {"full": (1, .95), "near": (.89, .86), "deep": (.95, .87), "bye": (.88, .98)}  # ارتفاع الإطار في أول اللقطة وآخرها
+def lens(name, u, secs, asp, into=False, out=False, a=None):
+    """أين تنظر الكاميرا بعد u من الثانية: مركز وارتفاع بنسبة من ارتفاع الإطار، ثم مقدار ضوء الكتاب. حركة واحدة هادئة في اللقطة، بلا اقتراب مفاجئ، والرأس واليدان والكتاب داخلها دائماً. a: من حيث وقفت لقطته السابقة، فلا يقفز حجمه بين لقطتين متصلتين."""
+    e = lambda t: t * t * (3 - 2 * t); b = ZOOM[name][1]; a = a or ZOOM[name][0]; h = a + (b - a) * e(min(1, max(0, u / max(1, secs)))); lo, hi = SAFE; y = min(1 - h / 2, max(h / 2, (lo + hi) / 2)); D = 1.0
+    return .5, y, h, FULL * (e(min(1, max(0, 1 - (secs - u) / D))) if into else e(max(0, 1 - u / D)) if out else 0)
 
 
+FULL = .83  # عندها يملأ الضوء الشاشة بالضبط: لا تبقى الشاشة فارغة بعدها
 def glow(z, g, cx, cy):
     """ضوء دافئ يكبر من الكتاب حتى يملأ الشاشة."""
     W, H = z.size; w, h = max(8, W // 8), max(8, H // 8); Y, X = np.mgrid[:h, :w]; r = np.hypot((X + .5) * 8 - cx, (Y + .5) * 8 - cy) / math.hypot(max(cx, W - cx), max(cy, H - cy)); R = 1.9 * g; a = np.clip((R - r) / .55, 0, 1); a = a * a * (3 - 2 * a)
     m = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC); return Image.composite(Image.new("RGB", (W, H), (255, 236, 196)), z, m)
 
 
-def tell(name, secs, say, words, out, size=(1080, 1920), seed=0, into=False, leave=False, fps=24):
+def tell(name, secs, say, words, out, size=(1080, 1920), seed=0, into=False, leave=False, fps=24, a=None):
     """الراوي يتكلم: فمه من كلمات المشهد، وجسمه من مكتبة الأداء، والكاميرا تقترب بهدوء. into ينقلنا ضوء الكتاب إلى القصة في آخر المشهد، و leave يرجعنا منها في أوله."""
     n = max(1, round(secs * fps)); M = speak(say, words, secs, fps); A = acts(name, n, seed); W, H = size; asp = W / H; w0, h0 = face(0, None).size; big = asp > w0 / h0 + .02; C = room() if big else None; X = (C.width - w0) // 2 if big else 0; cw = C.width if big else w0; tmp = out.with_suffix(".part.mp4")
     p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "15", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE); had = im = None
@@ -169,7 +171,7 @@ def tell(name, secs, say, words, out, size=(1080, 1920), seed=0, into=False, lea
             if had != (A[i], M[i]):
                 had = (A[i], M[i]); im = face(*had)
                 if big: C2 = C.copy(); C2.paste(im, (X, 0)); im = C2
-            x, y, h, g = lens(name, i / fps, (n - 1) / fps, asp, into, leave); h *= h0; w = h * asp
+            x, y, h, g = lens(name, i / fps, (n - 1) / fps, asp, into, leave, a); h *= h0; w = h * asp
             if w > cw: w = cw; h = w / asp
             cx = min(cw - w / 2, max(w / 2, X + x * w0)); cy = min(h0 - h / 2, max(h / 2, y * h0)); z = im.resize((W, H), Image.BICUBIC, box=(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
             if g > 0: z = glow(z, g, (X + BOOK[0] * w0 - cx + w / 2) * W / w, (BOOK[1] * h0 - cy + h / 2) * H / h)
@@ -197,8 +199,8 @@ def front(b, V, w, clip, size, log=lambda m: None):
     P = faces(b["scenes"])
     if P and not talk_set(): log("إطارات الراوي غير موجودة؛ رُسمت مشاهده بالكود"); return 0
     for i, (k, a, z) in P.items():
-        s = b["scenes"][i]; T = V[i].get("words") or []; secs = round(max(V[i]["dur"] + (1.35 if a else 1.0), s.get("hold") or 0, 2.6), 1); f = w / f"tell2_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs, a, z, size]).encode()):08x}.mp4"
-        if not f.exists(): tell(k, secs, s.get("narration"), T, f, size, i, a, z)
+        h = ZOOM[P[i - 1][0]][1] if i - 1 in P and not z else None; s = b["scenes"][i]; T = V[i].get("words") or []; secs = round(max(V[i]["dur"] + (1.35 if a else 1.0), s.get("hold") or 0, 2.6), 1); f = w / f"tell3_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs, a, z, size, h]).encode()):08x}.mp4"
+        if not f.exists(): tell(k, secs, s.get("narration"), T, f, size, i, a, z, a=h)
         clip(s, i, f)
     return len(P)
 
@@ -209,7 +211,8 @@ def dress(b, V, w, clip, log=lambda m: None):
     P = plan(b["scenes"])
     for i, k in P.items():
         secs = round(max(V[i]["dur"] + 1.2, b["scenes"][i].get("hold") or 0, 3), 1); s = b["scenes"][i]; T = V[i].get("words") or []
-        f = w / (f"d3_v2_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs]).encode()):08x}.mp4" if k in TALKS else f"d3_{k}_{secs}.mp4")
-        if not f.exists(): tell(TALKS[k], secs, s.get("narration"), T, f, (1080, 1920), i) if k in TALKS else build(k, secs, f)
+        h = ZOOM[TALKS[P[i - 1]]][1] if P.get(i - 1) in TALKS else None
+        f = w / (f"d3_v3_{k}_{i}_{zlib.crc32(json.dumps([s.get('narration'), T, secs, h]).encode()):08x}.mp4" if k in TALKS else f"d3_{k}_{secs}.mp4")
+        if not f.exists(): tell(TALKS[k], secs, s.get("narration"), T, f, (1080, 1920), i, a=h) if k in TALKS else build(k, secs, f)
         clip(s, i, f)
     return len(P)

@@ -1,4 +1,4 @@
-import json, os, stat, sys, time
+import json, os, pathlib, stat, sys, time
 import numpy as np, pytest
 from PIL import Image, ImageDraw
 from studio import codex, config, council, llm, moving, net
@@ -81,3 +81,24 @@ def test_chatgpt_limit_falls_back(fake, monkeypatch):
     (fake / "err").unlink(); (fake / "slow").touch(); t = time.time()
     with pytest.raises(ApiError): codex.ask("auto", "s", "u", False, (), 0, wait=2)
     assert time.time() - t < 6
+
+
+def test_codex_runs_without_node(tmp_path, monkeypatch):
+    """شُغّل الاستوديو بلا node في مساره، ففشل الربط برسالة تتهم حساب صاحبه. البرنامج الأصلي يعمل وحده، وينزل ببصمة مطابقة."""
+    import base64, hashlib, io, json, tarfile, requests
+    monkeypatch.setattr(codex, "BOX", lambda: tmp_path); monkeypatch.setattr(codex.shutil, "which", lambda n: None); js = tmp_path / "node_modules/.bin/codex"; js.parent.mkdir(parents=True); js.write_text("#!/usr/bin/env node\n"); assert codex.binary() is None
+    n = tmp_path / "node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex"; n.parent.mkdir(parents=True); n.write_text("x"); assert codex.binary() == str(n) and os.access(n, os.X_OK); n.unlink()
+    B = io.BytesIO(); t = tarfile.open(fileobj=B, mode="w:gz"); i = tarfile.TarInfo("package/vendor/x86_64-unknown-linux-musl/bin/codex"); i.size = 4; i.mode = 0o755; t.addfile(i, io.BytesIO(b"real")); t.close(); B = B.getvalue(); good = ["sha512-" + base64.b64encode(hashlib.sha512(B).digest()).decode()]
+    class R:
+        def __init__(s, j=None): s.j = j
+        def json(s): return s.j
+        def raise_for_status(s): pass
+        def iter_content(s, n): yield B
+        def __enter__(s): return s
+        def __exit__(s, *a): pass
+    monkeypatch.setattr(requests, "get", lambda u, **k: R({"version": "1.0.0"}) if u.endswith("/latest") else R({"dist": {"tarball": codex.REG + "-/p.tgz", "integrity": good[0]}}) if "1.0.0-" in u else R())
+    codex.install(lambda m: None); assert pathlib.Path(codex.binary()).read_bytes() == b"real"
+    codex.shutil.rmtree(tmp_path / "native"); good[0] = "sha512-bad"
+    with pytest.raises(net.ApiError, match="البصمة"): codex.install(lambda m: None)
+    b = tmp_path / "broken"; b.write_text("#!/usr/bin/env nodexyz\n"); b.chmod(0o755); monkeypatch.setattr(codex, "binary", lambda: str(b))
+    with pytest.raises(net.ApiError, match="ليست من حسابك"): codex.login(lambda m: None)

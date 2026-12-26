@@ -37,9 +37,9 @@ if [ ! -f "$OK" ]; then echo "أثبّت مكونات الاستوديو، بض�
 python -m studio browser || true
 # مجلد node_modules لا يبقى على Lightning بين التشغيلات، فنعيد أدوات العقول إن كانت مربوطة
 if command -v npm >/dev/null; then
-  [ -f data/codex_home/auth.json ] && [ ! -d data/tools/codex/node_modules ] && npm install --silent --no-fund --no-audit --prefix data/tools/codex @openai/codex || true
   [ -f data/claude_home/.credentials.json ] && [ ! -d data/tools/claude/node_modules ] && npm install --silent --no-fund --no-audit --prefix data/tools/claude @anthropic-ai/claude-code || true
 fi
+[ -f data/codex_home/auth.json ] && python -c "from studio import codex; codex.install()" || true
 if [ -f "$OPEN" ]; then export ALF_OPEN=1 ALF_PASSWORD=; else export ALF_PASSWORD="$(cat "$PW")"; unset ALF_OPEN; fi
 setsid nohup "$(command -v python3)" -u -m studio serve --host 0.0.0.0 --port "$PORT" --no-browser >"$LG" 2>&1 </dev/null &
 echo $! >"$PF"

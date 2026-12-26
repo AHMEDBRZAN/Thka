@@ -62,6 +62,9 @@ def test_teller_never_jumps():
             for x, y in zip(A, A[1:]): (k, i, n), (q, j, _) = where[x], where[y]; assert 0 <= y - x <= 2 if k == q and j >= i else i >= n - 2 and j == 0
         H = [film3d.lens(name, u, 5, .5625, True, True) for u in np.linspace(0, 5, 121)]; assert max(abs(p[2] - q[2]) for p, q in zip(H, H[1:])) < .002
         for x, y, h, g in H: assert y - h / 2 <= film3d.SAFE[0] and y + h / 2 >= film3d.SAFE[1] - 1e-6 and 0 <= g <= 1
+    for x in film3d.ZOOM:  # اللقطة المتصلة تبدأ من حجم سابقتها، والضوء لا يترك شاشة فارغة
+        for y in film3d.ZOOM: end = film3d.lens(x, 5, 5, .5625); assert np.allclose(end[:3], film3d.lens(y, 0, 5, .5625, a=film3d.ZOOM[x][1])[:3])
+    flat = [np.asarray(film3d.glow(Image.new("RGB", (270, 480)), film3d.lens("deep", i / 24, 119 / 24, .5625, True)[3], 135, 420)).min() > 190 for i in range(120)]; assert flat[-1] and sum(flat) <= 4
     M = film3d.speak("بابا قال لي سرا كبيرا هووو", [[i * .4, i * .4 + .36] for i in range(6)], 4); assert "A" in M and "O" in M and M[0] is None and M[-1] is None and all(a == b or b in film3d.NEXT[a] for a, b in zip(M, M[1:]))
 
 
@@ -99,5 +102,5 @@ def test_full_video_with_the_teller():
     st = {"type": "story", "narration": "وقف أحمد أمام علي في السوق", "set": {"name": "souk", "time": "dusk"}, "actors": [{"id": "a", "x": 32, "dir": "right"}, {"id": "b", "x": 68, "dir": "left"}], "transition": "flash"}
     B = {"title": "المفتاح", "style": "cartoon", "characters": [{"id": "a", "name": "أحمد"}, {"id": "b", "name": "علي"}], "scenes": [{"type": "image", "tell": "open", "narration": "في تلك الليلة طرق الباب رجل غريب"}, st, {"type": "image", "tell": "end", "narration": "أما ماذا اختار أحمد فأحكيه لكم لاحقاً"}]}
     p = pl.create({"board": B, "voice": "none", "draft": True, "aspect": "9:16", "teller": "on"}); pl.patch(p["id"], status="working"); pl.Job(p["id"]).make(); q = pl.load(p["id"]); d = pl.folder(p["id"])
-    assert q["status"] == "done" and not [r for r in q["out"]["qa"] if r["s"] == "bad"], q["out"]["qa"]; assert len(list((d / "work").glob("tell2_*.mp4"))) == 2 and [s.get("tell") for s in q["board"]["scenes"]] == ["open", None, "end"]
+    assert q["status"] == "done" and not [r for r in q["out"]["qa"] if r["s"] == "bad"], q["out"]["qa"]; assert len(list((d / "work").glob("tell3_*.mp4"))) == 2 and [s.get("tell") for s in q["board"]["scenes"]] == ["open", None, "end"]
     import shutil; shutil.copy(d / "video.mp4", "/tmp/teller_test.mp4")
