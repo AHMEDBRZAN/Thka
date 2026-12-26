@@ -58,6 +58,7 @@ def oops(e):
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if not ACCESS["token"]: return jsonify(ok=True) if request.headers.get("X-Alf") == "1" else redirect("/")  # بلا كلمة: لا نعرض صفحة الدخول أصلاً
     if request.method == "POST":
         now = time.time(); _fails[:] = [t for t in _fails if now - t < 60]
         if len(_fails) >= 8: return "محاولات كثيرة، انتظر دقيقة", 429
