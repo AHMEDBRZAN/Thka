@@ -307,7 +307,7 @@ def preview(i, n):
     """صورة سريعة لمشهد واحد قبل صناعة الفيديو كله."""
     from .render import Stage
     p = pl.load(i); b = p["board"]; s = b["scenes"][n]
-    if s.get("tell") and film3d.talk_set(): return send_file(film3d.TALK / ("b_001.jpg" if p["brief"]["aspect"] == "9:16" else "wide.jpg"), mimetype="image/jpeg")
+    if s.get("tell") and film3d.talk_set(): return send_file(film3d.TALK / ("tall.jpg" if p["brief"]["aspect"] == "9:16" else "wide.jpg"), mimetype="image/jpeg")
     V = [dict(zip(("words", "dur"), voice.silent(s["narration"])), file=None)]; s = dict(s); im = {}; W9 = pl.folder(i) / "work" / "pv"; s.get("media") and s["type"] in ("image", "product") and (W9.mkdir(parents=True, exist_ok=True), stills.dress(s, 0, W9, im)); im = {k: v.replace("/p/work/", "/p/work/pv/") for k, v in im.items()}; f, vx = board.compile({**b, "scenes": [s]}, V, images=im, aspect=p["brief"]["aspect"], palette=config.settings()["channel"]["palette"], brand=config.settings()["channel"], quality=540, end=False); f["env"] = pl.env(vx, f["dur"], b)
     with Stage(f, pl.folder(i)) as st: d = st.shot(f["dur"] * .62, .85)
     r = make_response(d); r.headers["Content-Type"] = "image/jpeg"; return r

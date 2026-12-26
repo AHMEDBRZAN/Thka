@@ -43,13 +43,26 @@ def test_photos_never_replace_the_teller():
 
 
 def test_teller_clips(tmp_path):
-    N, B = film3d.talk_set(); assert set(N) == set(range(1, 65)) and all(N[k] == k for k in N)
-    f = 9; x0, y0, x1, y1 = B[str(f)]; a, c = [np.asarray(film3d.face(f, k), float) for k in (None, "A")]; d = np.abs(a - c).mean(2); assert d[y0:y1, x0:x1].mean() > 1; d[max(0, y0 - 3):y1 + 3, max(0, x0 - 3):x1 + 3] = 0; assert d.max() == 0
+    G, B, d = film3d.talk_set(); assert set(G) == {"idle1", "idle2", "open", "heart", "hush"} and sum(z for _, z in G.values()) == len(B) and all((film3d.TALK / f"m_{f:03}_{k}.jpg").is_file() for f in range(len(B)) for k in "AEOS")
+    f = 9; x0, y0, x1, y1 = B[f]; a, c = [np.asarray(film3d.face(f, k), float) for k in (None, "A")]; d = np.abs(a - c).mean(2); assert d[y0:y1, x0:x1].mean() > 1; d[max(0, y0 - 3):y1 + 3, max(0, x0 - 3):x1 + 3] = 0; assert d.max() == 0
     for asp, size in ((9 / 16, (270, 480)), (16 / 9, (480, 270)), (1, (300, 300))):
         p = film3d.tell("full", 3, "كان عندي سر", [[0, .4], [.5, .9], [1, 1.5]], tmp_path / f"{size[0]}.mp4", size, 0, True, True); m = inputs.probe(p); assert abs(m["dur"] - 3) < .1
-        for u in np.linspace(0, 3, 40): x, y, h, g = film3d.lens("deep", u, 3, asp, True, True); assert 0 < h <= 1 and 0 <= g <= 1
     S = [{"tell": "open", "narration": "ليلة"}, {"tell": "open", "narration": "كان"}, {}, {"tell": "end", "narration": "وقف"}, {"tell": "end", "narration": "سر"}, {"tell": "end", "narration": "كبر"}]; P = film3d.faces(S)
     assert P[1][1] and not P[0][1] and P[3][2] and P[0][0] == "full" and P[5][0] == "bye" and all(P[i][0] != P[i + 1][0] for i in (0, 3, 4))
+
+
+def test_teller_never_jumps():
+    """تقرير المراجعة: لا قفز في الذراعين ولا في الفم، ولا تقريب يقص الرأس أو اليدين أو الكتاب."""
+    G, B, _ = film3d.talk_set(); pic = lambda f: np.asarray(film3d.face(f, None).resize((108, 192)), float); rest = pic(0)
+    for k, (a, n) in G.items(): assert np.abs(pic(a) - rest).max() < 40 and np.abs(pic(a + n - 1) - rest).mean() < 1.5, f"{k}: يبدأ وينتهي بوضعية السكون"
+    where = {f: (k, f - a, n) for k, (a, n) in G.items() for f in range(a, a + n)}
+    for name in film3d.GEST:
+        for secs in (2.6, 4.1, 5, 8.3, 15):
+            A = film3d.acts(name, round(secs * 24), 1); assert len(A) == round(secs * 24) and where[A[0]][1] == 0 and where[A[-1]][1] >= where[A[-1]][2] - 2
+            for x, y in zip(A, A[1:]): (k, i, n), (q, j, _) = where[x], where[y]; assert 0 <= y - x <= 2 if k == q and j >= i else i >= n - 2 and j == 0
+        H = [film3d.lens(name, u, 5, .5625, True, True) for u in np.linspace(0, 5, 121)]; assert max(abs(p[2] - q[2]) for p, q in zip(H, H[1:])) < .002
+        for x, y, h, g in H: assert y - h / 2 <= film3d.SAFE[0] and y + h / 2 >= film3d.SAFE[1] - 1e-6 and 0 <= g <= 1
+    M = film3d.speak("بابا قال لي سرا كبيرا هووو", [[i * .4, i * .4 + .36] for i in range(6)], 4); assert "A" in M and "O" in M and M[0] is None and M[-1] is None and all(a == b or b in film3d.NEXT[a] for a, b in zip(M, M[1:]))
 
 
 @pytest.fixture
@@ -86,5 +99,5 @@ def test_full_video_with_the_teller():
     st = {"type": "story", "narration": "وقف أحمد أمام علي في السوق", "set": {"name": "souk", "time": "dusk"}, "actors": [{"id": "a", "x": 32, "dir": "right"}, {"id": "b", "x": 68, "dir": "left"}], "transition": "flash"}
     B = {"title": "المفتاح", "style": "cartoon", "characters": [{"id": "a", "name": "أحمد"}, {"id": "b", "name": "علي"}], "scenes": [{"type": "image", "tell": "open", "narration": "في تلك الليلة طرق الباب رجل غريب"}, st, {"type": "image", "tell": "end", "narration": "أما ماذا اختار أحمد فأحكيه لكم لاحقاً"}]}
     p = pl.create({"board": B, "voice": "none", "draft": True, "aspect": "9:16", "teller": "on"}); pl.patch(p["id"], status="working"); pl.Job(p["id"]).make(); q = pl.load(p["id"]); d = pl.folder(p["id"])
-    assert q["status"] == "done" and not [r for r in q["out"]["qa"] if r["s"] == "bad"], q["out"]["qa"]; assert len(list((d / "work").glob("tell_*.mp4"))) == 2 and [s.get("tell") for s in q["board"]["scenes"]] == ["open", None, "end"]
+    assert q["status"] == "done" and not [r for r in q["out"]["qa"] if r["s"] == "bad"], q["out"]["qa"]; assert len(list((d / "work").glob("tell2_*.mp4"))) == 2 and [s.get("tell") for s in q["board"]["scenes"]] == ["open", None, "end"]
     import shutil; shutil.copy(d / "video.mp4", "/tmp/teller_test.mp4")

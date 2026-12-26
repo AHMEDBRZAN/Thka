@@ -79,6 +79,7 @@ def test_own_idea_in_parts(monkeypatch):
         else: j = {"title": "الباب", "characters": [{"id": "a", "name": "نور", "voice": "f"}], "lines": [{"speaker": "narrator" if i % 2 else "a", "say": f"هذه جملة طويلة من القصة رقم {i} فيها حدث واضح"} for i in range(16)]}
         return (k["check"](j) if k.get("check") else None) or j
     monkeypatch.setattr(llm, "ask", ask); monkeypatch.setattr(llm, "available", lambda *a: ["x"]); monkeypatch.setattr(director, "storyboard", lambda br, con, scr, m, log, t=None: {**board.clean({"title": "x", "characters": [{"id": "a", "name": "نور", "voice": "f"}], "scenes": [{"narration": x["say"], "speaker": x["speaker"], "actors": [{"id": "a"}]} for x in scr["lines"]]})[0], "matched": 4}); monkeypatch.setattr(director, "pack", lambda *a: {"titles": ["ا"]})
+    import queue; monkeypatch.setattr(pl, "Q", queue.Queue())  # عامل من اختبار آخر لا يخطف المشروع
     p = pl.create({"topic": "باب يطرق كل ليلة", "parts": 2, "seconds": 40}); pl.Job(p["id"]).plan(); p = pl.load(p["id"]); assert p["status"] == "review" and "الجزء 1: البداية" in p["title"] and p["brief"]["saga"]["next"] == "النهاية" and "_saga" not in p["brief"]
     q = pl.next_part(p["id"]); assert q["brief"]["saga"]["n"] == 2; asked.clear(); pl.Job(q["id"]).plan(); q = pl.load(q["id"]); assert "الجزء 2: النهاية" in q["title"] and "نص الجزء السابق" in asked[0] and q["board"]["characters"][0] == p["board"]["characters"][0] and not any("ثلاث أفكار" in x for x in asked)
 

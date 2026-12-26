@@ -68,7 +68,7 @@ static bool strand(V p,V&t,V&b,F&v,F&u,F&id){V q=(p-G0)/GS;int X=q.x,Y=q.y,Z=q.z
  F best=9;for(int j=0;j<n;j++){Lock&K=LK[cand[j]];for(int i=0;i<SG;i++){V a=K.c[i],ba=K.c[i+1]-a;F h=cl(dot(p-a,ba)/dot(ba,ba));V e=p-a-ba*h;F r=mix(K.r[i],K.r[i+1],h);V B=nor(mix(K.b[i],K.b[i+1],h)),O=nor(mix(K.o[i],K.o[i+1],h));F x=dot(e,B),o=dot(e,O);F d=(sqrtf(x*x/(r*r)+o*o/(r*r*FLAT*FLAT))-1)*r;if(d<best){best=d;V T0=i?K.c[i+1]-K.c[i-1]:ba,T1=i<SG-1?K.c[i+2]-a:ba;t=nor(mix(nor(T0),nor(T1),h));b=B;v=x/r;u=(i+h)/SG;id=K.s;}}}return best<9;}
 
 // ---- الوجه
-static inline F mouth2(V p,F w,F u,F d){F x=fabsf(p.x),y=p.y-P[MC]*(p.x*p.x-w*w*.35f)*2.2f;if(x>=w)return sqrtf((x-w)*(x-w)+y*y);F t=powf(1-x*x/(w*w),.62f);return max(y-u*t,-y-d*t);}
+static inline F mouth2(V p,F w,F u,F d){F x=p.x,y=p.y-P[MC]*(p.x*p.x-w*w*.35f)*2.2f;if(max(u,d)<.012f){F ax=fabsf(x);return ax>=w?sqrtf((ax-w)*(ax-w)+y*y):fabsf(y)-.006f*(1-x*x/(w*w));}F ax=fabsf(x),ay=fabsf(y);F q=ax*ax/(w*w);F h=y>0?u:d;if(q<1)h=mix(h,(u+d)*.5f,expf(-y*y*5200)*ss(.35f,1.f,ax/w)*ss(1.f,.85f,ax/w));F a=w,b=h,tx=.707f,ty=.707f;for(int k=0;k<4;k++){F ex=(a*a-b*b)*tx*tx*tx/a,ey=(b*b-a*a)*ty*ty*ty/b,rx=a*tx-ex,ry=b*ty-ey,qx=ax-ex,qy=ay-ey,r=sqrtf(rx*rx+ry*ry),z=sqrtf(qx*qx+qy*qy)+1e-6f;tx=cl((qx*r/z+ex)/a);ty=cl((qy*r/z+ey)/b);F t=sqrtf(tx*tx+ty*ty)+1e-6f;tx/=t;ty/=t;}F D=sqrtf((ax-a*tx)*(ax-a*tx)+(ay-b*ty)*(ay-b*ty));return q+y*y/(h*h)<1?-D:D;}
 struct Hit{F d;int m;};static inline void put(Hit&h,F d,int m){if(d<h.d){h.d=d;h.m=m;}}
 static const V MO(.0f,-.455f,.80f);
 static F faceb(V p){F ax=fabsf(p.x);V q(ax,p.y,p.z);F d=skull(p);d=smin(d,ell(q-V(.40f,-.30f,.30f),V(.50f,.46f,.52f)),.34f);d=smin(d,ell(p-V(0,-.50f,.34f),V(.50f,.40f,.52f)),.30f);d=smin(d,ell(p-V(0,-.735f,.50f),V(.215f,.17f,.22f)),.22f);
@@ -82,11 +82,11 @@ static void face(V p,Hit&h){F d=faceb(p);
  for(int k=0;k<2;k++){F s=k?1:-1;V q(p.x*s,p.y,p.z);V e=q-V(1.005f,-.02f,-.02f);if(len(e)<.55f){V r(e.x*.80f-e.z*.60f,e.y,e.x*.60f+e.z*.80f);r=V(r.x,r.y,r.z);F o=ell(r-V(.05f,.02f,0),V(.105f,.265f,.205f));F in=ell(r-V(.135f,.04f,.02f),V(.085f,.195f,.135f));o=smax(o,-in,.05f);o=smin(o,len(r-V(.055f,-.02f,.115f))-.055f,.05f);d=smin(d,o,.06f);}}
  // الفم
  F w=P[MW],o=P[OPEN];V m=p-MO;m.y-=P[MC]*0;if(fabsf(m.x)<.6f&&fabsf(m.y)<.5f&&p.z>.3f){F mu=max(P[MU],.006f),md=max(P[MD],.006f);F m2=mouth2(m,w,mu,md);
-  F yc=m.y-P[MC]*(m.x*m.x-w*w*.35f)*2.2f;F tp=ss(1.0f,.35f,fabsf(m.x)/w);F ru=mix(.012f,.040f,tp)*(1-.22f*expf(-m.x*m.x*900)),rl=mix(.012f,.050f,tp*tp);F r=yc>0?ru:rl;F a=m2-(yc>0?.018f:.024f);F lip=sqrtf(a*a+d*d)-r;d=smin(d,lip,.045f);
+  F yc=m.y-P[MC]*(m.x*m.x-w*w*.35f)*2.2f;F tp=ss(1.12f,.25f,fabsf(m.x)/w);F ru=mix(.020f,.039f,tp)*(1-.10f*expf(-m.x*m.x*420)),rl=mix(.020f,.049f,tp);F ul=ss(-.025f,.025f,yc),r=mix(rl,ru,ul),a=m2-mix(.024f,.018f,ul);F lip=sqrtf(a*a+d*d)-r;d=smin(d,lip,.045f);
   if(o>.001f)d=smax(d,-max(m2,-(p.z-.42f)),.018f);else d=smax(d,-(sqrtf(m2*m2+d*d)-.011f),.016f);
   // غمازة طرفي الفم
   V c(fabsf(m.x)-w-.028f,m.y-P[MC]*w*w*1.43f,p.z-.885f+w*.42f);d=smax(d,-(ell(c,V(.030f,.052f,.06f)))-.12f*o,.07f);
-  if(o>.001f){F cz=sqrtf(max(0.f,1-m.x*m.x*1.6f));F tx=m.x/.088f;F gap=fabsf(tx-floorf(tx)-.5f);F th=box(V(m.x,m.y-(mu-.030f)-P[MC]*(m.x*m.x-w*w*.35f)*2.0f,p.z-(.845f*cz+.0f)),V(w*.86f,.058f,.030f),.022f)+.012f*ss(.40f,.5f,gap);put(h,th,TEETH);
+  if(o>.001f){F cz=sqrtf(max(0.f,1-m.x*m.x*1.6f));F tx=m.x/.088f;F gap=fabsf(tx-floorf(tx)-.5f);F th=box(V(m.x,m.y-(mu-.030f)-P[MC]*(m.x*m.x-w*w*.35f)*2.0f,p.z-(.845f*cz+.0f)),V(w*.86f,.058f,.030f),.022f)+.012f*ss(.40f,.5f,gap);if(w>.13f)put(h,max(th,m2-.004f),TEETH);
    F tn=ell(V(m.x,m.y+md*.98f+.02f,p.z-.70f),V(w*.66f,md*.52f+.03f,.20f));tn=smax(tn,-(cap(V(m.x,m.y+md*.44f,p.z-.70f),V(0,0,-.1f),V(0,0,.25f),.012f,.012f)),.04f);put(h,max(tn,m2+.012f),TONG);
    F cv=max(m2-.05f,fabsf(p.z-.44f)-.03f);put(h,cv,CAV);}}
  // العينان والجفون
@@ -103,18 +103,18 @@ static void face(V p,Hit&h){F d=faceb(p);
 }
 
 // ---- الجسم والكفان
-static V BO;static thread_local F TU,TV;static thread_local V TT;static thread_local F SHF;static bool HEADONLY=false;
+static V BO;static thread_local F TU,TV;static thread_local V TT;static thread_local F SHF;static bool NOARM=false;
 struct Arm{V S,E,W;M3 m;F cu,pt;int s;};static Arm AR[2];
 static void ik(){for(int k=0;k<2;k++){int o=k?RX:LX;Arm&a=AR[k];F s=k?1:-1;a.s=s;a.S=V(s*.74f,-1.74f,-.20f)+BO;a.W=V(P[o],P[o+1],P[o+2]);V f=nor(V(P[o+3],P[o+4],P[o+5])),n=V(P[o+6],P[o+7],P[o+8]);n=nor(n-f*dot(n,f));a.m={cross(f,n),f,n};a.cu=P[k?CURL_R:CURL_L];a.pt=k?P[POINT_R]:0;
  const F U=1.02f,D=.92f;V d=a.W-a.S;F L=min(len(d),U+D-.01f);V e=nor(d);a.W=a.S+e*L;F q=(U*U-D*D+L*L)/(2*L),h=sqrtf(max(0.f,U*U-q*q));V pole(s*1.0f,-.75f,-.35f);pole=nor(pole-e*dot(pole,e));a.E=a.S+e*q+pole*h;}}
 static F hand(V p,const Arm&a,int*mm){V q=dn(a.m,p-a.W);F t=-a.s;q.x*=t; // الإبهام دائماً في جهة x الموجبة
- F d=ell(q-V(0,.17f,0),V(.178f,.205f,.082f));d=smin(d,cap(q,V(0,-.12f,0),V(0,.06f,0),.112f,.125f),.08f);d=smin(d,ell(q-V(.10f,.09f,.035f),V(.085f,.13f,.075f)),.05f);
+ F d=ell(q-V(0,.17f,0),V(.178f,.205f,.082f));{V wa=dn(a.m,a.E-a.W);wa.x*=t;wa=nor(wa)*.15f;d=smin(d,cap(q,wa,V(0,.05f,0),.104f,.122f),.08f);}d=smin(d,ell(q-V(.10f,.09f,.035f),V(.085f,.13f,.075f)),.05f);
  static const F X[4]={.118f,.041f,-.037f,-.108f},L[4]={.165f,.185f,.172f,.135f};F nail=1;for(int i=0;i<4;i++){F c=a.cu*(1+.10f*i);if(a.pt>0)c=i==0?mix(c,.06f,a.pt):mix(c,1.75f,a.pt);V r(X[i],.315f-.012f*fabsf(i-1.3f),0);F sx=X[i]*.28f;V d1=nor(V(sx,cosf(c*.55f),sinf(c*.55f))),d2=nor(V(sx*.8f,cosf(c*1.25f),sinf(c*1.25f))),d3=nor(V(sx*.4f,cosf(c*1.75f),sinf(c*1.75f)));F R=i==3?.047f:.054f;V b=r+d1*L[i],e=b+d2*(L[i]*.62f),g=e+d3*(L[i]*.44f);
   F f=cap(q,r-d1*.12f,b,R*1.02f,R);f=smin(f,cap(q,b,e,R,R*.94f),.02f);f=smin(f,cap(q,e,g,R*.94f,R*.86f),.02f);d=smin(d,f,.028f);V bk=nor(cross(d3,V(1,0,0)));if(bk.z>0)bk=-bk;V nq=q-(g+bk*(R*.55f)-d3*.006f);nail=min(nail,ell(V(nq.x,dot(nq,d3),dot(nq,bk)),V(.036f,.046f,.034f)));}
  F c=a.cu;V r(.135f,.06f,.035f),b(.245f-.05f*c,.20f,.065f+.07f*c),e(.275f-.12f*c,.335f,.085f+.13f*c);F f=smin(cap(q,r,b,.066f,.057f),cap(q,b,e,.057f,.049f),.02f);d=smin(d,f,.05f);*mm=SKIN;if(nail<d+.0005f&&nail<.05f){*mm=NAIL;d=min(d,nail);}return d;}
 static void body(V p,Hit&h,bool hands=true){V q=p-BO;F d=ell(q-V(0,-2.12f,-.24f),V(.80f,.86f,.54f));d=smin(d,ell(q-V(0,-3.05f,-.22f),V(.80f,.95f,.56f)),.45f);d=smin(d,cap(V(fabsf(q.x),q.y,q.z),V(.15f,-1.52f,-.20f),V(.70f,-1.74f,-.20f),.25f,.265f),.30f);
  F tu=atan2f(q.x,q.z+.24f)*8.6f,tv=q.y*8.4f;
- for(int k=0;k<2;k++){Arm&a=AR[k];F t,u;F r=len(p-(a.S+a.W)*.5f);if(r>1.75f){put(h,r-1.6f,KNIT);continue;}F f1=cap(p,a.S,a.E,.268f,.225f,&t),f2=cap(p,a.E,a.W,.225f,.158f,&u);V A=nor(a.W-a.E);F el=len(p-a.E);F f=smin(f1,f2,.10f);f+=.012f*sinf((t-u)*15+noi(p*3.1f)*5)*expf(-el*el*3.2f);
+ for(int k=0;k<2&&!NOARM;k++){Arm&a=AR[k];F t,u;F r=len(p-(a.S+a.W)*.5f);if(r>1.75f){put(h,r-1.6f,KNIT);continue;}F f1=cap(p,a.S,a.E,.268f,.225f,&t),f2=cap(p,a.E,a.W,.225f,.158f,&u);V A=nor(a.W-a.E);F el=len(p-a.E);F f=smin(f1,f2,.10f);f+=.012f*sinf((t-u)*15+noi(p*3.1f)*5)*expf(-el*el*3.2f);
   // الكم المقلوب
   F cu=cap(p,mix(a.E,a.W,.80f),mix(a.E,a.W,.98f),.186f,.180f);F big=min(f,cu);if(big<d){V X=nor(cross(A,V(.3f,1,.2f))),Y=cross(A,X);V z=p-(f1<f2?a.S:a.E);V ax=f1<f2?nor(a.E-a.S):A;X=nor(cross(ax,V(.3f,1,.2f)));Y=cross(ax,X);tu=atan2f(dot(z,X),dot(z,Y))*(cu<f?2.6f:3.4f);tv=dot(z,ax)*8.4f;if(cu<f)tv=99;}
   d=smin(d,f,.16f);d=min(d,cu);{F w9=len(p-a.W);if(w9<1.15f){int m;F g=hand(p,a,&m);put(h,g,m);}else put(h,w9-1.0f,SKIN);}}
@@ -141,6 +141,12 @@ static void scene(V p,Hit&h){
 static Hit mapp(V p){Hit h{9e9f,0};V hc=HP+up(HM,V(0,.35f,0)-PV);F b=len(p-hc)-1.95f;if(b>.25f)put(h,b+.1f,SKIN);else{V q=dn(HM,p-HP)+PV;F e=max(fabsf(q.x)-1.3f,max(fabsf(q.y)-1.25f,-.15f-q.z));if(e>.15f){F d=skull(q);d=smin(d,ell(V(fabsf(q.x),q.y,q.z)-V(.40f,-.30f,.30f),V(.50f,.46f,.52f)),.34f);put(h,d*.95f,SKIN);}else face(q,h);F hh=hgrid(q);put(h,hh,HAIR);h.d=min(h.d,9e9f);}
  V bc=p-(V(0,-1.75f,.25f)+BO);F bb=max(fabsf(bc.x)-2.1f,max(fabsf(bc.y)-2.05f,fabsf(bc.z)-2.2f));if(bb>.25f)put(h,bb,KNIT);else body(p,h);scene(p,h);return h;}
 
+static F solid(V p){Hit h{9e9f,0};body(p,h,false);scene(p,h);V q=dn(HM,p-HP)+PV;put(h,faceb(q),SKIN);return h.d;}
+static int handpts(const Arm&a,V*o,F*R){int n=0;F t=-a.s;auto add=[&](V q,F r){q.x*=t;o[n]=a.W+up(a.m,q);R[n++]=r;};add(V(0,.17f,0),.082f);add(V(.10f,.12f,0),.082f);add(V(-.10f,.12f,0),.078f);add(V(.10f,.26f,0),.070f);add(V(-.08f,.26f,0),.070f);
+ static const F X[4]={.118f,.041f,-.037f,-.108f},L[4]={.165f,.185f,.172f,.135f};for(int i=0;i<4;i++){F c=a.cu*(1+.10f*i);if(a.pt>0)c=i==0?mix(c,.06f,a.pt):mix(c,1.75f,a.pt);V r(X[i],.315f-.012f*fabsf(i-1.3f),0);F sx=X[i]*.28f;V d1=nor(V(sx,cosf(c*.55f),sinf(c*.55f))),d2=nor(V(sx*.8f,cosf(c*1.25f),sinf(c*1.25f))),d3=nor(V(sx*.4f,cosf(c*1.75f),sinf(c*1.75f)));F r0=i==3?.047f:.054f;V b=r+d1*L[i],e=b+d2*(L[i]*.62f),g=e+d3*(L[i]*.44f);add(mix(r,b,.5f),r0);add(b,r0);add(e,r0*.95f);add(g,r0*.87f);}
+ F c=a.cu;add(V(.245f-.05f*c,.20f,.065f+.07f*c),.057f);add(V(.275f-.12f*c,.335f,.085f+.13f*c),.049f);return n;}
+static void touch(){NOARM=true;for(int k=0;k<2;k++){int o=k?RX:LX;for(int it=0;it<24;it++){V p[32];F R[32];int n=handpts(AR[k],p,R);F worst=.0015f;V g(0);for(int i=0;i<n;i++){F pen=R[i]+.003f-solid(p[i]);if(pen>worst){worst=pen;V z=p[i];F e=.004f;g=V(solid(z+V(e,0,0))-solid(z-V(e,0,0)),solid(z+V(0,e,0))-solid(z-V(0,e,0)),solid(z+V(0,0,e))-solid(z-V(0,0,e)));g=nor(g);}}if(worst<=.0015f)break;g=nor(g*V(.25f,1,1));P[o]+=g.x*worst*.8f;P[o+1]+=g.y*worst*.8f;P[o+2]+=g.z*worst*.8f;ik();}}NOARM=false;}
+
 // ---- الخامات: تفاصيل صغيرة تُضاف عند حساب اتجاه السطح
 static inline F knit(F u,F v){if(v>90){return .6f*fabsf(sinf(u*6.5f));}F x=u-floorf(u)-.5f,y=v*1.25f+fabsf(x)*1.15f;y=y-floorf(y)-.5f;F e=1-ss(.26f,.52f,fabsf(y));F c=1-ss(.30f,.50f,fabsf(x))*.85f;c*=ss(.0f,.09f,fabsf(x))*.55f+.45f;return e*.75f*c+c*.25f;}
 static F fine(V p,int m){if(m==KNIT)return -.020f*knit(TU,TV)-.003f*noi(p*70);if(m==SCARF)return -.021f*knit(TU,TV)-.004f*noi(p*60);if(m==SKIN)return .0012f*noi(p*55);if(m==COVER)return .003f*fbm(p*30,2);return 0;}
@@ -154,7 +160,7 @@ static Mt mat(V p,int m,V&n){Mt o{V(.5f),.6f,.04f,0,0,V(0)};
    // نمش خفيف
    F fr=0;V g=q*13;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){int X=floorf(g.x)+i,Y=floorf(g.y)+j;F cx=X+h1(X,Y,7),cy=Y+h1(X,Y,8);F r=.10f+.13f*h1(X,Y,9);if(h1(X,Y,5)>.45f)fr=max(fr,1-ss(r*.4f,r,sqrtf(powf(g.x-cx,2)+powf(g.y-cy,2))));}
    F zone=expf(-powf((a.x-.30f)/.24f,2))*expf(-powf((q.y+.20f)/.13f,2))*(q.z>.5f);b=mix(b,lin(172,100,66),fr*zone*.42f);
-   F m2=mouth2(q-MO,P[MW],max(P[MU],.006f),max(P[MD],.006f));F yc=q.y-MO.y-P[MC]*(q.x*q.x-P[MW]*P[MW]*.35f)*2.2f;F lm=q.z>.5f?1-ss(yc>0?.030f:.044f,yc>0?.062f:.082f,m2):0;b=mix(b,lin(196,92,82),lm*.80f);b=b*(1-.30f*expf(-powf(len(V(q.x*1.2f,q.y+.445f,0)),2)*0)*0);
+   F m2=mouth2(q-MO,P[MW],max(P[MU],.006f),max(P[MD],.006f));F yc=q.y-MO.y-P[MC]*(q.x*q.x-P[MW]*P[MW]*.35f)*2.2f;F ul=ss(-.025f,.025f,yc),lm=q.z>.5f?(1-ss(mix(.044f,.030f,ul),mix(.082f,.062f,ul),m2))*ss(P[MW]+.050f,P[MW]-.03f,fabsf(q.x)):0;b=mix(b,lin(196,92,82),lm*.80f);b=b*(1-.30f*expf(-powf(len(V(q.x*1.2f,q.y+.445f,0)),2)*0)*0);
    F un=expf(-powf(len((a-V(.36f,-.24f,.86f))*V(.8f,2.6f,.5f)),2)*20);b=mix(b,lin(196,122,96),un*.25f);
    F st=ss(.09f,.0f,hgrid(q));b=mix(b,lin(150,96,70),st*.35f);}
   else b=mix(b,lin(226,132,104),.22f);
@@ -181,7 +187,7 @@ static F shadow(V o,V d,F mx,bool lamp){F t=.012f,r=1;for(int i=0;i<44;i++){Hit 
 static inline bool bad(V v){unsigned u[3];memcpy(u,&v,12);for(unsigned k:u)if((k&0x7f800000)==0x7f800000)return true;return false;}  // -Ofast يتجاهل isnan
 struct Px{V irr,al,sp,n;F a,z;int m;};
 static void light(V p,V rd,int m,Px&o,Rng&R,bool prim){V n=normal(p,m),GN=n;Mt M=mat(p,m,n);if(m==HAIR){V c=HP+up(HM,SC-PV);GN=nor(GN+nor(p-c)*1.6f);}if(dot(n,rd)>0)n=nor(n-rd*dot(n,rd)*1.02f);V irr(0),sp=M.em;V v=-rd;
- for(int i=0;i<NL;i++){Li&L=LS[i];V j(R()-.5f,R()-.5f,R()-.5f);V lp=L.p+nor(j)*L.r*sqrtf(R());V l=lp-p;F D=len(l);l=l/D;F at=i<2?1.f:1.f/(.25f+D*D);F nl=dot(n,l);F sh=L.r>1.9f?.82f:nl>-.35f?shadow(p+(m==HAIR?GN*.085f:n*.010f),l,D-L.r*.3f,i==2):0;if(m==HAIR)sh=mix(.30f,1.f,sh);V df;if(M.ssb>0){V w(.34f*M.ssb,.13f*M.ssb,.07f*M.ssb);auto f=[&](F k){F x=cl((nl+k)/(1+k));return x*x*(1-k)+x*k;};F sm=sqrtf(sh);df=V(f(w.x)*mix(sh,sm,.65f*M.ssb),f(w.y)*mix(sh,sm,.2f),f(w.z)*sh);}else df=V(max(nl,0.f)*sh);
+ for(int i=0;i<NL;i++){Li&L=LS[i];V j(R()-.5f,R()-.5f,R()-.5f);V lp=L.p+nor(j)*L.r*sqrtf(R());V l=lp-p;F D=len(l);l=l/D;F at=i<2?1.f:1.f/(.25f+D*D);F nl=dot(n,l);if(i>=2&&L.r<1.9f&&max(L.c.x,L.c.y)*at<.045f)continue;F sh=L.r>1.9f?.82f:nl>-.35f?shadow(p+(m==HAIR?GN*.085f:n*.010f),l,D-L.r*.3f,i==2):0;if(m==HAIR)sh=mix(.30f,1.f,sh);V df;if(M.ssb>0){V w(.34f*M.ssb,.13f*M.ssb,.07f*M.ssb);auto f=[&](F k){F x=cl((nl+k)/(1+k));return x*x*(1-k)+x*k;};F sm=sqrtf(sh);df=V(f(w.x)*mix(sh,sm,.65f*M.ssb),f(w.y)*mix(sh,sm,.2f),f(w.z)*sh);}else df=V(max(nl,0.f)*sh);
   if(m==HAIR){V T1=nor(TT+n*SHF);F tl=dot(T1,l),tv=dot(T1,v);F c1=sqrtf(max(0.f,1-tl*tl))*sqrtf(max(0.f,1-tv*tv))-tl*tv;V hv=nor(l+v);F g=ss(-.25f,.55f,dot(GN,l))*sh;
    // لمعة بشكل حزام ناعم يتبع استدارة الرأس، وتتقطع مع الشعيرات
    F a9=dot(nor(GN+V(0,-.52f+SHF*.9f,0)),hv),band=powf(max(a9,0.f),34.f),soft=powf(max(a9,0.f),7.f);F an=.35f+.65f*powf(max(c1,0.f),4.f);sp=sp+L.c*at*g*an*(V(.095f,.078f,.064f)*band*(.45f+1.1f*max(0.f,.5f+SHF*2.4f))+V(.030f,.018f,.012f)*soft);}
@@ -195,11 +201,18 @@ static void light(V p,V rd,int m,Px&o,Rng&R,bool prim){V n=normal(p,m),GN=n;Mt M
  o.irr=irr;o.al=M.al;o.sp=sp;o.n=n;o.m=m;}
 
 int main(){char ln[4096];while(fgets(ln,4096,stdin)){char out[512];int W,H,x0,y0,x1,y1,S;int k,c=0;if(sscanf(ln,"%500s %d %d %d %d %d %d %d%n",out,&W,&H,&x0,&y0,&x1,&y1,&S,&k)<8)continue;char*s=ln+k;for(c=0;c<NP;c++)P[c]=strtof(s,&s);
- BO=V(P[TW]*.12f,P[BREATH]*.018f-P[LEAN]*.05f,P[LEAN]*.42f);HM=rot(P[YAW],P[PIT],P[ROL]);HP=PV+BO*1.35f;ik();hair(P[HX],P[HZ],P[WIND],P[WPH]);
+ BO=V(P[TW]*.12f,P[BREATH]*.018f-P[LEAN]*.05f,P[LEAN]*.42f);HM=rot(P[YAW],P[PIT],P[ROL]);HP=PV+BO*1.35f;ik();touch();hair(P[HX],P[HZ],P[WIND],P[WPH]);
  NL=0;LS[NL++]={V(-4.6f,4.4f,6.6f),1.7f,V(2.05f,1.66f,1.27f)*.98f};LS[NL++]={V(4.4f,3.0f,-4.6f),1.3f,V(1.05f,1.25f,2.2f)*.95f};LS[NL++]={V(-1.62f,TY+.42f,.98f),.10f,V(1.9f,.92f,.32f)*1.0f};if(P[GLOW]>0)LS[NL++]={V(0,TY+.62f,1.45f),.42f,V(2.7f,1.75f,.70f)*P[GLOW]};LS[NL++]={V(4.6f,.6f,6.0f),2.0f,V(9.f,8.6f,13.f)*.9f};
  V ro(0,1.15f,11.4f),ta(0,-.93f,.15f);V f=nor(ta-ro),r=nor(cross(f,V(0,1,0))),u=cross(r,f);F fl=3.62f;int w=x1-x0,h=y1-y0;vector<Px>B(w*h);
+vector<Px>A(w*h);vector<short>cnt(w*h,0),ran(w*h,0);
+ auto shot=[&](int x,int y,int s0,int s1){Px&a=A[y*w+x];Rng R{(unsigned)((x+x0)*7919+(y+y0)*104729+12345+s0*7717)*2654435761u|1u};for(int i=0;i<4;i++)R();for(int s=s0;s<s1;s++){F jx=((s*.754877f)-floorf(s*.754877f)),jy=((s*.569840f)-floorf(s*.569840f));F px=(2*(x+x0+jx)-W)/(F)H,py=-(2*(y+y0+jy)-H)/(F)H;V d=nor(r*px+u*py+f*fl);int m;ran[y*w+x]++;F t=march(ro+d*7.2f,d,9.0f,&m);if(t<0)continue;Px o;light(ro+d*(7.2f+t),d,m,o,R,true);o.sp=V(min(o.sp.x,7.f),min(o.sp.y,7.f),min(o.sp.z,7.f));if(bad(o.irr)||bad(o.sp)||bad(o.al)||bad(o.n)){ran[y*w+x]--;continue;}a.irr=a.irr+o.irr;a.al=a.al+o.al;a.sp=a.sp+o.sp;a.n=a.n+o.n;a.z+=t;if(!cnt[y*w+x]||s<S)a.m=m;cnt[y*w+x]++;}};
+ auto done=[&](int i){Px a=A[i];F at=cnt[i];if(at>0){a.irr=a.irr/at;a.al=a.al/at;a.sp=a.sp/at;a.n=nor(a.n);a.z/=at;}a.a=ran[i]>0?at/ran[i]:1;B[i]=a;};
 #pragma omp parallel for schedule(dynamic,2)
- for(int y=0;y<h;y++)for(int x=0;x<w;x++){Rng R{(unsigned)((x+x0)*7919+(y+y0)*104729+12345)*2654435761u|1u};for(int i=0;i<4;i++)R();Px a{};F at=0;int skip=0;a.z=0;for(int s=0;s<S;s++){F jx=((s*.754877f)-floorf(s*.754877f)),jy=((s*.569840f)-floorf(s*.569840f));F px=(2*(x+x0+jx)-W)/(F)H,py=-(2*(y+y0+jy)-H)/(F)H;V d=nor(r*px+u*py+f*fl);int m;F t=march(ro+d*7.2f,d,9.0f,&m);if(t<0)continue;Px o;light(ro+d*(7.2f+t),d,m,o,R,true);o.sp=V(min(o.sp.x,7.f),min(o.sp.y,7.f),min(o.sp.z,7.f));if(bad(o.irr)||bad(o.sp)||bad(o.al)||bad(o.n)){skip++;continue;}a.irr=a.irr+o.irr;a.al=a.al+o.al;a.sp=a.sp+o.sp;a.n=a.n+o.n;a.z+=t;a.m=m;at++;}if(at>0){a.irr=a.irr/at;a.al=a.al/at;a.sp=a.sp/at;a.n=nor(a.n);a.z/=at;}a.a=skip==S?1:at/(S-skip);B[y*w+x]=a;}
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++){A[y*w+x]=Px{};A[y*w+x].z=0;shot(x,y,0,S);done(y*w+x);}
+ // الحواف وحدها تأخذ عينات أكثر: مادة تغيّرت، أو سطح انثنى، أو لون انقلب
+ vector<char>E(w*h,0);for(int y=0;y<h;y++)for(int x=0;x<w;x++){Px&p=B[y*w+x];bool e=p.a>0&&p.a<1;for(int k=0;k<4&&!e;k++){int X=x+(k==0)-(k==1),Y=y+(k==2)-(k==3);if(X<0||Y<0||X>=w||Y>=h)continue;Px&o=B[Y*w+X];if((o.a>0)!=(p.a>0)||(p.a>0&&o.m!=p.m))e=true;else if(p.a>0){F l1=dot(p.al,V(.33f))+dot(p.sp,V(.33f)),l2=dot(o.al,V(.33f))+dot(o.sp,V(.33f));if(p.m==SKIN&&dot(o.n,p.n)<.80f)e=true;if((p.m==EYE||p.m==PAGE||p.m==TEETH)&&fabsf(l1-l2)>.10f)e=true;}}E[y*w+x]=e;}
+#pragma omp parallel for schedule(dynamic,2)
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(E[y*w+x]){shot(x,y,S,S+5);done(y*w+x);}
  // تنعيم الضوء وحده، فتبقى تفاصيل النسيج والشعر حادة
  for(int it=0;it<4;it++){vector<Px>C=B;int st=1<<it;
 #pragma omp parallel for

@@ -8,8 +8,8 @@ BASE = dict(YAW=0, PIT=.09, ROL=0, LEAN=0, TW=0, GX=0, GY=-.03, LID=.93, BRU=.3,
 W, H = 864, 1536; WIDE = 2732  # المقاس الطولي هو وسط المشهد العريض نفسه
 SAY = {"A": dict(MW=.185, MU=.045, MD=.150, MC=.14), "E": dict(MW=.225, MU=.035, MD=.070, MC=.24), "O": dict(MW=.105, MU=.052, MD=.092, MC=0), "S": dict(MW=.190, MU=.026, MD=.034, MC=.20)}
 # أوضاع الكفين: الرسغ، اتجاه الأصابع، باطن الكف، انثناء الأصابع. تُكتب لليمين وتُعكس لليسار
-HAND = {"rest": ((.80, -2.80, 1.05), (-.25, -.15, 1), (0, -1, 0), .25), "open": ((.93, -2.20, 1.15), (.35, .75, .55), (-.35, .25, .9), .32), "wide": ((1.10, -2.05, 1.05), (.55, .70, .45), (-.35, .35, .85), .22), "near": ((.52, -2.10, 1.35), (-.25, .85, .45), (-.95, .1, .35), .38),
-        "heart": ((.34, -2.02, .98), (-.95, .30, .15), (-.1, .1, -1), .30), "up": ((.92, -1.62, 1.05), (.10, 1, .10), (-.45, .0, .9), .22), "hush": ((.32, -1.30, 1.62), (-.16, 1, .04), (-.9, 0, -.45), .4), "page": ((.62, -2.70, 1.25), (-.55, -.05, .85), (0, -1, .1), .30)}
+HAND = {"rest": ((.80, -2.76, 1.02), (-.30, -.06, 1), (0, -1, -.06), .20), "open": ((.86, -2.22, 1.12), (.22, .80, .55), (-.42, .20, .88), .30),
+        "heart": ((.34, -2.02, .98), (-.95, .30, .15), (-.1, .1, -1), .30), "hush": ((.32, -1.30, 1.62), (-.16, 1, .04), (-.9, 0, -.45), .4)}
 
 
 def hands(l, r):
@@ -24,38 +24,48 @@ def hands(l, r):
     return out
 
 
-def track(T, f):
-    i = max(n for n in range(len(T)) if T[n][0] <= f); a = T[i]; b = T[min(i + 1, len(T) - 1)]; return a[1], b[1], 0 if a is b else (f - a[0]) / (b[0] - a[0])
-def wave(f, L, *K):
-    """منحنى ناعم يمر بقيم متباعدة بالتساوي ويعود إلى أوله."""
-    n = len(K); x = f / L * n; i = int(x) % n; u = x - int(x); p, a, b, q = (K[(i + d) % n] for d in (-1, 0, 1, 2)); return a + .5 * u * (b - p + u * (2 * p - 5 * a + 4 * b - q + u * (3 * (a - b) + q - p)))
-def blink(f, *at): return min([1] + [{0: .06, -1: .45, 1: .5}.get(f - a, 1) for a in at])
+# مكتبة الأداء: كل مقطع يبدأ وينتهي بوضعية السكون نفسها، فيتصل أي مقطع بأي مقطع بلا قفزة.
+# الاسم: (دخول، ثبات، خروج) بعدد الإطارات. الدخول والخروج 24 في الثانية، والثبات والسكون إطار لكل نبضتين
+SEGS = {"idle1": (0, 20, 0), "idle2": (0, 20, 0), "open": (18, 11, 20), "heart": (17, 11, 19), "hush": (20, 13, 21)}
+def starts():
+    a, out = 1, {}
+    for k, v in SEGS.items(): out[k] = a; a += sum(v)
+    return out
+def ticks(k): i, h, o = SEGS[k]; return [*range(i), *(i + 2 * n for n in range(h)), *(i + 2 * h + n for n in range(o))]
+LAST = sum(sum(v) for v in SEGS.values())
+EXTRA = {LAST + 1 + j: ("idle1", t) for j, t in enumerate(range(17, 29, 2))}  # الرمشة سريعة، فأوضاعها الوسطى تُرسم ولا تُقدَّر
+def jerk(u): u = min(1, max(0, u)); return u * u * u * (10 + u * (6 * u - 15))  # تسارع ثم تباطؤ كحركة الإنسان
+def blink(t, *at):
+    """الجفن يغلق في ثلاث نبضات ويفتح في خمس."""
+    return min([1] + [max(0, min(1, (a - t) / 3.4)) if t < a else max(0, min(1, (t - a - 1) / 5.2)) for a in at]) * .97 + .03
 
 
-TALK, DEEP = 40, 24  # حلقة الحديث، ثم حلقة السرّ
-def _pose(n):
-    """إطار من 1 إلى 64. كل حلقة تعود إلى أولها."""
-    if n <= TALK:
-        f = n - 1; L = TALK; g = hands(track([(0, "rest"), (5, "rest"), (10, "open"), (16, "wide"), (21, "open"), (26, "rest"), (40, "rest")], f), track([(0, "rest"), (4, "rest"), (9, "open"), (15, "wide"), (21, "near"), (25, "heart"), (31, "heart"), (37, "rest"), (40, "rest")], f)); b = blink(f, 7, 29)
-        return {**BASE, **g, "YAW": wave(f, L, 0, .15, .03, -.15, -.04), "PIT": wave(f, L, .09, .14, .06, .12, .07, .13), "ROL": wave(f, L, .02, -.07, .01, .08, .02), "GX": wave(f, L, 0, -.05, 0, .06, 0), "LID": .93 * b, "BRU": wave(f, L, .25, .75, .35, .15, .6), "BRI": wave(f, L, .1, .3, .1, .4, .1), "BREATH": wave(f, L, 0, 1, 0, 1), "TW": wave(f, L, 0, .25, 0, -.25), "LEAN": wave(f, L, .05, .2, .1, .15)}
-    f = n - 1 - TALK; L = DEEP; g = hands(track([(0, "page"), (24, "page")], f), track([(0, "page"), (3, "page"), (9, "hush"), (16, "hush"), (21, "page"), (24, "page")], f)); b = blink(f, 4, 19)
-    return {**BASE, **g, "YAW": wave(f, L, -.05, -.12, -.10, .02), "PIT": wave(f, L, .17, .20, .15, .19), "ROL": wave(f, L, .03, .07, .06, .01), "LID": (.90 + wave(f, L, 0, .05, .06, 0)) * b, "BRU": wave(f, L, .15, .7, .8, .3), "BRI": wave(f, L, .7, .9, .8, .6), "LEAN": wave(f, L, .75, .95, .95, .8), "BREATH": wave(f, L, 0, 1), "GLOW": wave(f, L, .75, .95, .85, .9), "MC": .34, "MW": .21, "SQ": .25, "TW": wave(f, L, 0, .2)}
+def _at(k, t):
+    """الوضعية بعد t نبضة (24 في الثانية) من بداية المقطع."""
+    i, h, o = SEGS[k]; T = i + 2 * h + o; u = t / T; s = math.sin(math.pi * u) ** 2; s2 = math.sin(2 * math.pi * u) * math.sin(math.pi * u); p = {**BASE, "LEAN": .06, "BREATH": s, "LID": .93}
+    if k.startswith("idle"): d = 1 if k == "idle1" else -1; return {**p, **hands(("rest", "rest", 0), ("rest", "rest", 0)), "YAW": .12 * d * s, "ROL": -.05 * d * s, "PIT": .09 + .035 * s2, "GX": -.04 * d * s, "BRU": .3 + .32 * s, "BRI": .1 + .15 * s, "TW": .22 * d * s, "LEAN": .06 + .10 * s, "LID": .93 * (blink(t, 21) if d > 0 else 1)}
+    e = lambda d=0: jerk((t - d) / (i - d)) if t < i else 1 - jerk((t - i - 2 * h) / (o - 2 + d * .5)) if t > i + 2 * h else 1; w = e(); beat = math.sin(math.pi * min(1, max(0, (t - i) / (2 * h)))) ** 2
+    if k == "open": g = hands(("rest", "open", e(3)), ("rest", "open", w)); g["LY"] += .07 * beat; g["RY"] += .09 * beat; g["LX"] -= .05 * beat; g["RX"] += .06 * beat; q = {"YAW": .06 * w - .10 * beat, "ROL": .05 * beat, "PIT": .09 - .02 * w + .03 * s2, "BRU": .3 + .5 * w, "BRI": .1 + .2 * w, "TW": .15 * beat, "LEAN": .06 + .14 * w}
+    elif k == "heart": g = hands(("rest", "rest", 0), ("rest", "heart", w)); g["RZ"] += .012 * beat; q = {"YAW": -.09 * w, "ROL": .06 * w, "PIT": .09 + .05 * w + .02 * s2, "BRU": .3 + .3 * w, "BRI": .1 + .55 * w, "LEAN": .06 + .16 * w, "SQ": .6 + .2 * w}
+    else: g = hands(("rest", "rest", 0), ("rest", "hush", w)); q = {"YAW": -.10 * w, "ROL": .06 * w + .015 * s2, "PIT": .09 + .09 * w, "BRU": .3 + .35 * w, "BRI": .1 + .65 * w, "LEAN": .06 + .80 * w, "GLOW": .12 + .75 * w, "MC": .44 - .10 * w, "MW": .25 - .035 * w, "SQ": .6 - .3 * w}
+    return {**p, **g, **q, "LID": .93 * blink(t, int(i * .55))}
 
 
 _HAIR = {}
-def sway(n):
-    """الشعر يتأخر عن الرأس ثم يلحقه ويهدأ: نابض مخمّد يُحسب على الحلقة كلها حتى تعود إلى أولها بلا قفزة."""
-    a, L = (1, TALK) if n <= TALK else (TALK + 1, DEEP)
-    if a not in _HAIR:
-        T = [_pose(a + i) for i in range(L)]; K = 8; N = L * K; at = lambda k: np.array([np.interp(np.arange(N) / K, np.arange(L + 1), [p[k] for p in T] + [T[0][k]])])[0]
-        X = at("YAW") * 1.0 + at("ROL") * -.9 + at("TW") * .10; Z = at("PIT") * 1.0 - at("LEAN") * .35; out = []
-        for M, rest in ((X, at("ROL") * .10), (Z, at("PIT") * -.05)):
-            M = np.convolve(np.tile(M, 3), np.ones(9) / 9, "same")[N:2 * N]; acc = np.roll(M, -1) + np.roll(M, 1) - 2 * M; x = v = 0; dt = 1 / (12 * K); w = 9.5; R = []
-            for i in range(N * 5): v += (-w * w * (x - rest[i % N]) - 2 * .22 * w * v - 1.15 * acc[i % N] / dt ** 2) * dt; x += v * dt; R.append(x)
-            out.append(np.array(R[-N:])[::K])
-        _HAIR[a] = out
-    X, Z = _HAIR[a]; return {"HX": float(np.clip(3 * X[n - a], -.16, .16)), "HZ": float(np.clip(2.4 * Z[n - a], -.10, .10)), "WIND": .022, "WPH": 2 * math.pi * 2 * (n - a) / L}
-def pose(n): return {**_pose(n), **sway(n)}
+def sway(k, t):
+    """الشعر يتأخر عن الرأس ثم يلحقه ويهدأ: نابض مخمّد، ساكن في أول المقطع وآخره."""
+    if k not in _HAIR:
+        T = ticks(k)[-1] + 3; K = 4; N = T * K; P = [_at(k, n / K) for n in range(N)]; at = lambda q: np.array([p[q] for p in P]); X = at("YAW") - .9 * at("ROL") + .10 * at("TW"); Z = at("PIT") - .35 * at("LEAN"); out = []
+        for M, rest in ((X, .10 * (at("ROL") - P[0]["ROL"])), (Z, -.05 * (at("PIT") - P[0]["PIT"]))):
+            acc = np.gradient(np.gradient(np.convolve(np.pad(M, 6, "edge"), np.ones(13) / 13, "valid"))) * (24 * K) ** 2; x = v = 0; dt = 1 / (24 * K); w = 9.0; R = []
+            for n in range(N): v += (-w * w * (x - rest[n]) - .5 * w * v - 1.1 * acc[n]) * dt; x += v * dt; R.append(x * min(1, (N - n) / (12 * K)))
+            out.append(np.array(R))
+        _HAIR[k] = (K, *out)
+    K, X, Z = _HAIR[k]; n = int(t * K); return {"HX": float(np.clip(2.2 * X[n], -.15, .15)), "HZ": float(np.clip(1.6 * Z[n], -.10, .10)), "WIND": .020 * math.sin(math.pi * t / (ticks(k)[-1] + 2)), "WPH": t * .30}
+def pose(n):
+    """إطار من 1 إلى LAST، ثم أوضاع الرمشة."""
+    if n in EXTRA: return {**_at(*EXTRA[n]), **sway(*EXTRA[n])}
+    k = [k for k, a in starts().items() if a <= n][-1]; t = ticks(k)[n - starts()[k]]; return {**_at(k, t), **sway(k, t)}
 
 
 def draw(jobs, S, exe="/tmp/narr"):
@@ -105,7 +115,7 @@ def main(out, frames, S=4):
     for n in frames:
         if (out / f"m_{n:03}_S.jpg").exists(): continue
         p = pose(n); y0 = 150; a = draw([(p, (0, y0, W, 1170), W)], S)[0]; low = draw([(p, (0, 1130, W, H), W)], max(1, S - 1))[0]; k = np.linspace(0, 1, 40, dtype="f4")[:, None, None]; full = np.zeros((H, W, 4), "f4"); full[y0:1170] = a; full[1170:] = low[40:]; full[1130:1170] = full[1130:1170] * (1 - k) + low[:40] * k; flat(full, p, X, 0).save(out / f"b_{n:03}.jpg", quality=91)
-        c = mouth_at(p); b = (c[0] - 92, c[1] - 74, c[0] + 92, c[1] + 86); L = draw([({**p, **m, "OPEN": 1}, b, W) for m in SAY.values()], S + 2)
+        c = mouth_at(p); b = (c[0] - 104, c[1] - 84, c[0] + 104, c[1] + 96); L = draw([({**p, **m, "OPEN": 1}, b, W) for m in SAY.values()], S)
         for k, q in zip(SAY, L): flat(q, p, X + b[0], b[1]).save(out / f"m_{n:03}_{k}.jpg", quality=92)
         box = json.loads(BOX.read_text()) if BOX.exists() else {}; box[str(n)] = list(b); BOX.write_text(json.dumps(box)); print(n, flush=True)
 
@@ -117,4 +127,4 @@ def mouth_at(p):
     q = np.array([x, y - .98, z - .12]) + B - np.array([0, 1.15, 11.4]); F = np.array([0, -2.08, -11.25]); F /= np.linalg.norm(F); R = np.cross(F, [0, 1, 0]); R /= np.linalg.norm(R); U = np.cross(R, F); k = 3.62 / (q @ F); return round((q @ R * k * H + W) / 2), round((H - q @ U * k * H) / 2)
 
 
-if __name__ == "__main__": main(sys.argv[1], [int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else range(1, TALK + DEEP + 1), int(sys.argv[3]) if len(sys.argv) > 3 else 4)
+if __name__ == "__main__": main(sys.argv[1], [int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else range(1, LAST + len(EXTRA) + 1), int(sys.argv[3]) if len(sys.argv) > 3 else 4)
