@@ -164,3 +164,6 @@ python -m pytest -q tests
 4. **يقيس نفسه:** صفحة القناة ← نمو النظام.
 
 القواعد تُحفظ في `data/lessons.json`. النظام يغيّر قواعده، ولا يعدّل كوده بنفسه.
+
+## بديل حين تنتهي ساعات Codespaces
+على Lightning AI Studio أو Google Cloud Shell: افتح الطرفية ونفّذ `git clone --depth 1 https://github.com/AHMEDBRZAN/Thka.git && cd Thka && bash cloud.sh`. يطبع الرابط وكلمة دخول عشوائية. الإيقاف: `bash cloud.sh stop`. المشاريع والمفاتيح لا تنتقل معه، لأنها محفوظة في الجهاز الأول فقط.
