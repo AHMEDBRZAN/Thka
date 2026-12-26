@@ -4,7 +4,7 @@ import re, time
 from . import config, memory, playbook, skills
 
 # ما يخص الإخراج، بالترتيب الذي يفكر به المخرج: القصة ثم اللقطة ثم الحركة ثم التفاصيل
-DIRECTOR = ("concept", "story", "script", "board", "board_motion", "board_editing", "board_characters", "board_details", "craft", "styles", "critic")
+DIRECTOR = ("concept", "story", "telling", "endings", "teller", "script", "board", "board_motion", "board_editing", "board_characters", "board_details", "craft", "styles", "critic")
 MINE = lambda: config.DATA / "my_rules.md"
 MOST = 8000
 

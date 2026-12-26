@@ -20,9 +20,9 @@ LOOK = {"cartoon": "clean 2D cartoon illustration, bold outlines, flat bright co
 def is_(br): return (br or {}).get("kit") in KITS
 
 
-def pics(br):
+def pics(br, kinds=("image",)):
     """صور صاحب القناة بترتيبها: رقم في أول الاسم أو آخره يحكم، وإلا فترتيب الرفع."""
-    L = [m for f in br.get("files") or [] if (m := inputs.get(f)) and m["kind"] == "image"]
+    L = [m for f in br.get("files") or [] if (m := inputs.get(f)) and m["kind"] in kinds]
     N = [re.search(r"^\D{0,12}?(\d{1,3})(?!\d)", m["name"].rsplit(".", 1)[0]) or re.search(r"(?<!\d)(\d{1,3})\)?$", m["name"].rsplit(".", 1)[0]) for m in L]; K = [int(x[1]) if x else None for x in N]
     return [m for _, m in sorted(zip(K, L), key=lambda z: z[0])] if L and None not in K and len(set(K)) == len(K) else L
 
@@ -37,7 +37,7 @@ def share(n, P):
 
 def fit(b, br):
     """يحوّل لوحة المشاهد إلى فيديو صور أو عرض منتج، ويضع كل صورة في مكانها."""
-    S = b["scenes"]; P = pics(br); b["clean"] = True; ix = [i for i, s in enumerate(S) if s["type"] not in CARDS or s["type"] == "title" and br["kit"] == "product"]
+    S = b["scenes"]; P = pics(br); b["clean"] = True; ix = [i for i, s in enumerate(S) if not s.get("tell") and s["type"] not in CARDS or s["type"] == "title" and br["kit"] == "product"]
     if br["kit"] == "product":
         if not P: raise ApiError("ارفع صورة المنتج أولاً", fatal=True)
         last = None; n = 0
@@ -63,16 +63,27 @@ def draft(s, b):
 
 def write(b, br, log=lambda m: None):
     """يكتب وصف صورة لكل مشهد بالإنجليزية، ويثبّت شكل الأشخاص في كل الأوصاف."""
-    I = [i for i, s in enumerate(b["scenes"]) if s["type"] == "image" and not s.get("media")]
+    I = [i for i, s in enumerate(b["scenes"]) if s["type"] == "image" and not s.get("media") and not s.get("tell")]
     if not I or not llm.available(): return b
     def chk(j):
         L = j.get("prompts") if isinstance(j, dict) else None
         if not isinstance(L, list) or len(L) != len(I) or not all(isinstance(x, str) and len(x) > 25 for x in L): raise ValueError(f"أريد {len(I)} أوصاف في prompts بترتيب المشاهد")
         return j
-    N = "\n".join(f"{n + 1}. {b['scenes'][i]['narration']}" for n, i in enumerate(I))
-    try: j = llm.ask("أنت مدير تصوير يكتب أوصاف صور لمولّد صور. كل وصف يُقرأ وحده، فلا تقل «الرجل نفسه».", f"القصة: {b['title']}\nالمشاهد بالترتيب:\n{N}\n\nاكتب لكل مشهد وصفاً إنجليزياً من 35 إلى 60 كلمة لصورة ثابتة واحدة: من فيها وماذا يفعل في هذه اللحظة، المكان والوقت، مصدر الضوء ولونه، حجم اللقطة وزاوية الكاميرا.\n- ثبّت لكل شخص عمره وشعره ولباسه وألوانه، وكررها حرفياً في كل وصف يظهر فيه.\n- غيّر حجم اللقطة بين مشهد وآخر: واسعة ثم متوسطة ثم قريبة أو تفصيل.\n- الشخص المهم في وسط الصورة أو أعلاها قليلاً، والثلث الأسفل هادئ لأن الترجمة فوقه.\n- لا كتابة ولا شعارات ولا أشخاص حقيقيين مشهورين ولا شخصيات أفلام.\n" + 'أعد JSON: {"prompts":["..."]}', js=True, role="director", temp=.6, log=log, check=chk)
+    names = {c["id"]: c["name"] for c in b.get("characters") or []}; who = lambda s: names.get(s.get("speaker"), "") if (s.get("speaker") or "narrator") != "narrator" else ""
+    N = "\n".join(f"{n + 1}. {('[يتكلم ' + who(b['scenes'][i]) + '] ') if who(b['scenes'][i]) else ''}{b['scenes'][i]['narration']}" for n, i in enumerate(I))
+    try: j = llm.ask("أنت مدير تصوير يكتب أوصاف صور لمولّد صور. كل وصف يُقرأ وحده، فلا تقل «الرجل نفسه».", f"القصة: {b['title']}\nالمشاهد بالترتيب:\n{N}\n" + (f"أبطال القصة كما رُسموا من قبل، التزم بهم حرفياً: {b['sheet']}\n" if b.get("sheet") else "") + """
+اكتب لكل مشهد وصفاً إنجليزياً من 35 إلى 60 كلمة لصورة ثابتة واحدة: من فيها وماذا يفعل في هذه اللحظة، المكان والوقت، مصدر الضوء ولونه، حجم اللقطة وزاوية الكاميرا.
+- ثبّت لكل شخص عمره وشعره ولباسه وألوانه، وكررها حرفياً في كل وصف يظهر فيه.
+- غيّر حجم اللقطة بين مشهد وآخر: واسعة ثم متوسطة ثم قريبة أو تفصيل.
+- المشهد الذي كُتب قبله [يتكلم فلان]: لقطة متوسطة أو قريبة له، وجهه كله ظاهر ومتجه نحو الكاميرا، وعيناه مفتوحتان، وفمه مغلق (mouth closed)، ولا يد أمام وجهه. الصورة تُحرّك بعد ذلك ويتكلم فيها.
+- الشخص المهم في وسط الصورة أو أعلاها قليلاً، والثلث الأسفل هادئ لأن الترجمة فوقه.
+- moves: لكل مشهد جملة إنجليزية قصيرة تصف حركة هادئة واحدة لتلك الصورة إن حُوّلت إلى مقطع من ثماني ثوان: ما يتحرك، وماذا تفعل الكاميرا.
+- لا كتابة ولا شعارات ولا أشخاص حقيقيين مشهورين ولا شخصيات أفلام.
+أعد JSON: {"prompts":["..."],"moves":["..."],"cast":"بالإنجليزية: كل شخص يظهر في أكثر من مشهد، بعمره وشعره ولباسه وألوانه، حتى أربعة أشخاص. فارغ إن لم يتكرر أحد"}""", js=True, role="director", temp=.6, log=log, check=chk)
     except ApiError as e: log(f"أوصاف الصور من المكان والأشخاص فقط: {e}"); return b
-    for i, x in zip(I, j["prompts"]): b["scenes"][i]["image"] = {"prompt": board.text(x, 500), "query": "", "real": False}
+    if board.text(j.get("cast")) and not b.get("sheet"): b["sheet"] = board.text(j["cast"], 700)
+    mv = j.get("moves") if isinstance(j.get("moves"), list) else []
+    for n, (i, x) in enumerate(zip(I, j["prompts"])): b["scenes"][i]["image"] = {"prompt": board.text(x, 500), "query": "", "real": False, **({"move": board.text(mv[n], 240)} if n < len(mv) and board.text(mv[n]) else {})}
     return b
 
 
@@ -80,15 +91,16 @@ def prompts(b, br):
     """ما يلصقه صاحب القناة في ChatGPT أو غيره: وصف لكل صورة ناقصة، ورقمها هو ترتيب رفعها."""
     out = []; look = LOOK.get(b["style"], LOOK["cinematic"])
     for i, s in enumerate(b["scenes"], 1):
-        if s["type"] == "image": out.append({"n": len(out) + 1, "scene": i, "say": s["narration"], "have": bool(s.get("media")), "prompt": f"{s['image']['prompt'].rstrip('. ')}. Style: {look}. Format: {FRAME.get(br['aspect'], 'vertical 9:16')}, one single full-frame image. Keep the lower third calm and uncluttered. No text, no letters, no logos, no borders."})
+        if s["type"] == "image" and not s.get("tell"): out.append({"n": len(out) + 1, "scene": i, "say": s["narration"], "have": bool(s.get("media")), "move": (s.get("image") or {}).get("move", ""), "prompt": f"{((s.get('image') or {}).get('prompt') or s['narration']).rstrip('. ')}. Style: {look}. Format: {FRAME.get(br['aspect'], 'vertical 9:16')}, one single full-frame image. Keep the lower third calm and uncluttered. No text, no letters, no logos, no borders."})
     return out
 
 
-def place(p, files):
+def place(p, files, at=None):
     """صور جديدة لمشروع مكتوب: بعددها كلها توزّع على المشاهد، وبعدد الناقص تملأ الناقص بالترتيب."""
-    b, br = p["board"], p["brief"]; new = [m["id"] for f in files if (m := inputs.get(f)) and m["kind"] == "image"]
-    if not new: raise ApiError("اختر صورة واحدة على الأقل", fatal=True)
-    ix = [i for i, s in enumerate(b["scenes"]) if s["type"] in ("image", "product")]; gap = [i for i in ix if not b["scenes"][i].get("media")]; P = [m["id"] for m in pics({"files": new})]
+    b, br = p["board"], p["brief"]; new = [m["id"] for f in files if (m := inputs.get(f)) and m["kind"] in ("image", "video")]
+    if not new: raise ApiError("اختر صورة أو مقطعاً واحداً على الأقل", fatal=True)
+    if len(new) == 1 and isinstance(at, int) and 0 <= at < len(b["scenes"]) and b["scenes"][at]["type"] in ("image", "product") and not b["scenes"][at].get("tell"): b["scenes"][at].pop("more", None); b["scenes"][at]["media"] = new[0]; br["files"] = list(dict.fromkeys([*(br.get("files") or []), *new]))[-60:]; return b, br  # مقطع أو صورة لمشهد بعينه
+    ix = [i for i, s in enumerate(b["scenes"]) if s["type"] in ("image", "product") and not s.get("tell")]; gap = [i for i in ix if not b["scenes"][i].get("media")]; P = [m["id"] for m in pics({"files": new}, ("image", "video"))]
     if not ix: raise ApiError("هذا المشروع ليس فيديو صور", fatal=True)
     T = gap if gap and len(P) <= len(gap) else ix
     for i, Q in zip(T, [[x] for x in P] if T is gap else share(len(ix), P)):

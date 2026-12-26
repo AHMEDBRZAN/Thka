@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy, hashlib, json, pathlib, queue, re, secrets, shutil, subprocess, threading, time, traceback, zlib
 import numpy as np
-from . import audio, board, books, channel, config, director, faith, film3d, images, inputs, letters, llm, match, memory, motion, net, publish, qa, render, review, skills, stills, tales, voice, voices
+from . import alive, audio, board, books, channel, config, director, faith, film3d, images, inputs, letters, llm, match, memory, motion, net, publish, qa, render, review, skills, stills, tales, voice, voices
 from .adapters import engines
 from .net import ApiError
 
@@ -52,13 +52,13 @@ def qual(v): return str(v) if str(v) in ("1080", "1440", "2160") else ""
 
 def create(b, saga=None):
     script = re.sub(r"[<>]", "", str(b.get("script") or "")).strip()[:20000]; br = {"topic": board.text(b.get("topic"), 1500), "script": script, "notes": board.text(b.get("notes"), 1500), "style": b.get("style") if b.get("style") in board.STYLES else "", "aspect": b.get("aspect") if b.get("aspect") in board.ASPECT else "9:16",
-          "seconds": int(board.num(b.get("seconds"), 20, 900, 60)), "dialect": b.get("dialect") if b.get("dialect") in director.DIALECT else config.settings()["channel"]["dialect"], "approve": b.get("approve", True) is not False, "images": b.get("images") if b.get("images") in ("auto", "code", "ai") else "auto",
+          "seconds": int(board.num(b.get("seconds") or 60 if str(b.get("seconds")) != "0" else 60, 20, 900, 60)), "dialect": b.get("dialect") if b.get("dialect") in director.DIALECT else config.settings()["channel"]["dialect"], "approve": b.get("approve", True) is not False, "images": b.get("images") if b.get("images") in ("auto", "code", "ai") else "auto",
           "voice": b.get("voice") if b.get("voice") in ("auto", *voices.ORDER, "none", "user") else "auto", "voiceName": b.get("voiceName") if b.get("voiceName") in voices.every() else config.settings()["voice"]["name"], "music": b.get("music") if b.get("music") in (*audio.MOODS, "none") else "",
-          "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "d3": b.get("d3") in (True, "on"), "q": qual(b.get("q")), "parts": int(board.num(b.get("parts"), 1, 6, 1)), "title": board.text(b.get("title"), 90), "kit": b.get("kit") if b.get("kit") in director.KITS else ""}
+          "files": [f for f in map(str, b.get("files") or []) if inputs.get(f)][:20], "recording": str(b.get("recording") or "") if inputs.get(b.get("recording") or "") else "", "track": str(b.get("track") or "") if inputs.get(b.get("track") or "") else "", "skills": [str(x) for x in b.get("skills") or []][:12], "draft": b.get("draft") is True, "d3": b.get("d3") in (True, "on"), "teller": b.get("teller") in (True, "on") and not b.get("d3") and b.get("kit") != "product", "ending": b.get("ending") if b.get("ending") in director.ENDINGS else "", "pics": "ai" if b.get("pics") == "ai" and b.get("kit") == "photos" else "", "live": b.get("live") not in (False, "off"), "auto": [k for k in ("seconds", "parts") if str(b.get(k)) == "0" and not b.get("d3")] or [x for x in b.get("auto") or [] if x in ("seconds", "parts")] * bool(saga), "q": qual(b.get("q")), "parts": int(board.num(b.get("parts"), 1, 6, 1)), "title": board.text(b.get("title"), 90), "kit": b.get("kit") if b.get("kit") in director.KITS else ""}
     if br["d3"]: br.update(style="cinematic", aspect="9:16", parts=1, seconds=min(br["seconds"], max(film3d.SECONDS)), images="auto", kit=br["kit"] if br["kit"] in film3d.KITS else "")  # ما لا يدعمه الوضع لا يدخل، ولو بقي محفوظاً في الصفحة
     if stills.is_(br):
         if br["style"] in ("", "documentary", "history", "stars", "rubber"): br["style"] = "cinematic"
-        br["parts"] = 1
+        if br["pics"] != "ai": br["parts"] = 1; br["auto"] = [x for x in br["auto"] if x != "parts"]  # صور من عنده: قصة واحدة بترتيبها
         if br["kit"] == "product" and not stills.pics(br) and not b.get("board"): raise ApiError("ارفع صورة المنتج من «ملفاتك» أولاً", fatal=True)
     if isinstance(b.get("book"), str):
         k = books.get(b["book"]); br.update(book=k, topic=f"{k['title']}: {k['about']}", title=br["title"] or k["title"], script="") if k else None; script = ""
@@ -119,18 +119,18 @@ class Job:
 
     def plan(self):
         p = load(self.id); br = p["brief"]; self.tick("أقرأ طلبك", .02)
-        if br.get("d3") and film3d.GUIDE not in br["notes"]: br["notes"] = (br["notes"] + "\n" + film3d.GUIDE).strip(); patch(self.id, brief=br); self.log("فيديو ثلاثي الأبعاد: الولد يحكي القصة")
+        if br.get("d3") and film3d.GUIDE not in br["notes"]: br["notes"] = (br["notes"] + "\n" + film3d.GUIDE).strip(); patch(self.id, brief=br); self.log("فيديو ثلاثي الأبعاد: الراوي يحكي القصة")
         director.stick(br) and not br.get("style") and (br.update(style="stars"), patch(self.id, brief=br), self.log("فيديو ستيك مان: البطل ألوف")); "history" in (M9 := director.modes(br)) and not br.get("style") and (br.update(style="history"), patch(self.id, brief=br)); M9 and self.log("أدلة هذا الموضوع: " + "، ".join({"history": "كرتون التاريخ", "evidence": "لوحة الأدلة", "explainer": "الشرح السريع", "reminder": "التذكير", "whatif": "ماذا لو", "rule": "عالم بقانون واحد", "evolve": "كيف يتحول", "city": "مدينة عبر الزمن", "map": "الخريطة", "photos": "فيديو من صور", "product": "عرض منتج"}.get(m, m) for m in M9)); brain = llm.available(); src = []
         if br.get("recording") and not br["script"]:
             self.tick("أفرّغ تسجيلك الصوتي", .05)
             try: br["script"] = voice.transcribe(inputs.get(br["recording"])["path"])[0]; br["voice"] = "user"; patch(self.id, brief=br); self.log("فرّغت التسجيل إلى نص")
             except ApiError as e: self.log(str(e))
         if not brain:
-            self.log("لا يوجد مفتاح ذكاء؛ أستعمل المخرج الداخلي على نصك"); self.tick("أحوّل النص إلى مشاهد", .5); b = director.offline(br); b["youtube"] = director.simple_pack(b); cons = None
+            self.log("لا يوجد مفتاح ذكاء؛ أستعمل المخرج الداخلي على نصك"); self.tick("أحوّل النص إلى مشاهد", .5); b = director.offline(br); br.get("teller") and director.front(b); b["youtube"] = director.simple_pack(b); cons = None
         else:
             llm.spent(); self.log("العقول المتاحة: " + "، ".join(brain)); mats = self.mats(br)
             if br["script"]:
-                lines, who = director.dialogue(br["script"]); sent = [x["say"] for x in lines]; scr = {"title": br.get("title") or "", "lines": lines, "characters": who}; who and self.log("أصوات في النص: " + "، ".join(c["name"] for c in who)); con = {"title": br.get("title") or " ".join(sent[0].split()[:6]), "world": "اختر عالماً واحداً مناسباً", "style": br["style"]}; cons = None
+                lines, who = director.dialogue(br["script"]); br.get("teller") and director.fronted(lines); sent = [x["say"] for x in lines]; scr = {"title": br.get("title") or "", "lines": lines, "characters": who}; who and self.log("أصوات في النص: " + "، ".join(c["name"] for c in who)); con = {"title": br.get("title") or " ".join(sent[0].split()[:6]), "world": "اختر عالماً واحداً مناسباً", "style": br["style"]}; cons = None
             elif br.get("saga") and br["saga"]["n"] > 1:
                 S9 = config.read_json(SAGA(br["saga"]["id"])); br["_saga"] = S9; con = {**S9["con"], "title": S9["parts"][br["saga"]["n"] - 1]["title"]}; cons = None; self.tick("أكتب الجزء التالي من حيث توقفنا", .38); scr = director.script(br, con, src, mats, self.log)
             elif not p.get("board") and (p.get("cache") or {}).get("for") == br["topic"] + br["notes"]:
@@ -149,7 +149,12 @@ class Job:
                     n = f.get("source"); f["url"] = src[n - 1]["url"] if isinstance(n, int) and 0 < n <= len(src) else ""
             for n in board.review(b, br["seconds"] if not br["script"] else None): self.log("ملاحظة: " + n)
             self.tick("أكتب العناوين والوصف", .9); b["youtube"] = director.pack(b, br, src, self.log)
-        if stills.is_(br): b = stills.fit(b, br); br["kit"] == "photos" and stills.write(b, br, self.log); self.log("وزّعت الصور على المشاهد" if stills.pics(br) else "كتبت وصف كل صورة: ولّدها ثم ارفعها")
+        if stills.is_(br):
+            b = stills.fit(b, br); S8 = br.get("_saga")
+            if S8 and S8.get("sheet"): b["sheet"] = S8["sheet"]  # وجوه الأبطال نفسها في كل الأجزاء
+            br["kit"] == "photos" and stills.write(b, br, self.log)
+            if S8 and b.get("sheet") and not S8.get("sheet"): S8["sheet"] = b["sheet"]; config.write_json(SAGA(br["saga"]["id"]), S8)
+        if stills.is_(br): self.log("وزّعت الصور على المشاهد" if stills.pics(br) else "كتبت وصف كل صورة، وتُرسم وحدها حين تضغط «اصنع الفيديو»" if br.get("pics") == "ai" else "كتبت وصف كل صورة: ولّدها ثم ارفعها")
         board.number(b); s, t = channel.similarity(b, self.id)
         if (d := llm.spent()): self.log(f"كلفة Claude لهذه الكتابة: نحو {d:.3f} دولار")
         if s > .35: self.log(f"تنبيه: يشبه حلقة «{t}» بنسبة {s:.0%}")
@@ -160,6 +165,7 @@ class Job:
         if not br["approve"] and not holy: self.tick(); patch(self.id, status="working", step="make"); self.make()
 
     def saga_plan(self, br, con):
+        if br.get("auto") and not br.get("saga"): self.tick("أقدّر طول القصة وعدد أجزائها", .28); br.update(director.size(br, con, self.log)); patch(self.id, brief={k: v for k, v in br.items() if not k.startswith("_")})
         if br.get("parts", 1) < 2 or br.get("saga"): return
         self.tick("أخطط أجزاء القصة", .3); S = director.saga(br, con, self.log); (config.DATA / "sagas").mkdir(exist_ok=True); S.update(title=board.text(con["title"], 70), con=con); config.write_json(SAGA(self.id), S); br["saga"] = {"id": self.id, "n": 1, "of": len(S["parts"]), "next": S["parts"][1]["title"]}; br["_saga"] = S; patch(self.id, brief={k: v for k, v in br.items() if k != "_saga"})
         for i, x in enumerate(S["parts"], 1): self.log(f"الجزء {i}: {x['title']}" + (f" — ينتهي بسؤال: {x['cliff']}" if x["cliff"] else " — النهاية"))
@@ -287,7 +293,7 @@ class Job:
         pr9 = sorted({p["name"] for i in ix for p in S[i]["props"]} | {a["carry"] for i in ix for a in S[i]["actors"] if a.get("carry")}); desc = next((S[i]["image"]["prompt"] for i in ix if S[i].get("image")), ""); rr = sum(S[i].get("reroll", 0) for i in ix)
         indoor = sp[0] in board.INDOOR and bool({"door", "opendoor"} & set(pr9)) and not old
         if indoor: pr9 = [p for p in pr9 if p not in ("door", "opendoor")]  # الباب يُرسم داخل الصورة على جدارها، ولا نضع فوقها باباً في الوسط
-        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9, old) + (", one closed wooden door set into the side wall" if indoor else ""); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else []) + (["hq"] if images.strong() else [])).encode()).hexdigest()[:14], pr9, desc, rr
+        pr = images.backdrop_prompt(desc if t9 < 2 else "", *sp, pr9, old) + (", one closed wooden door set into the side wall" if indoor else ""); return pr, "b_" + hashlib.sha1(json.dumps([pr, br["aspect"], style, t9] + ([rr] if rr else []) + (["hq"] if images.strong() else []) + (["pro"] if br.get("pics") == "ai" else [])).encode()).hexdigest()[:14], pr9, desc, rr
 
     def kin(self, br, style):
         """خلفيات جاهزة من أجزاء القصة نفسها: البيت يبقى البيت نفسه، ولا تُصرف حصة الصور مرتين."""
@@ -308,10 +314,11 @@ class Job:
         S, mode, J = b["scenes"], br["images"], []
         if mode == "code" or not images.painters(): return
         have = lambda k: (w / f"{k}.jpg").exists() and (w / f"{k}.json").exists()
+        sheet = self.sheet(b, br, w) if br.get("pics") == "ai" else None
         for s in S:
             if s["type"] in ("image", "newspaper") and s.get("image") and not s.get("media") and not s["image"]["real"]:
                 q = s["image"]; k = self.pic(s, br, b["style"])
-                if not have("i_" + k): J.append(dict(prompt=q["prompt"], out=w / f"i_{k}.jpg", asp=br["aspect"], style=b["style"], query=q["query"] or q["prompt"], seed=zlib.crc32(k.encode()) % 2 ** 31))
+                if not have("i_" + k): J.append(dict(prompt=q["prompt"], out=w / f"i_{k}.jpg", asp=br["aspect"], style=b["style"], query=q["query"] or q["prompt"], ref=sheet, seed=zlib.crc32(k.encode()) % 2 ** 31))
         P = {} if b["style"] in board.PLAIN or (b["style"] == "stars" and mode != "ai") else self.spots(S)
         if mode != "ai": P = {sp: ix for sp, ix in P.items() if sp[0] not in board.DEEP and not (sp[0] in board.INDOOR and any(S[i].get("outside") for i in ix))}
         near = {x[0][0] for x in self.kin(br, b["style"])}; P = {sp: ix for sp, ix in P.items() if sp[0] not in near}  # مكان رُسم في جزء سابق يُستعار ولا يُعاد
@@ -324,13 +331,22 @@ class Job:
         J += [dict(prompt=x[0], out=w / f"{x[1]}.jpg", asp=br["aspect"], style=b["style"], ref=ref, seed=zlib.crc32(x[1][2:].encode()) % 2 ** 31) for x in R]
         self.tick(f"الرسامون يعملون معاً على {len(J)} صور", .16); images.together(J, self.log)
 
+    def sheet(self, b, br, w):
+        """لوحة وجوه أبطال القصة: تُرسم مرة، ويقيس عليها الرسام كل صورة فلا يتغير وجه البطل."""
+        if not b.get("sheet"): return None
+        g = br.get("saga"); f = (config.DATA / "sagas" if g else w) / f"{g['id'] + '_' if g else ''}sheet_{zlib.crc32((b['sheet'] + b['style']).encode()):08x}.jpg"
+        if not f.exists(): self.tick("أرسم أبطال القصة أولاً", .16); images.get("Character reference sheet on a plain light background, each person once, full body, front view, side by side: " + b["sheet"], f, asp="16:9", style=b["style"], seed=7, log=self.log)
+        return f if f.exists() else None
+
     @staticmethod
-    def pic(s, br, style): return hashlib.sha1(json.dumps([s["image"], br["aspect"], style] + ([s["reroll"]] if s.get("reroll") else []) + (["hq"] if images.strong() else [])).encode()).hexdigest()[:14]
+    def pic(s, br, style): return hashlib.sha1(json.dumps([s["image"], br["aspect"], style] + ([s["reroll"]] if s.get("reroll") else []) + (["hq"] if images.strong() else []) + (["pro"] if br.get("pics") == "ai" else [])).encode()).hexdigest()[:14]
 
     def art(self, b, br, V, w, conf, W, H, pal):
         """صور ومقاطع وخلفيات المشاهد. كلها محفوظة، فإعادة النداء سريعة."""
         images.STRONG.on = int(br.get("q") or conf["render"]["quality"]) > 1080 and not br["draft"]; S = b["scenes"]
         if br.get("d3") and (n3 := film3d.dress(b, V, w, lambda s, i, f: self.clip(s, i, f, 0, V, W, H, None), self.log)): self.tick(f"ركّبت {n3} لقطات ثلاثية الأبعاد")
+        if any(s.get("tell") for s in S) and (n4 := film3d.front(b, V, w, lambda s, i, f: self.clip(s, i, f, 0, V, W, H, None), (W, H), self.log)): self.tick(f"الراوي أمام الكاميرا في {n4} مشاهد")
+        images.PRO.on = br.get("pics") == "ai" and images.pro(); br.get("pics") == "ai" and self.log("ChatGPT يرسم الصور باشتراكك" if images.PRO.on else "ChatGPT غير جاهز للرسم؛ أرسم الصور بالرسامين المجانيين")
         self.paint(b, br, w); cr = {}; imgs = {}; keyed = bool((config.key("cloudflare") and config.key("cloudflare_account")) or config.key("pollinations") or config.key("huggingface") or conf["images"]["local_url"]); ref = None; mode = br["images"]
         for i, s in enumerate(S):
             self.tick(f"أجهّز الصور والمقاطع {i + 1}/{len(S)}", .15 + .15 * i / len(S)); m = inputs.get(s.get("media", "")) if s.get("media") else None
@@ -393,6 +409,7 @@ class Job:
                 if done < total: self.log(f"{total - done} مشاهد خلفيتها مرسومة بالكود")
             elif b["style"] not in ("documentary", "noir") and all(images.place(*sp, br["aspect"]) for sp in spots): [ready(sp, ix) for sp, ix in spots.items()]; self.log("انتهت حصة الصور؛ استعملت أماكن الاستوديو المجسّمة بدل الرسم المسطّح")
             elif got or spots: self.log("أغلب الخلفيات لم تتوفر؛ رسمتها كلها بالكود ليبقى الأسلوب واحداً")
+        if br.get("kit") == "photos" and br.get("live", True): self.tick("أحيي الوجوه في الصور", .29); n5 = alive.wake(b, V, w, imgs, lambda s, i, f: self.clip(s, i, f, 0, V, W, H, None), (W, H), self.log); self.log(f"صور حيّة: {n5} مشاهد فيها وجه يرمش ويتنفس، ويتكلم حين يكون الكلام له")
         return imgs, cr
 
     def review(self):

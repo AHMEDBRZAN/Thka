@@ -32,6 +32,8 @@ def bind(ops, b, voice_locked=False):
             continue
         if isinstance(n, bool) or not isinstance(n, (int, float, str)) or not str(n).isdigit() or not (0 if do == "insert" else 1) <= int(n) <= len(S): continue
         if voice_locked: st.pop("narration", None)  # التعليق بصوت صاحب القناة لا يتغير نصه
+        if do != "insert" and S[int(n) - 1].get("tell"): st = {k: v for k, v in st.items() if k == "narration"}  # الراوي المجسّم: كلامه يُصحح، وصورته ثابتة
+        if do in ("redraw", "delete") and S[int(n) - 1].get("tell"): continue
         if do in ("edit", "insert") and not st or (voice_locked and do in ("insert", "delete", "voice")): continue
         if do in ("edit", "insert", "delete", "redraw", "voice"): out.append({"do": do, "sid": S[int(n) - 1]["sid"] if int(n) else "", **({"set": st} if st else {})})
     return out
@@ -105,6 +107,7 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4, path
     code = b["style"] in board.PLAIN  # خلفياته مرسومة بالكود: «إعادة توليد الصورة» لا تغيّر فيه شيئاً
     if built := {q["set"]["name"] for q in b["scenes"] if (q.get("set") or {}).get("name") in board.DEEP}: user += "\nهذه الأماكن مبنية بأثاثها الثابت، فلا تعدّه ناقصاً من props: " + "، ".join(f"{k}: {BUILT[k]}" for k in sorted(built) if k in BUILT)
     if code: user += f"\nصور هذا الأسلوب مرسومة بالكود، ولا توجد صورة مولّدة: لا تقترح redraw. لتغيير المكان غيّر set (الأماكن: {', '.join(board.SETS)}) أو الوقت أو props أو camera." + (" في كرتون التاريخ: city بغداد، village بلدة على نهر ونخيل، palace قصر بستائر، library رفوف كتب، room بيت بسيط، sea ميناء، desert صحراء، forest تل ونهر." if b["style"] == "history" else "")
+    if any(q.get("tell") for q in b["scenes"]): user += "\nمشاهد tell: «الراوي» المجسّم يكلّم المشاهد من غرفته، في الأول والآخر. اختلاف أسلوبها عن بقية الفيديو مقصود، ولا تقترح تغيير صورتها أو كاميرتها."
     say = {}
     def chk(j): say["s"] = board.text(j.get("summary") if isinstance(j, dict) else "", 240); return {"items": items(j, b, who, film, locked, limit)}
     def note(m):

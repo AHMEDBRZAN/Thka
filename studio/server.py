@@ -85,7 +85,7 @@ def static_(f):
 
 @app.get("/api/state")
 def state():
-    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, d3={"chars": film3d.CHARS, "kits": film3d.KITS, "seconds": film3d.SECONDS, "stories": film3d.STORIES, "talk": bool(film3d.talk_set())}, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=codex.linked() or claudecode.linked() or any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
+    s = config.settings(); return jsonify(version=__version__, kits={k: v[:2] for k, v in director.KITS.items()}, endings={k: v[0] for k, v in director.ENDINGS.items()}, teller=bool(film3d.talk_set()), painter=codex.linked(), channel=s["channel"], voice=s["voice"], render=s["render"], images=s["images"], learn=s["learn"], animals=s["animals"], hear=s["hear"], sound=s["sound"], why={k: v[0] for k, v in memory.WHY.items()}, claude={"when": s["llm"]["claude"], "model": s["llm"]["claude_model"]}, keys=config.key_status(), styles=board.STYLES, d3={"chars": film3d.CHARS, "kits": film3d.KITS, "seconds": film3d.SECONDS, "stories": film3d.STORIES, "talk": bool(film3d.talk_set())}, voices=voices.every(), voiceGroups=voices.groups(), moods=list(audio.MOODS), sets=board.SETS, times=board.TIMES, types=board.TYPES, actions=board.ACTIONS, emotions=board.EMOTIONS, fx=board.FX, now=pl.NOW["id"], brain=codex.linked() or claudecode.linked() or any(config.key(k) for k in ("anthropic", "gemini", "groq", "openrouter", "zai", "requesty", "pollinations", "huggingface")) or bool(config.key("cloudflare") and config.key("cloudflare_account")))
 @app.get("/api/doctor")
 def doctor(): return jsonify(config.doctor())
 @app.post("/api/settings")
@@ -293,7 +293,7 @@ def act(i, a):
     if a == "pics":
         p = pl.load(i)
         if p["status"] in ("working", "queued"): raise ApiError("انتظر انتهاء العمل الحالي", fatal=True)
-        B, br = stills.place(p, [str(x) for x in b.get("files") or []][:60]); return jsonify(pl.patch(i, board=B, brief=br))
+        B, br = stills.place(p, [str(x) for x in b.get("files") or []][:60], b.get("at") if isinstance(b.get("at"), int) else None); return jsonify(pl.patch(i, board=B, brief=br))
     if a == "undo": return jsonify(review.undo(i))
     if a == "tell": t = board.text(b.get("text"), 600); return task("إصلاح " + i, lambda log: review.tell(i, t, log))
     if a in ("make", "plan", "review"): return jsonify(pl.go(i, a, **b))
@@ -306,7 +306,9 @@ def act(i, a):
 def preview(i, n):
     """صورة سريعة لمشهد واحد قبل صناعة الفيديو كله."""
     from .render import Stage
-    p = pl.load(i); b = p["board"]; s = b["scenes"][n]; V = [dict(zip(("words", "dur"), voice.silent(s["narration"])), file=None)]; s = dict(s); im = {}; W9 = pl.folder(i) / "work" / "pv"; s.get("media") and s["type"] in ("image", "product") and (W9.mkdir(parents=True, exist_ok=True), stills.dress(s, 0, W9, im)); im = {k: v.replace("/p/work/", "/p/work/pv/") for k, v in im.items()}; f, vx = board.compile({**b, "scenes": [s]}, V, images=im, aspect=p["brief"]["aspect"], palette=config.settings()["channel"]["palette"], brand=config.settings()["channel"], quality=540, end=False); f["env"] = pl.env(vx, f["dur"], b)
+    p = pl.load(i); b = p["board"]; s = b["scenes"][n]
+    if s.get("tell") and film3d.talk_set(): return send_file(film3d.TALK / ("b_001.jpg" if p["brief"]["aspect"] == "9:16" else "wide.jpg"), mimetype="image/jpeg")
+    V = [dict(zip(("words", "dur"), voice.silent(s["narration"])), file=None)]; s = dict(s); im = {}; W9 = pl.folder(i) / "work" / "pv"; s.get("media") and s["type"] in ("image", "product") and (W9.mkdir(parents=True, exist_ok=True), stills.dress(s, 0, W9, im)); im = {k: v.replace("/p/work/", "/p/work/pv/") for k, v in im.items()}; f, vx = board.compile({**b, "scenes": [s]}, V, images=im, aspect=p["brief"]["aspect"], palette=config.settings()["channel"]["palette"], brand=config.settings()["channel"], quality=540, end=False); f["env"] = pl.env(vx, f["dur"], b)
     with Stage(f, pl.folder(i)) as st: d = st.shot(f["dur"] * .62, .85)
     r = make_response(d); r.headers["Content-Type"] = "image/jpeg"; return r
 @app.get("/api/projects/<i>/file/<f>")
@@ -344,6 +346,20 @@ def cast_del(i): cast.remove(i); return jsonify(ok=True)
 def mem_forget(): from_ = str((request.get_json(silent=True) or {}).get("k", "")); memory.forget(from_); return jsonify(ok=True)
 @app.post("/api/lessons/<int:i>/forget")
 def lesson_forget(i): channel.forget(i); return jsonify(ok=True)
+@app.get("/api/picstories")
+def picstories(): return jsonify(config.read_json(config.ROOT / "studio/picstories.json", []))
+@app.get("/api/projects/<i>/pics.zip")
+def pics_zip(i):
+    """صور الفيديو بترتيبها، ومعها وصف حركة لكل صورة، ليحوّلها صاحب القناة إلى مقاطع في موقع آخر ثم يعيدها."""
+    import io, zipfile
+    p = pl.load(i); b = p.get("board"); w = pl.folder(i) / "work"; m = io.BytesIO(); T = []; n = 0
+    with zipfile.ZipFile(m, "w") as z:
+        for x in (stills.prompts(b, p["brief"]) if b else []):
+            s = b["scenes"][x["scene"] - 1]; u = inputs.get(s["media"]) if s.get("media") else None; f = pathlib.Path(u["path"]) if u and u["kind"] == "image" else w / f"i_{pl.Job.pic(s, p['brief'], b['style'])}.jpg"
+            if f.is_file(): n += 1; z.write(f, f"{x['n']:02d}{f.suffix}"); T.append(f"{x['n']:02d}: {x['move'] or 'Subtle natural movement, slow push in.'} Keep the face, clothes and place exactly the same. No text.")
+        z.writestr("motion.txt", "\n\n".join(T))
+    if not n: raise ApiError("لا توجد صور مرسومة بعد. اصنع الفيديو أولاً", 404, fatal=True)
+    return Response(m.getvalue(), mimetype="application/zip", headers={"Content-Disposition": f'attachment; filename="pictures-{i}.zip"'})
 @app.get("/api/stories")
 def stories_(): return jsonify(tales.listing())
 @app.post("/api/stories")

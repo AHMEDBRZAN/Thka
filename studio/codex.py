@@ -110,7 +110,29 @@ def ask(model, system, user, js, images, temp, wait=150):
         said = run(cmd, q.encode("utf8"), _env(), d, wait, "ChatGPT")
         t = out.read_text("utf8").strip() if out.exists() else ""
         if t: return t
-        e = " ".join(said.decode("utf8", "ignore").split())
-        if re.search(r"(?i)usage limit|rate limit|too many requests|quota|\b429\b", e): x = ApiError("ChatGPT: وصلت حد استعمال اشتراكك الآن. أكمل بالعقول المجانية وأرجع إليه لاحقاً", 429, 1800); x.daily = True; raise x
-        if re.search(r"(?i)not logged in|unauthorized|\b401\b|log ?in again|refresh token|token.{0,20}expired", e): _SEEN.update(at=0); raise ApiError("ChatGPT: انتهى الدخول. اربطه من جديد من الإعدادات", 401, 3600)
-        raise ApiError("ChatGPT: رد فارغ " + e[-160:])
+        raise _why(said)
+
+
+def _why(said):
+    e = " ".join(said.decode("utf8", "ignore").split())
+    if re.search(r"(?i)usage limit|usage_limit|rate limit|too many requests|quota|\b429\b", e): x = ApiError("ChatGPT: وصلت حد استعمال اشتراكك الآن. أكمل بالعقول المجانية وأرجع إليه لاحقاً", 429, 1800); x.daily = True; return x
+    if re.search(r"(?i)not logged in|unauthorized|\b401\b|log ?in again|refresh token|token.{0,20}expired", e): _SEEN.update(at=0); return ApiError("ChatGPT: انتهى الدخول. اربطه من جديد من الإعدادات", 401, 3600)
+    return ApiError("ChatGPT: رد فارغ " + e[-160:])
+
+
+_PIC = threading.Lock(); _USED = set()
+def picture(prompt, ref=None, wait=420):
+    """صورة واحدة بأداة الرسم الرسمية داخل Codex، من حصة الاشتراك نفسه. لا أوامر على الجهاز: Codex يحفظها في مجلده ونأخذها منه."""
+    s = config.settings()["llm"]; box = HOME() / "generated_images"; t0 = time.time() - 2
+    with tempfile.TemporaryDirectory(prefix="alf-pic-") as d:
+        d = pathlib.Path(d); pics = []
+        if ref: f = d / "ref.jpg"; shutil.copy(ref, f); pics = ["-i", str(f)]
+        cmd = [binary(), "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--no-subagents", "-s", "read-only", "--web-search", "disabled", "--effort", "low", "--color", "never", "-C", str(d), "--enable", "image_generation", *[x for f in OFF if f != "image_generation" for x in ("--disable", f)], *([] if s.get("codex_model") in (None, "", "auto") else ["-m", s["codex_model"]]), *pics, "-"]
+        said = run(cmd, ("Use the built-in image generation tool exactly once to create this picture. Leave the file where the tool saves it. Do not run commands or write code. Then answer with the single word: done.\n\n" + prompt).encode("utf8"), _env(), d, wait, "ChatGPT")
+        m = re.search(rb'"(?:thread|session|conversation)_id"\s*:\s*"([\w-]{8,})"', said); own = box / m[1].decode() if m else None
+        with _PIC:
+            L = [f for f in ((own if own and own.is_dir() else box).rglob("*") if box.exists() else []) if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and str(f) not in _USED and f.stat().st_mtime >= t0]
+            if L: f = max(L, key=lambda f: f.stat().st_mtime); _USED.add(str(f)); b = f.read_bytes(); f.unlink(missing_ok=True); return b
+    e = _why(said)
+    if e.status in (401, 429): raise e
+    raise ApiError("ChatGPT لم يولّد الصورة. الرسم داخل Codex يحتاج اشتراك Plus أو أعلى، وغير متاح في المجاني. أكمل بالرسامين المجانيين", 403, 21600, fatal=True)

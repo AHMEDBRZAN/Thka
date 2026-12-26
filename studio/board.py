@@ -165,7 +165,7 @@ def clean(b, *, style=None):
         if t == "kinetic" and not q["text"]: q["text"] = q["narration"]
         if (need and not q[need]) or (t in ("title", "quote", "newspaper", "kinetic") and not q["text"]): fixes.append(f"مشهد {i + 1}: {t} ناقص البيانات، صار عنواناً"); q["type"] = "title"; q["text"] = q["text"] or " ".join(words_of(q["narration"])[:5]) or out["title"]
         im = D(s.get("image"))
-        if text(im.get("prompt"), 500) or text(im.get("query")): q["image"] = {"prompt": text(im.get("prompt"), 500), "query": text(im.get("query"), 90), "real": im.get("real") is True}
+        if text(im.get("prompt"), 500) or text(im.get("query")): q["image"] = {"prompt": text(im.get("prompt"), 500), "query": text(im.get("query"), 90), "real": im.get("real") is True, **({"move": text(im["move"], 240)} if text(im.get("move")) else {})}
         for z in ("media", "media_start"):
             if s.get(z) not in (None, ""): q[z] = num(s[z], 0, 36000, 0) if z == "media_start" else re.sub(r"[^\w.\-]", "", str(s[z]))[:80]
         if out["style"] != "history" or t != "story":  # كرتون التاريخ طبقة رسم أخرى
@@ -181,6 +181,7 @@ def clean(b, *, style=None):
         if pick(s.get("tone"), TONES): q["tone"] = pick(s["tone"], TONES)
         if s.get("nocap") is True: q["nocap"] = True
         if s.get("wet") is True: q["wet"] = True
+        if s.get("tell") in ("open", "end") and t == "image": q["tell"] = s["tell"]  # الراوي المجسّم أمام الكاميرا
         if text(s.get("see")): q["see"] = text(s["see"], 300)
         for z in ("reroll", "take"):
             if num(s.get(z), 0, 99, 0): q[z] = int(num(s[z], 0, 99, 0))
@@ -188,7 +189,7 @@ def clean(b, *, style=None):
         out["scenes"].append(q)
     if not out["scenes"]: raise ValueError("لا توجد مشاهد في الرد")
     number(out); fixes += [] if b.get("exact") is True else sense(out)  # قصة مكتوبة بإخراجها: لا تُنقل أدواتها
-    for k in ("facts", "youtube", "hook", "matched", "exact", "previewed"):
+    for k in ("sheet", "facts", "youtube", "hook", "matched", "exact", "previewed"):
         if b.get(k): out[k] = b[k]
     return out, fixes
 

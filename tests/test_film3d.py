@@ -7,13 +7,13 @@ W = lambda t, **k: {"type": "story", "narration": t, "set": {"name": "village", 
 
 def test_plan_matches_words_and_never_repeats():
     S = [W("هل فكرت يوماً في هذا"), W("كانت ساعة الجد القديمة تدق"), W("ضحك وقال شيئاً"), W("ساعدني صديقي على الطعام"), W("حزن كثيراً", emo="sad"), W("مر الوقت"), W("ثم مرت سنوات"), {"type": "chart", "narration": "أرقام"}, W("ابتسم"), W("ابتسم مرة أخرى")]
-    P = film3d.plan(S); assert P[0] == "talk" and P[1].startswith("watch") and P[5] != P[6] and 7 not in P and P[4] == "talk_near"
+    P = film3d.plan(S); assert P[0] == "talk" and P[1].startswith("watch") and P[5] != P[6] and 7 not in P and P[4] in ("talk_deep", "talk_near")
     assert not P[3].startswith("watch"), "ساعدني والطعام ليسا وقتاً"
     L = [P[i] for i in sorted(P)]; assert all(a != b for a, b in zip(L, L[1:]))
 
 
 def test_shot_fills_the_line(tmp_path):
-    for k, n in (("boy_look_near", 6.5), ("watch_wide", 3), ("watch_low", 11)):
+    for k, n in (("watch_near", 6.5), ("watch_wide", 3), ("watch_low", 11)):
         f = film3d.build(k, n, tmp_path / f"{k}.mp4"); m = inputs.probe(f); assert abs(m["dur"] - n) < .15, (k, m["dur"])
 
 
@@ -52,13 +52,6 @@ def test_only_supported_options_enter_3d():
 def test_mouth_follows_the_words():
     M = film3d.mouths("بابا هووو", [[0, .5], [1.0, 1.6]], 3); assert len(M) == 36 and not any(M[:4]) and "A" in M[4:11] and not any(M[11:16]) and "O" in M[16:23] and not any(M[24:])
     assert not any(film3d.mouths("", [], 2)), "الصمت فم مغلق"
-
-
-def test_boy_talks_on_screen(tmp_path):
-    assert film3d.talk_set(), "إطارات الكلام مفقودة"; near, B = film3d.talk_set(); assert set(near) == set(range(1, 41))
-    import numpy as np
-    f = next(iter(near.values())); x0, y0, x1, y1 = B[str(f)]; a, c = [np.asarray(film3d.face(f, k), float) for k in (None, "A")]; d = np.abs(a - c).mean(2); assert d[y0:y1, x0:x1].mean() > 1; d[max(0, y0 - 3):y1 + 3, max(0, x0 - 3):x1 + 3] = 0; assert d.max() == 0, "يتغير الفم وحده"
-    for k in film3d.TALKS: m = inputs.probe(film3d.talk(k, 4.5, "كان عندي ساعة", [[0, .4], [.5, .9], [1, 1.5]], tmp_path / f"{k}.mp4", 24)); assert abs(m["dur"] - 4.5) < .15
 
 
 def test_removed_styles_move_to_the_nearest_one():

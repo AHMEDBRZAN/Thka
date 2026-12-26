@@ -32,6 +32,7 @@ def _head(br, extra=""):
 المدة: {n} ثانية تقريباً، أي نحو {int(n * pace(br))} كلمة منطوقة. المقاس: {br['aspect']}. اللغة: {DIALECT.get(br['dialect'], DIALECT['msa'])}.
 {'النمط البصري: ' + board.STYLES[br['style']] if br.get('style') in board.STYLES else 'اختر أنسب نمط بصري.'}
 {('ملاحظات صاحب القناة: ' + br['notes']) if br.get('notes') else ''}
+{('نوع النهاية الذي طلبه صاحب القناة: ' + ending(br)[1]) if ending(br) else ''}
 {faith.RULE if faith.about(br) else ''}
 {books.told(br['book']) if br.get('book') else ''}
 {guide('iraqi') if br['dialect'] == 'iraqi' else ''}
@@ -55,7 +56,7 @@ def _src(src): return "\n\n".join(f"[{i + 1}] {s['title']} ({s['url']})\n{s['tex
 
 
 def concept(br, src, mats, log):
-    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += "\n\n" + guide("craft") + stars(br) + lessons() + "\n\n" + guide("story") + stickman(br) + ("\n\n" + guide("book") if br.get("book") else ""); past = channel.past()
+    g, used = skills.context("concept", _about(br, mats), br.get("skills")); g += "\n\n" + guide("craft") + stars(br) + lessons() + "\n\n" + tales() + stickman(br) + ("\n\n" + guide("book") if br.get("book") else ""); past = channel.past()
     def chk(j):
         c = [x for x in j.get("concepts", []) if isinstance(x, dict) and x.get("title") and x.get("hook")]
         thin = [x["title"] for x in c if len([k for k in PLOT if len(words_of(board.text(x.get(k), 300))) >= 2]) < len(PLOT)]
@@ -82,7 +83,17 @@ def saga(br, con, log):
         if any(not board.text(p.get("cliff")) for p in P[:-1]): raise ValueError("كل جزء ما عدا الأخير يحتاج cliff: السؤال المعلّق في آخره")
         return {"parts": [{"title": board.text(p["title"], 60), "beats": [board.text(x, 240) for x in p["beats"]][:8], "end": board.text(p.get("end"), 240), "cliff": board.text(p.get("cliff"), 240) if i < n - 1 else ""} for i, p in enumerate(P)], "characters": [c for c in j.get("characters", []) if isinstance(c, dict)][:8]}
     log(f"أخطط القصة كاملة في {n} أجزاء قبل كتابة أي جزء")
-    return llm.ask(WHO + "\n\n" + guide("story"), _head(br, f"الفكرة: {json.dumps(con, ensure_ascii=False)}") + f'\nقسّم هذه القصة إلى {n} أجزاء. المدة أعلاه لكل جزء. الأحداث مترابطة بـ«لذلك» و«لكن». أعد JSON: {{"characters":[{{"id":"","name":"","who":"","voice":"m|f"}}],"parts":[{{"title":"","beats":["حدث يُرى"],"end":"آخر مشهد في الجزء","cliff":"السؤال المعلّق"}}]}}', js=True, role="director", log=log, check=chk)
+    return llm.ask(WHO + "\n\n" + tales(), _head(br, f"الفكرة: {json.dumps(con, ensure_ascii=False)}") + f'\nقسّم هذه القصة إلى {n} أجزاء. المدة أعلاه لكل جزء. الأحداث مترابطة بـ«لذلك» و«لكن». أعد JSON: {{"characters":[{{"id":"","name":"","who":"","voice":"m|f"}}],"parts":[{{"title":"","beats":["حدث يُرى"],"end":"آخر مشهد في الجزء","cliff":"السؤال المعلّق"}}]}}', js=True, role="director", log=log, check=chk)
+
+
+def size(br, con, log):
+    """الذكاء يقدّر: كم جزءاً تحتاج هذه القصة، وكم ثانية للجزء. القصة القصيرة لا تُمط، والكبيرة لا تُختصر."""
+    A = br.get("auto") or []; top = 175 if br["aspect"] == "9:16" else 600  # الشورت حتى ثلاث دقائق
+    def chk(j): return {"parts": int(board.num(j["parts"], 1, 5, 1)), "seconds": int(board.num(j["seconds"], 40, top, 90)), "why": board.text(j.get("why"), 160)}
+    fixed = "" if len(A) == 2 else f"عدد الأجزاء ثابت: {br['parts']}." if "seconds" in A else f"مدة الجزء ثابتة: {br['seconds']} ثانية."
+    try: r = llm.ask("أنت محرر قصص خبير بطول الحكاية المناسب للشاشة.", f"القصة: {json.dumps({k: con.get(k) for k in ('title', 'hook', *PLOT, 'twist')}, ensure_ascii=False)}\nالموضوع كما كتبه صاحبه: {br['topic'][:900]}\nالمقاس: {br['aspect']}. أقصى مدة للجزء {top} ثانية. {fixed}\nكم جزءاً تحتاج، وكم ثانية لكل جزء؟ عُدّ الأحداث التي لا تُحذف: كل حدث نحو 12 ثانية. جزء واحد إن انتهت القصة بأقل من عشرة أحداث. لا تقسم إلا إن كان لكل جزء مشكلة تخصه وتوقف مشوّق حقيقي. أعد JSON: {{\"parts\":1,\"seconds\":90,\"why\":\"جملة\"}}", js=True, light=True, temp=.2, log=log, check=chk)
+    except ApiError as e: log(f"قدّرت الطول بنفسي: {str(e)[:80]}"); r = {"parts": 1, "seconds": 90, "why": ""}
+    out = {k: r[k] for k in A if k in r}; n, s = out.get("parts", br["parts"]), out.get("seconds", br["seconds"]); log(f"حجم القصة: {'جزء واحد' if n == 1 else str(n) + ' أجزاء'}، نحو {s} ثانية لكل جزء" + (f". {r['why']}" if r["why"] else "")); return out
 
 
 def _part(br):
@@ -164,7 +175,7 @@ def stickman(br): return "\n\n" + guide("stickman") if stick(br) else ""
 
 
 KITS = {  # أزرار «ابدأ بشكل جاهز»: العنوان، مثال، الأدلة المضافة، وما يُطلب من المخرج
-    "photos": ("فيديو من صورك", "قصة ساعاتي عجوز، بصور أولّدها في ChatGPT وأرفعها هنا", ["photos"], "كل المشاهد image، والقصة يحملها الراوي وحده."),
+    "photos": ("فيديو بتوليد الصور", "قصة ساعاتي عجوز اكتشف أن ساعات المدينة تتأخر دقيقة كل ليلة", ["photos"], "كل المشاهد image. إن كانت الصور من توليد الذكاء فثلث الجمل على الأقل تقولها الشخصيات بصوتها."),
     "product": ("عرض منتج", "عطر رجالي برائحة العود، زجاجة سوداء، ثباته طويل", ["product"], "كل المشاهد product كما في الدليل، والراوي وحده يتكلم. لا معلومة عن المنتج غير ما كتبه صاحبه."),
     "whatif": ("شنو لو؟", "ماذا لو اختفى القمر؟", ["whatif"], ""),
     "breakdown": ("فكّكه قطعة قطعة", "ماذا في داخل ساعة الجيب؟", ["explainer"], "أول الفيديو مجسم blender مع template: model و shot: explode، ثم مشهد لكل قطعة مهمة: ما اسمها، وماذا تفعل، وماذا يحدث لو تعطلت. مشهد blender واحد يكفي. لا اسم شركة ولا شعارها."),
@@ -200,13 +211,52 @@ def modes(br, con=None):
     M = [m for m in (kit(br) or ("", "", []))[2] if m not in M] + M
     if br.get("book"): M = [m for m in M if m in ("history", "funny", "map")]  # الحكاية لها دليلها، ولا تصير شرحاً أو لغزاً بسبب كلمة عابرة
     return M[:3]  # أكثر من ثلاثة أدلة يشتت الكاتب
-def mode_guides(br, con=None): return ("\n\n" + guide("book") if br.get("book") else "") + "".join("\n\n" + guide(m) for m in modes(br, con)) + (f"\n\n# الشكل الذي اختاره صاحب القناة: {kit(br)[0]}\n{kit(br)[3]}" if kit(br) else "")
+def mode_guides(br, con=None): return ("\n\n" + guide("teller") if br.get("teller") else "") + ("\n\n" + guide("book") if br.get("book") else "") + "".join("\n\n" + guide(m) for m in modes(br, con)) + (f"\n\n# الشكل الذي اختاره صاحب القناة: {kit(br)[0]}\n{kit(br)[3]}" if kit(br) else "")
 
 
 def lessons():
     """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
     from . import memory, playbook
     L = list(dict.fromkeys(memory.rules() + channel.lessons())); return "\n\n# أخطاء سبق اكتشافها وإصلاحها، ودروس من صاحب القناة: لا تكررها\n" + "\n".join("- " + x for x in L) + "\n\n# دليل العقول: امنع الخطأ قبل أن يقع\n" + playbook.prevent() + guides.rules() if L else guides.rules()
+
+
+ENDINGS = {  # نوع النهاية الذي يختاره صاحب القناة: الاسم، وما يُطلب من الكاتب
+    "full": ("نهاية كاملة", "مغلقة: كل سؤال يُجاب ونعرف مصير البطل."), "sweet": ("حلوة مُرّة", "حلوة مُرّة: يربح شيئاً ويخسر شيئاً يحبه."), "sad": ("حزينة", "حزينة، سببها اختيار البطل نفسه، وعلاماتها ظهرت من قبل."), "twist": ("مفاجأة", "مفاجأة عادلة: زرعنا دليلها مرتين أمام عين المشاهد."),
+    "circle": ("ترجع للبداية", "دائرية: صورة البداية نفسها وقد تغيّر معناها."), "open": ("مفتوحة", "مفتوحة: المعنى مكتمل، والجواب بين احتمالين لكل منهما دليل."), "cliff": ("مشوّقة، والبقية لاحقاً", "معلّقة: تتوقف قبل النتيجة بلحظة، ويُقال صراحة إن البقية في الحلقة القادمة.")}
+def ending(br): return ENDINGS.get(br.get("ending") or "") if (br.get("saga") or {}).get("of", 1) == (br.get("saga") or {}).get("n", 1) else None
+def tales(): return guide("story") + "\n\n" + guide("telling") + "\n\n" + guide("endings")
+
+
+def fronted(L):
+    """أسطر الراوي أمام الكاميرا: في أول القصة وآخرها فقط، ولو نسي الكاتب تعليمها. tell: open أو end."""
+    for x in L:
+        t = str(x.get("speaker") or "").strip() in ("teller", "الراوي") or bool(x.get("tell")); x.pop("tell", None)
+        if t: x.update(speaker="narrator", tell="open")
+    n = len(L); own = lambda i, k: L[i].get("tell") if k else (L[i].get("speaker") or "narrator") == "narrator"
+    def run(ix, most, k):
+        c = 0
+        for i in ix:
+            if c >= most or not own(i, k): break
+            c += 1
+        return c
+    a = run(range(n), 4, True) or run(range(n), 2, False); z = run(range(n - 1, -1, -1), 5, True) or run(range(n - 1, -1, -1), 3, False)
+    while a + z > max(0, n - 3) and a + z: a, z = (a - 1, z) if a >= z else (a, z - 1)  # يبقى للقصة نفسها وسط
+    for i, x in enumerate(L):
+        x.pop("tell", None)
+        if i < a: x["tell"] = "open"
+        elif i >= n - z: x["tell"] = "end"
+    return L
+
+
+def front(b):
+    """لوحة كتبها المخرج الداخلي: أول مشهدين للراوي وآخر مشهدين يصيران أمام الكاميرا."""
+    S = b["scenes"]; L = fronted([{"speaker": s.get("speaker"), "say": s["narration"]} if words_of(s["narration"]) else {"speaker": "-", "say": ""} for s in S])
+    for i, x in enumerate(L):
+        if x.get("tell"): S[i] = {**face(x, i), **({"sid": S[i]["sid"]} if S[i].get("sid") else {})}
+    return b
+
+
+def face(x, i=0): return {"type": "image", "tell": x["tell"], "speaker": "narrator", "narration": board.text(x["say"], 400), "text": "", "fx": [], "transition": "fade" if x["tell"] == "open" and not i else "cut" if i else "fade"}
 
 
 def guide(name): f = skills.BUILTIN / f"{name}.md"; return f.read_text("utf8") if f.exists() else ""
@@ -218,14 +268,15 @@ def style_note(style):
 
 
 def script(br, con, src, mats, log):
-    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + guide("story") + stickman(br) + mode_guides(br, con) + guides.rules(); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
+    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + tales() + stickman(br) + mode_guides(br, con) + guides.rules(); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
     def chk(j):
         S = [x for x in j.get("lines", []) if isinstance(x, dict) and board.text(x.get("say"))]
-        n = sum(len(words_of(x["say"])) for x in S); j["lines"] = S
+        n = sum(len(words_of(x["say"])) for x in S); j["lines"] = S; lazy = br.get("teller") and not any(x.get("speaker") in ("teller", "الراوي") or x.get("tell") for x in S); br.get("teller") and fronted(S)
         if len(S) < 3: raise ValueError("أريد lines فيها ثلاثة أسطر على الأقل")
         talk = sum(board.text(x.get("speaker")) not in ("", "narrator") for x in S)
+        if lazy: raise llm.Weak("لا أسطر للراوي أمام الكاميرا. اجعل speaker يساوي teller في أول سطرين إلى أربعة، وفي آخر ثلاثة إلى خمسة", j)
         if br.get("style") != "documentary" and len(j.get("characters") or []) and talk < max(2, len(S) * .2): raise llm.Weak(f"{talk} أسطر فقط بأصوات الشخصيات. اجعل ثلث الأسطر حواراً مباشراً، speaker فيه معرّف الشخصية", j)
-        if bad := match.mouths(S): raise llm.Weak(f"الأسطر {bad[:8]} كلام مباشر لشخصية، وspeaker فيها الراوي. اجعل speaker صاحب الكلام، وأضفه إلى characters إن غاب", j)
+        if bad := match.mouths([{**x, "speaker": "teller"} if x.get("tell") else x for x in S]): raise llm.Weak(f"الأسطر {bad[:8]} كلام مباشر لشخصية، وspeaker فيها الراوي. اجعل speaker صاحب الكلام، وأضفه إلى characters إن غاب", j)
         if n < lo: raise llm.Weak(f"النص {n} كلمة فقط؛ المطلوب بين {lo} و{int(lo * 1.4)} كلمة موزعة على جمل", j)
         return j
     j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\n{_part(br)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة واحدة من 6 إلى 16 كلمة، فيها شيء واحد يُرى. أول سطر أقل من 12 كلمة وفيه الشخصية أو الشيء الأهم. اكتب بأشياء وأفعال تُرسم، لا بأفكار مجردة مثل «الزمن سجن». أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف","voice":"m|f"}],"lines":[{"speaker":"narrator|id","say":"","see":"المكان بالضبط، ومن فيه، وماذا يفعل، والشيء المهم الذي يظهر"}],"facts":[{"claim":"","source":1}]}', js=True, role="director", log=log, check=chk)
@@ -256,7 +307,7 @@ def panel(br, con, j, log):
 def rework(br, con, src, j, V, chk, log):
     """الكاتب يصلح ما اعترض عليه المجلس، ولا يلمس غيره."""
     N = "\n".join(f"- {v['by']}: {v['why']} {('← ' + v['fix']) if v['fix'] else ''}" for v in V if not v["ok"]); log("الكاتب يعدّل السيناريو حسب اعتراضات المجلس")
-    try: k = llm.ask(WHO + "\n\n" + guide("story") + mode_guides(br, con), f"{_head(br)}\nالحبكة: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nاعتراضات المجلس:\n{N}\n\nخذ بالاعتراض الصحيح، وتجاهل ما يخالف المصدر أو يضيف حشواً. أعد السيناريو كاملاً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, role="director", temp=.5, log=log, check=chk, total=330)
+    try: k = llm.ask(WHO + "\n\n" + tales() + mode_guides(br, con), f"{_head(br)}\nالحبكة: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nاعتراضات المجلس:\n{N}\n\nخذ بالاعتراض الصحيح، وتجاهل ما يخالف المصدر أو يضيف حشواً. أعد السيناريو كاملاً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, role="director", temp=.5, log=log, check=chk, total=330)
     except ApiError as e: log(f"تعذّر التعديل: {e}"); return j
     for n in board.L(k.get("notes"))[:4]: log(f"عُدّل: {board.text(n)}")
     return {**j, **{x: y for x, y in k.items() if y}}
@@ -333,7 +384,7 @@ def storyboard(br, con, scr, mats, log, tick=None):
     docu = (br.get("style") or con.get("style")) == "documentary"; g, used = skills.context("board", _about(br, mats, con), br.get("skills"), 7500); _used("المشاهد", used, log); g += stars(br) + lessons() + stickman(br) + mode_guides(br, con); L, out, cast = scr["lines"], [], json.loads(json.dumps((br.get("_saga") or {}).get("cast") or []))
     if docu: g += "\n\n" + guide("documentary")
     g += style_note(br.get("style") or con.get("style"))
-    batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}
+    front = [x for x in L if x.get("tell")] if br.get("teller") else []; L = [x for x in L if x not in front]; batch = [L[i:i + 5] for i in range(0, len(L), 5)]; meta = {}
     for n, part in enumerate(batch):
         log(f"أوزّع المشاهد: الجزء {n + 1} من {len(batch)}")
         if tick: tick(f"أوزّع المشاهد والحركة {n + 1}/{len(batch)}", .62 + .26 * n / len(batch))
@@ -377,6 +428,8 @@ def storyboard(br, con, scr, mats, log, tick=None):
             log(f"الجزء {n + 1}: {e} — أكملته بالمخرج الداخلي"); b = voices_of(offline({**br, "script": " ".join(x["say"] for x in part)}, cast), part)
         cast = cast or b["characters"]; meta = meta or b; out += b["scenes"]
         for f in b.pop("_fix", [])[:5]: log("أصلحت: " + f)
+    if front:  # الراوي يفتتح ويختم، والقصة بينهما
+        A, Z = ([x for x in front if x["tell"] == k] for k in ("open", "end")); out[0]["transition"] = "flash" if A else out[0].get("transition", "fade"); out = [face(x, i) for i, x in enumerate(A)] + out + [face(x, i) for i, x in enumerate(Z)]
     return {"matched": 5, "title": board.text(scr.get("title"), 90) or con["title"], "style": meta["style"], "music": meta["music"], "characters": cast, "scenes": out, "facts": scr.get("facts", [])}
 
 

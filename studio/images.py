@@ -183,7 +183,20 @@ def local(prompt, asp, seed, ref):
     return _b64(r["images"][0]), "مولّد محلي", "حسب النموذج المثبت"
 
 
-PROVIDERS = {f.__name__: f for f in (local, cloudflare, pollinations, huggingface, horde, commons, openverse)}
+PRO = threading.local()  # طلب صاحب القناة أن يرسم ChatGPT هذا الفيديو
+def pro():
+    from . import codex
+    return codex.linked() and COOL.ready("img:chatgpt")
+
+
+def chatgpt(prompt, asp, seed, ref):
+    if not getattr(PRO, "on", False): return None
+    from . import codex
+    size = {"9:16": "vertical 9:16 portrait", "16:9": "wide 16:9 landscape", "1:1": "square 1:1"}[asp]
+    return codex.picture(f"{prompt}\nComposition: {size}, one single full-frame image, main subject inside the central area, lower third calm for captions." + ("\nThe attached picture is the character reference sheet: keep the same faces, hair, clothes and colors for the same people. Do not copy its layout." if ref else ""), ref), "ChatGPT Images باشتراك صاحب القناة", "شروط OpenAI: الناتج لصاحب الحساب"
+
+
+PROVIDERS = {f.__name__: f for f in (chatgpt, local, cloudflare, pollinations, huggingface, horde, commons, openverse)}
 REAL = {"commons", "openverse"}
 
 
@@ -221,7 +234,7 @@ def polish(im, style, asp="16:9", real=False):
 def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=None, ref=None, first="", log=print):
     """يعيد وصف المصدر أو None إن فشل الجميع (فيُرسم المشهد بالكود)."""
     seed = seed if seed is not None else random.randrange(1, 2 ** 31); out = pathlib.Path(out)
-    order = ["local"] + [p for p in config.settings()["images"]["order"] if p in PROVIDERS]
+    order = (["chatgpt"] if getattr(PRO, "on", False) else []) + ["local"] + [p for p in config.settings()["images"]["order"] if p in PROVIDERS]
     order = [p for p in order if p in REAL] + ([] if real == "only" else [p for p in order if p not in REAL]) if real else [p for p in order if p not in REAL]
     if first in order: order.remove(first); order.insert(0, first)  # كل رسام يبدأ من خدمة مختلفة حين يرسمون معاً
     full = f"{prompt}. {STYLE_PROMPT.get(style, '')}. No text, no letters, no watermark."
@@ -245,6 +258,7 @@ def get(prompt, out, *, asp="16:9", style="cartoon", real=False, query="", seed=
 def painters():
     """الرسامون الجاهزون الآن من عائلة واحدة (FLUX)، حتى لا يختلف الأسلوب بين خلفية وأخرى."""
     k = {"cloudflare": config.key("cloudflare") and config.key("cloudflare_account"), "pollinations": config.key("pollinations"), "huggingface": config.key("huggingface"), "local": config.settings()["images"].get("local_url")}
+    if getattr(PRO, "on", False) and COOL.ready("img:chatgpt"): return ["chatgpt"]
     return [p for p in ("local", *config.settings()["images"]["order"]) if k.get(p) and COOL.ready("img:" + p)]
 
 
@@ -252,9 +266,9 @@ def together(jobs, log=print, tick=None):
     """يرسم عدة صور في الوقت نفسه: jobs قائمة من معاملات get. كل صورة تُحفظ مع بطاقتها، ومن تعثّر يُعاد لاحقاً وحده."""
     P = painters(); n = min(len(jobs), max(1, int(config.settings()["images"].get("painters") or 3)), 6)
     if not P or n < 2: return 0
-    stop, on, done = getattr(net.LOCAL, "cancel", None), strong(), [0]
+    stop, on, done, big = getattr(net.LOCAL, "cancel", None), strong(), [0], getattr(PRO, "on", False)
     def go(x):
-        i, j = x; net.LOCAL.cancel = stop; STRONG.on = on; j = dict(j); f = pathlib.Path(j.pop("out")); pr = j.pop("prompt")
+        i, j = x; net.LOCAL.cancel = stop; STRONG.on = on; PRO.on = big; j = dict(j); f = pathlib.Path(j.pop("out")); pr = j.pop("prompt")
         c = get(pr, f, first=P[i % len(P)], log=log, **j)
         if c: config.write_json(f.with_suffix(".json"), c); done[0] += 1
         tick and tick(done[0]); return bool(c)
