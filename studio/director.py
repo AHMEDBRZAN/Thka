@@ -1,7 +1,7 @@
 """المخرج: بحث ← فكرة ← سيناريو ← ناقد ← لوحة مشاهد ← حزمة نشر. وله بديل يعمل بلا ذكاء اصطناعي."""
 from __future__ import annotations
 import json, re, zlib
-from . import board, books, channel, config, council, faith, llm, match, net, skills, voices
+from . import board, books, channel, config, council, faith, guides, llm, match, net, skills, voices
 from .net import ApiError
 from .voice import DIAC, norm, words_of
 
@@ -63,7 +63,7 @@ def concept(br, src, mats, log):
         if thin: k = c[min(int(board.num(j.get("best"), 0, 2, 0)), len(c) - 1)]; c = [x for x in c if x["title"] not in thin]; j = {**j, "best": c.index(k) if k in c else 0, "concepts": j["concepts"]}
         if len(c) < 1 or len(j.get("concepts", [])) < 2: raise ValueError("أريد concepts فيها ثلاث أفكار، لكل منها title و hook و angle و world و style و score")
         return {"concepts": c[:3], "best": min(int(board.num(j.get("best"), 0, 2, 0)), len(c[:3]) - 1)}
-    r = llm.ask(WHO + "\n\n" + g, _head(br, f"مواد مرفقة من صاحب القناة:\n{mats}\n\nمصادر موثوقة:\n{_src(src)}\n\nحلقات سابقة يجب ألا تكرر فكرتها أو عالمها:\n{past}") + '\nاقترح ثلاث أفكار مختلفة فعلاً. لكل فكرة سؤال مفتوح يبقي المشاهد، ومنعطف قرب النهاية، وعالم بصري واحد. أعد JSON: {"concepts":[{"title":"","hook":"أول جملة منطوقة","angle":"زاوية التناول","want":"ماذا يريد البطل بالضبط، ولماذا الآن","obstacle":"ما يمنعه، وكيف يشتد","choice":"الاختيار الصعب عند الذروة","twist":"المنعطف الذي زُرع في البداية","ending":"ماذا يحدث في آخر مشهد بالضبط، جميلاً كان أو حزيناً","meaning":"معنى القصة في جملة","world":"العالم البصري","style":"","why":"لماذا تنجح","score":8}],"best":0}', js=True, log=log, check=chk)
+    r = llm.ask(WHO + "\n\n" + g, _head(br, f"مواد مرفقة من صاحب القناة:\n{mats}\n\nمصادر موثوقة:\n{_src(src)}\n\nحلقات سابقة يجب ألا تكرر فكرتها أو عالمها:\n{past}") + '\nاقترح ثلاث أفكار مختلفة فعلاً. لكل فكرة سؤال مفتوح يبقي المشاهد، ومنعطف قرب النهاية، وعالم بصري واحد. أعد JSON: {"concepts":[{"title":"","hook":"أول جملة منطوقة","angle":"زاوية التناول","want":"ماذا يريد البطل بالضبط، ولماذا الآن","obstacle":"ما يمنعه، وكيف يشتد","choice":"الاختيار الصعب عند الذروة","twist":"المنعطف الذي زُرع في البداية","ending":"ماذا يحدث في آخر مشهد بالضبط، جميلاً كان أو حزيناً","meaning":"معنى القصة في جملة","world":"العالم البصري","style":"","why":"لماذا تنجح","score":8}],"best":0}', js=True, role="director", log=log, check=chk)
     _used("الفكرة", used, log); C = r["concepts"]
     r["best"], V = council.choose(f"قناة قصص عربية تختار فكرة فيديو واحدة. الموضوع: {br['topic'][:600]}\nمعايير الحكم بالترتيب: قصة لها معنى ونهاية تجيب عن السؤال، منعطف زُرع من البداية، افتتاحية توقف الإصبع، جديدة لا تشبه الحلقات السابقة ({past[:500]}).", [json.dumps({k: c.get(k) for k in ("title", "hook", *PLOT, "twist", "world")}, ensure_ascii=False)[:1500] for c in C], log, best=r["best"])
     if V: r["votes"] = [{"by": v["by"], "pick": v["pick"], "why": v["why"]} for v in V]
@@ -82,7 +82,7 @@ def saga(br, con, log):
         if any(not board.text(p.get("cliff")) for p in P[:-1]): raise ValueError("كل جزء ما عدا الأخير يحتاج cliff: السؤال المعلّق في آخره")
         return {"parts": [{"title": board.text(p["title"], 60), "beats": [board.text(x, 240) for x in p["beats"]][:8], "end": board.text(p.get("end"), 240), "cliff": board.text(p.get("cliff"), 240) if i < n - 1 else ""} for i, p in enumerate(P)], "characters": [c for c in j.get("characters", []) if isinstance(c, dict)][:8]}
     log(f"أخطط القصة كاملة في {n} أجزاء قبل كتابة أي جزء")
-    return llm.ask(WHO + "\n\n" + guide("story"), _head(br, f"الفكرة: {json.dumps(con, ensure_ascii=False)}") + f'\nقسّم هذه القصة إلى {n} أجزاء. المدة أعلاه لكل جزء. الأحداث مترابطة بـ«لذلك» و«لكن». أعد JSON: {{"characters":[{{"id":"","name":"","who":"","voice":"m|f"}}],"parts":[{{"title":"","beats":["حدث يُرى"],"end":"آخر مشهد في الجزء","cliff":"السؤال المعلّق"}}]}}', js=True, log=log, check=chk)
+    return llm.ask(WHO + "\n\n" + guide("story"), _head(br, f"الفكرة: {json.dumps(con, ensure_ascii=False)}") + f'\nقسّم هذه القصة إلى {n} أجزاء. المدة أعلاه لكل جزء. الأحداث مترابطة بـ«لذلك» و«لكن». أعد JSON: {{"characters":[{{"id":"","name":"","who":"","voice":"m|f"}}],"parts":[{{"title":"","beats":["حدث يُرى"],"end":"آخر مشهد في الجزء","cliff":"السؤال المعلّق"}}]}}', js=True, role="director", log=log, check=chk)
 
 
 def _part(br):
@@ -206,7 +206,7 @@ def mode_guides(br, con=None): return ("\n\n" + guide("book") if br.get("book") 
 def lessons():
     """ما طلبت أنت إصلاحه في فيديوهات سابقة، حتى لا يتكرر الخطأ."""
     from . import memory, playbook
-    L = list(dict.fromkeys(memory.rules() + channel.lessons())); return "\n\n# أخطاء سبق اكتشافها وإصلاحها، ودروس من صاحب القناة: لا تكررها\n" + "\n".join("- " + x for x in L) + "\n\n# دليل العقول: امنع الخطأ قبل أن يقع\n" + playbook.prevent() if L else ""
+    L = list(dict.fromkeys(memory.rules() + channel.lessons())); return "\n\n# أخطاء سبق اكتشافها وإصلاحها، ودروس من صاحب القناة: لا تكررها\n" + "\n".join("- " + x for x in L) + "\n\n# دليل العقول: امنع الخطأ قبل أن يقع\n" + playbook.prevent() + guides.rules() if L else guides.rules()
 
 
 def guide(name): f = skills.BUILTIN / f"{name}.md"; return f.read_text("utf8") if f.exists() else ""
@@ -218,7 +218,7 @@ def style_note(style):
 
 
 def script(br, con, src, mats, log):
-    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + guide("story") + stickman(br) + mode_guides(br, con); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
+    g, used = skills.context("script", _about(br, mats, con), br.get("skills")); g += "\n\n" + guide("story") + stickman(br) + mode_guides(br, con) + guides.rules(); _used("السيناريو", used, log); g += "\n\n" + guide("documentary") if (br.get("style") or con.get("style")) == "documentary" else ""; lo = int(br["seconds"] * pace(br) * .85)
     def chk(j):
         S = [x for x in j.get("lines", []) if isinstance(x, dict) and board.text(x.get("say"))]
         n = sum(len(words_of(x["say"])) for x in S); j["lines"] = S
@@ -228,13 +228,13 @@ def script(br, con, src, mats, log):
         if bad := match.mouths(S): raise llm.Weak(f"الأسطر {bad[:8]} كلام مباشر لشخصية، وspeaker فيها الراوي. اجعل speaker صاحب الكلام، وأضفه إلى characters إن غاب", j)
         if n < lo: raise llm.Weak(f"النص {n} كلمة فقط؛ المطلوب بين {lo} و{int(lo * 1.4)} كلمة موزعة على جمل", j)
         return j
-    j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\n{_part(br)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة واحدة من 6 إلى 16 كلمة، فيها شيء واحد يُرى. أول سطر أقل من 12 كلمة وفيه الشخصية أو الشيء الأهم. اكتب بأشياء وأفعال تُرسم، لا بأفكار مجردة مثل «الزمن سجن». أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف","voice":"m|f"}],"lines":[{"speaker":"narrator|id","say":"","see":"المكان بالضبط، ومن فيه، وماذا يفعل، والشيء المهم الذي يظهر"}],"facts":[{"claim":"","source":1}]}', js=True, log=log, check=chk)
+    j = llm.ask(WHO + "\n\n" + g, _head(br, f"الفكرة المختارة: {json.dumps(con, ensure_ascii=False)}\n\n{_part(br)}\n\nمصادر (لا تذكر حقيقة إلا منها أو مما هو مستقر ومعروف):\n{_src(src)}\n\nمواد مرفقة:\n{mats}") + '\nاكتب السيناريو. كل سطر جملة واحدة من 6 إلى 16 كلمة، فيها شيء واحد يُرى. أول سطر أقل من 12 كلمة وفيه الشخصية أو الشيء الأهم. اكتب بأشياء وأفعال تُرسم، لا بأفكار مجردة مثل «الزمن سجن». أعد JSON: {"title":"","characters":[{"id":"","name":"","who":"وصف","voice":"m|f"}],"lines":[{"speaker":"narrator|id","say":"","see":"المكان بالضبط، ومن فيه، وماذا يفعل، والشيء المهم الذي يظهر"}],"facts":[{"claim":"","source":1}]}', js=True, role="director", log=log, check=chk)
     book = lambda x: faithful(br, x, chk, log) if br.get("book") and (br.get("saga") or {}).get("n", 1) >= (br.get("saga") or {}).get("of", 1) else x
     ok, V = panel(br, con, j, log)
     if ok is None:  # المجلس لم يكتمل: ناقد واحد كما كان
         g, used = skills.context("critic", _about(br, mats, con), br.get("skills")); _used("النقد", used, log)
         try:
-            k = llm.ask(WHO + "\nأنت الآن ناقد صارم.\n" + g, f"{_head(br)}\nالحبكة المتفق عليها: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nأصلح: افتتاحية ضعيفة، تكرار، حشو، حقيقة بلا مصدر، لغة مترجمة، نهاية بلا جواب، حدث لا يربطه بما قبله «لذلك» أو «لكن»، حلّ جاء بالصدفة، شخصية أو شيء ظهر ولم يُستعمل، راوٍ يحكي ما يجب أن تقوله الشخصية بصوتها. أعد السيناريو كاملاً محسّناً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk)
+            k = llm.ask(WHO + "\nأنت الآن ناقد صارم.\n" + g, f"{_head(br)}\nالحبكة المتفق عليها: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nأصلح: افتتاحية ضعيفة، تكرار، حشو، حقيقة بلا مصدر، لغة مترجمة، نهاية بلا جواب، حدث لا يربطه بما قبله «لذلك» أو «لكن»، حلّ جاء بالصدفة، شخصية أو شيء ظهر ولم يُستعمل، راوٍ يحكي ما يجب أن تقوله الشخصية بصوتها. أعد السيناريو كاملاً محسّناً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, role="director", temp=.5, log=log, check=chk)
             for n in (k.get("notes") or [])[:4]: log(f"الناقد: {board.text(n)}")
             j = {**j, **{x: y for x, y in k.items() if y}}
         except ApiError as e: log(f"تخطيت الناقد: {e}")
@@ -256,7 +256,7 @@ def panel(br, con, j, log):
 def rework(br, con, src, j, V, chk, log):
     """الكاتب يصلح ما اعترض عليه المجلس، ولا يلمس غيره."""
     N = "\n".join(f"- {v['by']}: {v['why']} {('← ' + v['fix']) if v['fix'] else ''}" for v in V if not v["ok"]); log("الكاتب يعدّل السيناريو حسب اعتراضات المجلس")
-    try: k = llm.ask(WHO + "\n\n" + guide("story") + mode_guides(br, con), f"{_head(br)}\nالحبكة: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nاعتراضات المجلس:\n{N}\n\nخذ بالاعتراض الصحيح، وتجاهل ما يخالف المصدر أو يضيف حشواً. أعد السيناريو كاملاً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, temp=.5, log=log, check=chk, total=330)
+    try: k = llm.ask(WHO + "\n\n" + guide("story") + mode_guides(br, con), f"{_head(br)}\nالحبكة: {json.dumps(con, ensure_ascii=False)}\n{_part(br)}\nالسيناريو:\n{json.dumps(j, ensure_ascii=False)}\n\nالمصادر:\n{_src(src)}\n\nاعتراضات المجلس:\n{N}\n\nخذ بالاعتراض الصحيح، وتجاهل ما يخالف المصدر أو يضيف حشواً. أعد السيناريو كاملاً بالصيغة نفسها، وأضف \"notes\":[\"ما غيّرته\"].", js=True, role="director", temp=.5, log=log, check=chk, total=330)
     except ApiError as e: log(f"تعذّر التعديل: {e}"); return j
     for n in board.L(k.get("notes"))[:4]: log(f"عُدّل: {board.text(n)}")
     return {**j, **{x: y for x, y in k.items() if y}}
@@ -279,7 +279,7 @@ def faithful(br, j, chk, log):
 2. الأسماء: كما في القائمة تماماً. اسم طويل؟ استعمل أوله أو لقبه («الأمير عبيد الله»)، ولا تركّب منه اسم شخص آخر.
 3. الأرقام: الكميات والأسعار متسقة من أول سطر إلى آخره، وكما في الأحداث.
 4. لا حدث ولا دافع يخالف الكتاب.
-لا تغيّر الأسطر السليمة. أعد JSON كاملاً: {{"title":"","characters":[…],"lines":[{{"speaker":"","say":"","see":""}}],"ending_line":رقم السطر الذي يحكي النهاية (الأول رقمه 1),"notes":["ما أصلحته"]}}""", js=True, temp=.2, log=log, check=ok)
+لا تغيّر الأسطر السليمة. أعد JSON كاملاً: {{"title":"","characters":[…],"lines":[{{"speaker":"","say":"","see":""}}],"ending_line":رقم السطر الذي يحكي النهاية (الأول رقمه 1),"notes":["ما أصلحته"]}}""", js=True, role="director", temp=.2, log=log, check=ok)
         for n in (k.get("notes") or [])[:4]: log(f"مدقق الكتاب: {board.text(n)}")
         return {**j, **{x: k[x] for x in ("title", "characters", "lines") if k.get(x)}}
     except ApiError as e: log(f"لم أستطع مطابقة السيناريو بالكتاب، فراجع النهاية بنفسك: {e}"); return j
@@ -310,7 +310,7 @@ def proof(scr, log, dialect="msa"):
         log(m)
     try: F = llm.ask("أنت مدقق لغة عربية فصحى لنصوص تُقرأ بصوت عالٍ." if dialect == "msa" else f"أنت من أهل {DIALECT[dialect]} وتدقق نصوصاً مكتوبة بها تُقرأ بصوت عالٍ.", f"""<نص>\n{T}\n</نص>
 {"" if dialect == "msa" else f"النص مكتوب بـ{DIALECT[dialect]} عمداً. لا تحوّل أي كلمة عامية إلى فصحى. صحّح فقط ما لا يقوله أهلها، وخطاب المذكر والمؤنث والجماعة." + chr(10)}ابحث عن الخطأ اللغوي الواضح فقط: فعل لا يوافق فاعله («أنتِ لا تغزي» صوابها «لا تغزلين»)، تذكير وتأنيث، كلمة في غير معناها («منسوجة ماهرة» صوابها «نسّاجة ماهرة»)، جمع أو عدد خاطئ، كلمة غير عربية الصياغة، حشو يكرر معناه («ادخل إلى الداخل»)، جملة ناقصة لا يكتمل معناها («تتجه العجلات مباشرة»). لا تغيّر الأسلوب ولا الأسماء ولا التشكيل، ولا تلمس جملة سليمة.
-أعد JSON: {{"fixes":[{{"line":1,"wrong":"الكلمات كما هي في النص","right":"الصواب","why":"السبب"}}]}} و fixes فارغة إن كان سليماً.""", js=True, temp=.1, log=note, check=ok, total=150)["fixes"]
+أعد JSON: {{"fixes":[{{"line":1,"wrong":"الكلمات كما هي في النص","right":"الصواب","why":"السبب"}}]}} و fixes فارغة إن كان سليماً.""", js=True, role="review:language", temp=.1, log=note, check=ok, total=150)["fixes"]
     except (ApiError, ValueError) as e: log(f"تدقيق اللغة: {str(e)[:120]}"); return scr
     if not F: log("مدقق اللغة: النص سليم"); return scr
     try: k = council.confirm("سيناريو عربي:\n" + T[:7000], [f"السطر {n}: «{w}» خطأ لغوي صوابه «{r}» ({why})" for n, w, r, why in F], log, by=by.get("m", ""))
@@ -371,7 +371,7 @@ def storyboard(br, con, scr, mats, log, tick=None):
 المنعطف يُرى ولا يُقال فقط: للذكرى أو المستقبل أو الطيف أضف الشخصية نفسها بمعرّف ثانٍ (مثل layla_future) مع ghost:true مقابل الأصل.
 الكلام المباشر مثل «تراجعي!» اجعله مشهداً مستقلاً speaker فيه صاحب الصوت. image.prompt يصف مكاناً خالياً فقط: بلا أشخاص ولا وجوه ولا الأدوات الموجودة في props.
 أعد JSON بهذه المفردات فقط:
-{board.SCHEMA}{_pixels(br.get('style') or con.get('style'))}""", js=True, temp=.7, log=log, check=chk, total=300)
+{board.SCHEMA}{_pixels(br.get('style') or con.get('style'))}""", js=True, role="director", temp=.7, log=log, check=chk, total=300)
         except ApiError as e:
             if n == 0 and not out: raise
             log(f"الجزء {n + 1}: {e} — أكملته بالمخرج الداخلي"); b = voices_of(offline({**br, "script": " ".join(x["say"] for x in part)}, cast), part)

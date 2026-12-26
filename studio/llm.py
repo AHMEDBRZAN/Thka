@@ -19,10 +19,21 @@ VISION = ["@cf/google/gemma-4-26b-a4b-it", "@cf/mistralai/mistral-small-3.1-24b-
 CLAUDE = {"claude-haiku-5-5": (.1, .5), "claude-sonnet-5-6": (2, 10), "claude-opus-5-6": (4, 20)}  # دولار لكل مليون وحدة: دخل، خرج
 
 SUBS = ("codex", "claudecode")  # اشتراكات صاحب القناة
+MAIN = {"codex": "ChatGPT", "claudecode": "Claude", "gemini": "Gemini", "free": "العقول المجانية الأخرى"}  # من يصلح مخرجاً أو مدققاً
+TEAM = ("story", "picture", "sound", "motion", "language")
+
+
+def picks(role, s=None):
+    """من اختاره صاحب القناة لهذا الدور، بالترتيب. إن اختار عدة مدققين توزعوا: لكل فحص عقل مختلف أولاً."""
+    s = s or config.settings()["llm"]
+    if role == "director": return [s["director"]] if s.get("director") in MAIN else []
+    if not role.startswith("review"): return []
+    L = [x for x in s.get("reviewers") or [] if x in MAIN]; w = role.partition(":")[2]; i = TEAM.index(w) % len(L) if L and w in TEAM else 0; return L[i:] + L[:i]
+def kind(p): return p if p in MAIN else "" if p == "claude" else "free"
 
 
 def available(role=""):
-    s = config.settings()["llm"]; out = []
+    s = config.settings()["llm"]; out = []; want = picks(role, s); role = role.partition(":")[0]
     for p in s["order"]:
         if p == "cloudflare" and config.key("cloudflare") and config.key("cloudflare_account"): out.append(p)
         elif p in ("gemini", "groq", "openrouter", "zai", "requesty", "sambanova", "pollinations", "huggingface") and config.key(p): out.append(p)
@@ -32,7 +43,7 @@ def available(role=""):
         if w == "first" or (w == "review" and role == "review"): out.insert(0, "claude")
         elif w == "backup": out.append("claude")
     for p, w, on in (("claudecode", s.get("cc", "after"), claudecode.linked), ("codex", s.get("codex", "first"), codex.linked)):  # اشتراكاك في Claude و ChatGPT
-        if w != "off" and (w != "review" or role == "review") and on(): out.append(p) if w == "backup" else out.insert(0, p)
+        if w != "off" and (w != "review" or role == "review" or p in want) and on(): out.append(p) if w == "backup" else out.insert(0, p)
     return out
 
 
@@ -108,7 +119,7 @@ def failed(p, model, e):
     if getattr(e, "daily", False) and p in ("openrouter", "cloudflare", "requesty", *SUBS): COOL.fail(f"llm:{p}", e)
 
 
-def line(order, s, light, images):
+def line(order, s, light, images, role=""):
     """كل النماذج بالترتيب: الأقوى عند كل المزوّدين قبل الأخف، والعكس في الأسئلة السهلة. ما ضبطه صاحب القناة أولاً يبقى أولاً."""
     out = []
     for p in order:
@@ -129,7 +140,13 @@ def line(order, s, light, images):
         if p in SUBS: w = s.get("codex", "first") if p == "codex" else s.get("cc", "after"); b = bool(images) or light or w == "backup"; return (b, False, False, 2 * b, -3 if p == "claudecode" and w == "first" else -2 if p == "codex" else -1)  # للكتابة والتخطيط أولاً؛ الأسئلة الصغيرة لغيره حتى لا تنفد حصة الاشتراك
         if p == "gemini" and s.get("gem") == "first" and not images and not light and not weak and net.time.time() - t >= 1800: return (False, False, False, 0, -9 + (m != s.get("gem_model")))
         return (p != "claude", net.time.time() - t < 1800, p in ("openrouter", "pollinations", "huggingface", "sambanova"), 0 if images else weak != light, pos[x])
-    return sorted(out, key=rank)
+    out = sorted(out, key=rank); want = [] if light else picks(role, s)
+    return sorted(out, key=lambda x: want.index(kind(x[0])) if kind(x[0]) in want else 9) if want else out  # اختيارك أولاً، والبقية احتياط إن توقف
+
+
+def now(role):
+    """من سيرد لو بدأ العمل الآن."""
+    s = config.settings()["llm"]; return next((MAIN.get(kind(p), "Claude بمفتاح") if kind(p) != "free" else p for p, m in line(available(role), s, False, (), role) if free_now(p, m)), "")
 
 
 def one(p, model, system, user, *, js=False, images=(), temp=.8):
@@ -162,7 +179,7 @@ def ask(system, user, *, js=False, images=(), temp=.8, log=None, check=None, rol
     if only and not order: raise ApiError("لا يوجد نموذج مناسب لهذا العمل")
     if not order: raise ApiError("لا يوجد عقل ذكاء اصطناعي مفعّل. أضف مفتاح Gemini المجاني من الإعدادات", fatal=True)
     _DL.end = net.time.monotonic() + (total or TOTAL)
-    Q = [x for x in line(order, s, light, images) if free_now(*x)]; errs += [w for w in (COOL.why.get(f"llm:{p}:{m}") or COOL.why.get(f"llm:{p}", "") for p, m in line(order, s, light, images) if not free_now(p, m)) if w]
+    Q = [x for x in line(order, s, light, images, role) if free_now(*x)]; errs += [w for w in (COOL.why.get(f"llm:{p}:{m}") or COOL.why.get(f"llm:{p}", "") for p, m in line(order, s, light, images) if not free_now(p, m)) if w]
     for n, (p, model) in enumerate(Q):
         _DL.cap = CALL if n == len(Q) - 1 else 35 if p == "openrouter" else min(150, (total or TOTAL) * .65) if p in SUBS else 60 if (total or TOTAL) > 150 else 45  # لا ينتظر واحداً وغيره جاهز
         k = f"llm:{p}:{model}"

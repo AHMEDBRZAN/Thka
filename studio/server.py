@@ -1,8 +1,8 @@
 """الخادم: محلي افتراضياً. أي فتح على الشبكة يتطلب كلمة دخول."""
 from __future__ import annotations
 import hmac, ipaddress, os, pathlib, re, secrets, threading, time, traceback
-from flask import Flask, jsonify, request, send_file, make_response, redirect
-from . import board, books, cast, channel, claudecode, codex, config, council, director, film3d, inputs, learn, llm, memory, moving, net, review, pipeline as pl, skills, stills, tales, voice, voices, audio, __version__, packs, playbook
+from flask import Flask, Response, jsonify, request, send_file, make_response, redirect
+from . import board, books, cast, channel, claudecode, codex, config, council, director, film3d, guides, inputs, learn, llm, memory, moving, net, review, pipeline as pl, skills, stills, tales, voice, voices, audio, __version__, packs, playbook
 from .net import ApiError
 
 app = Flask(__name__, static_folder=None); app.config["MAX_CONTENT_LENGTH"] = 1_600_000_000; app.json.ensure_ascii = False; app.json.sort_keys = False
@@ -110,7 +110,26 @@ def set_settings():
     if cc: p["llm"] = p.get("llm", {}) | ({"cc": cc["when"]} if cc.get("when") in ("first", "after", "review", "backup", "off") else {}) | ({"cc_model": cc["model"]} if cc.get("model") in claudecode.MODELS else {})
     gm = b.get("gemini") or {}
     if gm: p["llm"] = p.get("llm", {}) | ({"gem": gm["when"]} if gm.get("when") in ("first", "after") else {}) | ({"gem_model": gm["model"]} if gm.get("model") in llm.GEMINI else {})
+    ro = b.get("roles") or {}
+    if ro:
+        d, L = ro.get("director"), ro.get("reviewers"); q = ({"director": d} if d == "auto" or d in llm.MAIN else {}) | ({"reviewers": [x for x in llm.MAIN if x in L]} if isinstance(L, list) else {}); s = config.settings()["llm"]
+        for x, k in (("codex", "codex"), ("claudecode", "cc")):  # من اخترته لدور لا يبقى «متوقفاً»
+            if s[k] == "off" and (q.get("director") == x or x in q.get("reviewers", [])): q[k] = "backup"
+        p["llm"] = p.get("llm", {}) | q
     return jsonify(config.save_settings(p))
+@app.get("/api/roles")
+def roles_():
+    """من المخرج ومن المدققون، ومن سيرد فعلاً لو بدأ العمل الآن."""
+    s = config.settings()["llm"]; on = {"codex": codex.linked(), "claudecode": claudecode.linked(), "gemini": bool(config.key("gemini")), "free": any(llm.kind(p) == "free" for p in llm.available())}
+    return jsonify(director=s["director"], reviewers=s["reviewers"], brains=[{"id": k, "name": n, "on": on[k]} for k, n in llm.MAIN.items()], now={"director": llm.now("director"), **{w: llm.now("review:" + w) for w in ("story", "picture", "motion", "language")}, "sound": "Gemini" if on["gemini"] else ""})
+@app.get("/api/guides")
+def gd_(): return jsonify(list=guides.listing(), mine=guides.mine(), most=guides.MOST)
+@app.post("/api/guides/mine")
+def gd_mine(): return jsonify(mine=guides.save((request.get_json() or {}).get("text")))
+@app.get("/api/guides/<w>.md")
+def gd_file(w):
+    if w not in ("all", "director"): return jsonify(error="غير موجود"), 404
+    return Response(guides.text(w), mimetype="text/markdown; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="alf-{w}-guide.md"'})
 @app.get("/api/gemini")
 def gm_(): s = config.settings()["llm"]; return jsonify(linked=bool(config.key("gemini")), when=s["gem"], model=s["gem_model"], models=llm.GEMINI, why="" if llm.free_now("gemini", s["gem_model"]) else net.COOL.why.get("llm:gemini:" + s["gem_model"], ""))
 @app.post("/api/gemini/test")

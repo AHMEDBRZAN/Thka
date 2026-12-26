@@ -3,7 +3,7 @@
 نظام عربي مستقل يصنع فيديوهات لقناة يوتيوب «ألف قصة وفكرة». صاحبه يعمل من هاتفه، ليس مبرمجاً. كلّمه بعربية بسيطة قريبة من العراقي، وباختصار: ماذا تغيّر، وما الخطوة التي عليه.
 
 ## الخريطة
-- `studio/` الخادم والعقول بلغة Python: `server.py` الواجهة البرمجية، `director.py` المخرج، `llm.py` العقول بالترتيب، `codex.py` و`claudecode.py` اشتراكا ChatGPT وClaude، `review.py` المدققون، `council.py` مجلس التصويت، `pipeline.py` صناعة الفيديو، `cast.py` الشخصيات، `moving.py` «رسمتي تتحرك»، `stills.py` فيديو من الصور وعرض منتج، `film3d.py` الوضع الثلاثي.
+- `studio/` الخادم والعقول بلغة Python: `server.py` الواجهة البرمجية، `director.py` المخرج، `llm.py` العقول بالترتيب، `codex.py` و`claudecode.py` اشتراكا ChatGPT وClaude، `review.py` المدققون، `council.py` مجلس التصويت، `pipeline.py` صناعة الفيديو، `cast.py` الشخصيات، `moving.py` «رسمتي تتحرك»، `stills.py` فيديو من الصور وعرض منتج، `film3d.py` الوضع الثلاثي، `guides.py` أدلة النظام وقواعد صاحب القناة للمخرج (`data/my_rules.md`). دور كل عقل: `llm.picks` (director أو review:*).
 - `engine/*.js` الرسم والحركة على Canvas. `web/` صفحات الهاتف. `skills/builtin/*.md` أدلة المخرج؛ ملف `board_*.md` يُقرأ وحده عند تخطيط المشاهد. `studio3d/` مشاهد Blender. `cast/` و`things/` و`places/` الرسوم.
 - `data/` مشاريع صاحب القناة ومفاتيحه. خارج Git.
 

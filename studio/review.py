@@ -110,7 +110,7 @@ def _ask(who, extra, b, film, br, log, past, images=(), only=None, limit=4, path
     def note(m):
         if m.startswith("العقل: "): say["by"] = m[7:]
         log(m)
-    r = llm.ask(sys, user, js=True, images=images, temp=.2, log=note, check=chk, role="review", only=only, total=200)
+    r = llm.ask(sys, user, js=True, images=images, temp=.2, log=note, check=chk, role="review:" + who, only=(*only, *[x for x in llm.picks("review:" + who) if x in llm.SUBS and who != "sound"]) if only else None, total=200)
     if who != "sound" and r["items"] and extra.find("قبل صناعة الفيديو") < 0: r["items"] = agreed(who, r["items"], b, film, images, say.get("by", ""), log, path)
     if code: r["items"] = [x for x in r["items"] if not any(o["do"] == "redraw" for o in x["ops"])]
     return r["items"], say.get("s", ""), say.get("by", "")
@@ -372,6 +372,6 @@ def tell(pid, text, log):
             raise ValueError("أعد say و ops فيها أمر واحد صالح على الأقل")
         try: return {"say": board.text(j.get("say"), 300), "board": apply(b, ops)}
         except ApiError as e: raise ValueError(str(e))
-    r = llm.ask("أنت مخرج ينفذ طلب صاحب القناة على لوحة مشاهد. نفّذ المطلوب فقط ولا تغيّر غيره.\n" + OPS, f"طلب صاحب القناة: {text}\n\nلوحة المشاهد:\n{_sheet(b, film)}\n\nالشخصيات: {json.dumps([c['id'] for c in b['characters']])}\nمفردات اللوحة:\n{board.SCHEMA}\n" + 'أعد JSON: {"say":"ما غيّرته في جملة، أو لماذا لا يمكن","ops":[]}', js=True, temp=.3, log=log, check=chk, role="review", total=150)
+    r = llm.ask("أنت مخرج ينفذ طلب صاحب القناة على لوحة مشاهد. نفّذ المطلوب فقط ولا تغيّر غيره.\n" + OPS, f"طلب صاحب القناة: {text}\n\nلوحة المشاهد:\n{_sheet(b, film)}\n\nالشخصيات: {json.dumps([c['id'] for c in b['characters']])}\nمفردات اللوحة:\n{board.SCHEMA}\n" + 'أعد JSON: {"say":"ما غيّرته في جملة، أو لماذا لا يمكن","ops":[]}', js=True, temp=.3, log=log, check=chk, role="director", total=150)
     if not r["board"]: raise ApiError(r["say"])
     pl, p = _open(pid); _keep(p); p["board"] = r["board"]; p["title"] = r["board"]["title"]; p["review"]["pending"] += 1; pl.save(p); channel.learn(text); return r["say"] or "نفّذت طلبك"
